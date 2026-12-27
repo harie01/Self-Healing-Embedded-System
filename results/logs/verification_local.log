@@ -1,0 +1,143 @@
+2026-12-27T10:13:28+00:00
+$ ./build.sh
+[1/5] Strict syntax & static analysis...
+[2/5] Building shared library & CLI...
+AegisMem C99 Engine Initialized (sizeof(engine)=20032 B, sizeof(fault_map)=112 B, telemetry_pkt=20 B)
+After Block 1 stuck-at-0 fault: sys_state=0, task0_block=9, dead_blocks=1, pkt_valid=1
+[3/5] Running C99 unit & integration tests...
+=== AegisMem C99 Core Test Suite ===
+  [PASS] test_crc32c_known_vector
+  [PASS] test_hamming7264_all_single_bit_flips
+  [PASS] test_hamming7264_double_bit_detection
+  [PASS] test_tmr_journal_requires_two_replica_quorum
+  [PASS] test_journal_power_cut_preserves_old_quorum
+  [PASS] test_journal_refuses_to_reinitialize_corrupt_nonblank_media
+  [PASS] test_journal_rejects_overlapping_task_mappings
+  [PASS] test_fault_recovery_uses_verified_persistent_backup
+  [PASS] test_corrupt_backup_fails_closed_without_destroying_active
+  [PASS] test_permanent_stuck_at_isolate_and_relocate
+  [PASS] test_secretly_dead_spare_rejected_safely
+  [PASS] test_power_cut_anti_bricking_at_every_step
+  [PASS] test_cold_boot_resumes_relocation_from_persistent_nvm
+  [PASS] test_cascading_faults_task_shedding_and_golden_core
+  [PASS] test_wear_out_endurance_triggers_isolation
+  [PASS] test_watchdog_and_dual_bank_baselines
+  [PASS] test_journal_seq_num_wraparound
+  [PASS] test_journal_uninitialized_padding_normalized
+  [PASS] test_both_active_and_backup_dead_simultaneously
+  [PASS] test_golden_core_secded_scrub_and_unrecoverable_honesty
+Summary: 20 passed, 0 failed
+[4/5] Running AddressSanitizer + UndefinedBehaviorSanitizer tests...
+=== AegisMem C99 Core Test Suite ===
+  [PASS] test_crc32c_known_vector
+  [PASS] test_hamming7264_all_single_bit_flips
+  [PASS] test_hamming7264_double_bit_detection
+  [PASS] test_tmr_journal_requires_two_replica_quorum
+  [PASS] test_journal_power_cut_preserves_old_quorum
+  [PASS] test_journal_refuses_to_reinitialize_corrupt_nonblank_media
+  [PASS] test_journal_rejects_overlapping_task_mappings
+  [PASS] test_fault_recovery_uses_verified_persistent_backup
+  [PASS] test_corrupt_backup_fails_closed_without_destroying_active
+  [PASS] test_permanent_stuck_at_isolate_and_relocate
+  [PASS] test_secretly_dead_spare_rejected_safely
+  [PASS] test_power_cut_anti_bricking_at_every_step
+  [PASS] test_cold_boot_resumes_relocation_from_persistent_nvm
+  [PASS] test_cascading_faults_task_shedding_and_golden_core
+  [PASS] test_wear_out_endurance_triggers_isolation
+  [PASS] test_watchdog_and_dual_bank_baselines
+  [PASS] test_journal_seq_num_wraparound
+  [PASS] test_journal_uninitialized_padding_normalized
+  [PASS] test_both_active_and_backup_dead_simultaneously
+  [PASS] test_golden_core_secded_scrub_and_unrecoverable_honesty
+Summary: 20 passed, 0 failed
+[5/5] Measuring gcov line & branch coverage...
+aegismem_ecc.gcno:cannot open notes file
+aegismem_ecc.gcda:cannot open data file, assuming not executed
+aegismem_sim_hal.gcno:cannot open notes file
+aegismem_sim_hal.gcda:cannot open data file, assuming not executed
+aegismem_journal.gcno:cannot open notes file
+aegismem_journal.gcda:cannot open data file, assuming not executed
+aegismem_engine.gcno:cannot open notes file
+aegismem_engine.gcda:cannot open data file, assuming not executed
+No executable lines
+File 'c_core/src/aegismem_ecc.c'
+Lines executed:92.55% of 94
+Branches executed:97.30% of 74
+Taken at least once:78.38% of 74
+Calls executed:100.00% of 11
+Creating 'aegismem_ecc.c.gcov'
+
+File 'c_core/src/aegismem_engine.c'
+Lines executed:87.71% of 472
+Branches executed:96.49% of 342
+Taken at least once:70.18% of 342
+Calls executed:94.83% of 58
+Creating 'aegismem_engine.c.gcov'
+
+File 'c_core/src/aegismem_journal.c'
+Lines executed:94.25% of 174
+Branches executed:100.00% of 192
+Taken at least once:78.65% of 192
+Calls executed:100.00% of 18
+Creating 'aegismem_journal.c.gcov'
+
+File 'c_core/src/aegismem_sim_hal.c'
+Lines executed:88.70% of 115
+Branches executed:100.00% of 84
+Taken at least once:64.29% of 84
+Calls executed:100.00% of 10
+Creating 'aegismem_sim_hal.c.gcov'
+
+Lines executed:89.71% of 855
+ALL C99 CHECKS PASSED.
+$ python -m unittest discover -s tests -v
+test_cut_position_must_be_positive (test_challenge_model.GeometryTests.test_cut_position_must_be_positive) ... ok
+test_destination_range (test_challenge_model.GeometryTests.test_destination_range) ... ok
+test_erase_alignment_and_bounds (test_challenge_model.GeometryTests.test_erase_alignment_and_bounds) ... ok
+test_fram_bounds (test_challenge_model.GeometryTests.test_fram_bounds) ... ok
+test_nor_zero_to_one_rejected (test_challenge_model.GeometryTests.test_nor_zero_to_one_rejected) ... ok
+test_page_boundary (test_challenge_model.GeometryTests.test_page_boundary) ... ok
+test_all_fram_byte_cuts_preserve_old_or_new_quorum (test_challenge_model.JournalTests.test_all_fram_byte_cuts_preserve_old_or_new_quorum) ... ok
+test_cold_controller_reconstructs_persistent_state (test_challenge_model.JournalTests.test_cold_controller_reconstructs_persistent_state) ... ok
+test_generation_must_advance_one (test_challenge_model.JournalTests.test_generation_must_advance_one) ... ok
+test_mapping_rejects_out_of_range_and_bad_digest (test_challenge_model.JournalTests.test_mapping_rejects_out_of_range_and_bad_digest) ... ok
+test_two_replica_corruption_fails_closed (test_challenge_model.JournalTests.test_two_replica_corruption_fails_closed) ... ok
+test_sampled_nor_power_cuts_keep_committed_mapping_safe (test_challenge_model.RelocationTests.test_sampled_nor_power_cuts_keep_committed_mapping_safe) ... ok
+test_verified_relocation_and_cold_boot (test_challenge_model.RelocationTests.test_verified_relocation_and_cold_boot) ... ok
+test_crc32_matches_known_value (test_simulator.TestCrcAndMemoryModel.test_crc32_matches_known_value) ... ok
+test_partial_stuck_at_fault_is_caught_by_pattern_test (test_simulator.TestCrcAndMemoryModel.test_partial_stuck_at_fault_is_caught_by_pattern_test) ... ok
+test_seal_and_verify (test_simulator.TestCrcAndMemoryModel.test_seal_and_verify) ... ok
+test_soft_error_changes_data_but_cells_stay_writable (test_simulator.TestCrcAndMemoryModel.test_soft_error_changes_data_but_cells_stay_writable) ... ok
+test_stuck_at_bits_ignore_writes (test_simulator.TestCrcAndMemoryModel.test_stuck_at_bits_ignore_writes) ... ok
+test_damaged_golden_core_is_relocated (test_simulator.TestDegradation.test_damaged_golden_core_is_relocated) ... ok
+test_golden_core_fallback_when_telemetry_cannot_be_restored (test_simulator.TestDegradation.test_golden_core_fallback_when_telemetry_cannot_be_restored) ... ok
+test_optional_task_is_shed_to_save_critical_task (test_simulator.TestDegradation.test_optional_task_is_shed_to_save_critical_task) ... ok
+test_optional_tasks_are_shed_before_golden_core (test_simulator.TestDegradation.test_optional_tasks_are_shed_before_golden_core) ... ok
+test_total_loss_including_golden_core_is_reported (test_simulator.TestDegradation.test_total_loss_including_golden_core_is_reported) ... ok
+test_demo_runs_cleanly (test_simulator.TestDemoRuns.test_demo_runs_cleanly) ... ok
+test_crc_mismatch_is_detected (test_simulator.TestDetectionAndDiagnosis.test_crc_mismatch_is_detected) ... ok
+test_diagnose_distinguishes_soft_from_permanent (test_simulator.TestDetectionAndDiagnosis.test_diagnose_distinguishes_soft_from_permanent) ... ok
+test_permanent_fault_is_blacklisted_and_relocated (test_simulator.TestDetectionAndDiagnosis.test_permanent_fault_is_blacklisted_and_relocated) ... ok
+test_repeated_soft_errors_mark_block_suspect (test_simulator.TestDetectionAndDiagnosis.test_repeated_soft_errors_mark_block_suspect) ... ok
+test_soft_error_is_repaired_in_place_not_blacklisted (test_simulator.TestDetectionAndDiagnosis.test_soft_error_is_repaired_in_place_not_blacklisted) ... ok
+test_majority_function (test_simulator.TestFaultMapRedundancy.test_majority_function) ... ok
+test_one_corrupt_copy_is_outvoted_and_repaired_if_soft (test_simulator.TestFaultMapRedundancy.test_one_corrupt_copy_is_outvoted_and_repaired_if_soft) ... ok
+test_permanently_dead_copy_is_blacklisted_majority_still_works (test_simulator.TestFaultMapRedundancy.test_permanently_dead_copy_is_blacklisted_majority_still_works) ... ok
+test_two_corrupt_copies_still_leave_one_good_copy (test_simulator.TestFaultMapRedundancy.test_two_corrupt_copies_still_leave_one_good_copy) ... ok
+test_memory_layout_has_16_blocks_and_reserved_areas (test_simulator.TestNormalBoot.test_memory_layout_has_16_blocks_and_reserved_areas) ... ok
+test_normal_boot_is_clean (test_simulator.TestNormalBoot.test_normal_boot_is_clean) ... ok
+test_anti_bricking_when_spare_is_also_bad (test_simulator.TestRelocation.test_anti_bricking_when_spare_is_also_bad) ... ok
+test_bad_backup_is_replaced (test_simulator.TestRelocation.test_bad_backup_is_replaced) ... ok
+test_relocation_is_atomic_when_interrupted_before_switch (test_simulator.TestRelocation.test_relocation_is_atomic_when_interrupted_before_switch) ... ok
+test_relocation_moves_task_to_verified_spare_and_keeps_backup (test_simulator.TestRelocation.test_relocation_moves_task_to_verified_spare_and_keeps_backup) ... ok
+test_relocation_table_survives_reload_from_fault_map (test_simulator.TestRelocation.test_relocation_table_survives_reload_from_fault_map) ... ok
+test_watchdog_crash_loops_on_permanent_fault (test_simulator.TestWatchdogScenario.test_watchdog_crash_loops_on_permanent_fault) ... ok
+test_watchdog_is_fine_without_faults (test_simulator.TestWatchdogScenario.test_watchdog_is_fine_without_faults) ... ok
+
+----------------------------------------------------------------------
+Ran 42 tests in 0.341s
+
+OK
+$ make analyze
+gcc -std=c99 -O2 -Wall -Wextra -Werror -pedantic -Wshadow -Wconversion -Ic_core/include -fsyntax-only c_core/src/aegismem_ecc.c c_core/src/aegismem_sim_hal.c c_core/src/aegismem_journal.c c_core/src/aegismem_engine.c c_core/src/aegismem_cli.c tests/test_c_core.c
+cppcheck not installed; strict gcc -Wall -Wextra -Werror -pedantic -Wshadow -Wconversion syntax check passed.

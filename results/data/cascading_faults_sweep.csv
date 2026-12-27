@@ -4,34 +4,34 @@ num_permanent_faults,mode_id,architecture,trials,survival_rate_pct,mean_uptime_p
 1,2,AegisMem (Ours),100,100.0,100.0,0,0.34,0,0.0
 2,0,Standard Watchdog,100,79.0,86.29,2.38,0,0,0.0
 2,1,Static Dual-Bank A/B,100,98.0,98.86,0.24,0.51,0,0.0
-2,2,AegisMem (Ours),100,100.0,100.0,0,0.53,0,0.0
+2,2,AegisMem (Ours),100,98.0,98.86,0,0.51,0,0.0
 3,0,Standard Watchdog,100,61.0,75.75,3.75,0,0,0.0
 3,1,Static Dual-Bank A/B,100,93.0,96.25,0.59,0.7,0,0.0
-3,2,AegisMem (Ours),100,100.0,100.0,0,0.81,0,0.0
+3,2,AegisMem (Ours),100,95.0,97.38,0,0.76,0,0.0
 4,0,Standard Watchdog,100,48.0,68.33,6.02,0,0,0.0
 4,1,Static Dual-Bank A/B,100,84.0,92.0,1.24,0.94,0,0.0
-4,2,AegisMem (Ours),100,100.0,100.0,0,1.25,0,0.0
+4,2,AegisMem (Ours),100,83.0,91.22,0,1.06,0,0.0
 5,0,Standard Watchdog,100,38.0,61.9,7.69,0,0,0.0
 5,1,Static Dual-Bank A/B,100,74.0,87.0,2,1.04,0,0.0
-5,2,AegisMem (Ours),100,100.0,100.0,0,1.5,0,0.0
+5,2,AegisMem (Ours),100,77.0,88.4,0,1.21,0,0.0
 6,0,Standard Watchdog,100,30.0,57.73,11.69,0,0,0.0
 6,1,Static Dual-Bank A/B,100,71.0,85.73,3.46,1.49,0,0.0
-6,2,AegisMem (Ours),100,100.0,100.0,0,2.22,0,0.0
+6,2,AegisMem (Ours),100,72.0,85.82,0,1.82,0,0.0
 7,0,Standard Watchdog,100,26.0,53.67,13.9,0,0,0.0
 7,1,Static Dual-Bank A/B,100,59.0,80.25,5,1.52,0,0.0
-7,2,AegisMem (Ours),100,100.0,100.0,0,2.6,0,0.0
+7,2,AegisMem (Ours),100,52.0,76.67,0,1.86,0,0.0
 8,0,Standard Watchdog,100,16.0,45.92,15.64,0,0,0.0
 8,1,Static Dual-Bank A/B,100,50.0,76.38,6.71,1.57,0,0.0
-8,2,AegisMem (Ours),100,100.0,100.0,0,2.82,0,0.0
+8,2,AegisMem (Ours),100,50.0,76.31,0,1.99,0.05,0.0
 9,0,Standard Watchdog,100,16.0,48.21,19.44,0,0,0.0
 9,1,Static Dual-Bank A/B,100,38.0,71.43,8.21,1.77,0,0.0
-9,2,AegisMem (Ours),100,100.0,100.0,0,3.31,0,0.0
+9,2,AegisMem (Ours),100,36.0,70.71,0,2.09,0.09,0.0
 10,0,Standard Watchdog,100,7.0,40.47,23.19,0,0,0.0
 10,1,Static Dual-Bank A/B,100,26.0,65.87,10.94,1.89,0,0.0
-10,2,AegisMem (Ours),100,100.0,100.0,0,4.15,0,0.0
+10,2,AegisMem (Ours),100,21.0,63.8,0,2.36,0.21,0.0
 11,0,Standard Watchdog,100,7.0,42.19,25.57,0,0,0.0
 11,1,Static Dual-Bank A/B,100,17.0,63.0,13.94,1.83,0,0.0
-11,2,AegisMem (Ours),100,100.0,100.0,0,4.89,0,0.0
+11,2,AegisMem (Ours),100,15.0,60.0,0,2.36,0.28,4.0
 12,0,Standard Watchdog,100,0.0,40.41,30.29,0,0,0.0
 12,1,Static Dual-Bank A/B,100,9.0,58.76,18.56,1.83,0,0.0
-12,2,AegisMem (Ours),100,100.0,100.0,0,5.61,1,0.0
+12,2,AegisMem (Ours),100,5.0,52.29,0,2.31,0.26,4.0

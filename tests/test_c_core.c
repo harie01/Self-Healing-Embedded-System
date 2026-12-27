@@ -172,20 +172,21 @@ static void test_corrupt_backup_fails_closed_without_destroying_active(void) {
 
     uint8_t active = eng.map.tasks[0].active_block;
     uint8_t backup = eng.map.tasks[0].backup_block;
-    uint64_t active_before = eng.hal.blocks[active].words[0].data;
 
-    /* Force bit 0 away from its current value; a fixed stuck-at polarity can be a no-op. */
+    /* Force two bits away from their current values so SECDED cannot correct the backup. */
     uint64_t backup_word0 = eng.hal.blocks[backup].words[0].data;
-    uint64_t force_stuck0 = (backup_word0 & 1ULL) ? 1ULL : 0ULL;
-    uint64_t force_stuck1 = (backup_word0 & 1ULL) ? 0ULL : 1ULL;
+    uint64_t force_stuck0 = backup_word0 & UINT64_C(0x3);
+    uint64_t force_stuck1 = (~backup_word0) & UINT64_C(0x3);
     ASSERT_TRUE(aegis_hal_inject_stuck_at(&eng.hal, backup, 0U, force_stuck0, force_stuck1) == AEGIS_OK,
                 "corrupt backup deterministically");
     ASSERT_TRUE(aegis_hal_inject_transient_flip(&eng.hal, active, 4U, 0x3ULL, 0U) == AEGIS_OK, "corrupt active");
+    uint64_t active_after_fault = eng.hal.blocks[active].words[4].data;
     aegis_err_t backup_result = aegis_engine_tick(&eng, &pkt);
     ASSERT_TRUE(backup_result != AEGIS_OK, "must reject unverified backup regardless of detection classification");
     ASSERT_TRUE(eng.map.tasks[0].mode == TASK_CRASHED, "task must enter fail-closed state");
     ASSERT_TRUE(eng.map.sys_state == SYS_CRASHED, "system must report crashed safe state");
-    ASSERT_TRUE(eng.hal.blocks[active].words[0].data == active_before, "no destructive probe may rewrite active block");
+    ASSERT_TRUE(eng.hal.blocks[active].words[4].data == active_after_fault,
+                "no destructive probe may rewrite active block");
     ASSERT_TRUE(eng.map.tasks[0].active_block == active, "mapping must not switch without verified source");
 }
 

@@ -12,6 +12,7 @@ This branch is the engineering and research track. It is deliberately stricter t
 - **Understand the idea:** [Architecture](docs/architecture.md)
 - **Understand the risks:** [Threat model](docs/threat-model.md)
 - **See what is verified:** [Verification matrix](docs/verification-matrix.md)
+- **Read the acceptance boundary:** [EC-02 acceptance report](docs/ec02-acceptance-report.md)
 - **See open defects:** [Known issues and evidence ledger](docs/known-issues.md)
 - **Reproduce the reference model:** [Challenge model guide](challenge_model/README.md)
 - **Research methods:** [Benchmark and research methodology](docs/research-benchmark-methodology.md)
@@ -64,8 +65,8 @@ The C logical record is **292 bytes**: 256 bytes of payload, 32 bytes of SECDED 
 | Evidence class | Meaning | Current status |
 |---|---|---|
 | Analytical | Calculated from explicit equations and datasheet parameters | Some design estimates exist; assumptions need per-result traceability |
-| Python reference model | Host-side model of NOR/FRAM crash consistency | Implemented; tests and edge cases are being strengthened |
-| Compiled C simulation | C99 engine running against a simulated HAL with an external NVM image and reconstructed controller object | Cold-boot API and regression added; execution pending |
+| Python reference model | Host-side model of NOR/FRAM crash consistency | 42/42 repository Python tests passed locally |
+| Compiled C simulation | C99 engine running against a simulated HAL with an external NVM image and reconstructed controller object | 20/20 C tests passed locally; host simulation only |
 | Virtual platform | Executable target firmware running in Renode/QEMU | Not yet established |
 | Target build | Firmware compiled and linked for a named MCU | Not yet established |
 | Hardware measurement | Physical board, instrument, calibration/context and raw data | Not yet established |
@@ -84,12 +85,13 @@ Legacy plots from the original branch are intentionally not presented as evidenc
 
 | Layer | Latest observed result | Interpretation |
 |---|---|---|
-| Python crash-consistency model | 13 tests passed on commit `d82f9c7` | Reference-model test suite passed on that revision |
-| C99 engine | 16 passed, 1 failed on commit `d82f9c7` | The failure was a test setup that could inject a no-op stuck-at polarity |
-| Changes since that run | Deterministic injection fix, external-NVM cold-boot API, cold-boot recovery test, journal semantic validation and corrupt-media rejection test | Not yet compiled or executed; no green result is claimed |
+| Python test suites | 42 passed, 0 failed locally | Reference model and simulator tests passed; this is host evidence |
+| C99 engine | 20 passed, 0 failed locally | Strict build, integration tests, and cold-boot regressions passed |
+| ASan/UBSan | 20 passed, 0 failed locally | No sanitizer findings in the C test suite |
+| Experiment harness | Completed locally | Raw CSV/JSON/log/plots regenerated; all metrics remain simulated |
 | Physical hardware | Not tested | No board-level reliability, latency, energy or endurance claim |
 
-The last observed C run predates the latest persistence and journal changes. The follow-up tests and fixes are not verified until `./build.sh` and the Python suite complete successfully. Hosted Actions have not been triggered for this work; reproduce locally with GCC, gcov and an AddressSanitizer-capable toolchain.
+Hosted Actions were not triggered for this work; reproduce locally with GCC, gcov and an AddressSanitizer-capable toolchain. C/Python differential equivalence, target firmware, and physical validation remain open; see the [acceptance report](docs/ec02-acceptance-report.md).
 
 ## Repository map
 
@@ -135,7 +137,7 @@ The C API has two distinct startup paths:
 - `aegis_engine_factory_init_with_hal()` provisions a caller-owned `aegis_sim_hal_t` NVM image. Use this only for a new simulated device.
 - `aegis_engine_cold_boot()` clears and rebuilds the controller object while retaining the caller-owned NVM image. It reloads the journal, validates active blocks, and resumes a relocation whose old active block was durably quarantined.
 
-The regression `test_cold_boot_resumes_relocation_from_persistent_nvm` injects a permanent active-block fault, cuts power during spare erase, constructs a second engine object, and checks that recovery completes from the retained NVM image. The test exists but has not yet been executed after the latest changes. The FFI experiment harness exposes the same reconstruction path through `aegis_ffi_cold_boot()`.
+The regression `test_cold_boot_resumes_relocation_from_persistent_nvm` injects a permanent active-block fault, cuts power during spare erase, constructs a second engine object, and checks that recovery completes from the retained NVM image. It passes in the local C suite; this remains a host-side persistence simulation. The FFI experiment harness exposes the same reconstruction path through `aegis_ffi_cold_boot()`.
 
 ## Engineering invariants
 

@@ -1,7 +1,7 @@
-stress_test,trials,integrity_retained_pct,brick_rate_pct,mean_fram_auto_heals
-Power-Loss Torn Write (ops 1..15),300,100.0,0.0,0.53
-TMR FRAM Corrupt (0/3 slots),100,100.0,0.0,0.0
-TMR FRAM Corrupt (1/3 slots),100,100.0,0.0,1.0
-TMR FRAM Corrupt (2/3 slots),100,100.0,0.0,2.0
-TMR FRAM Corrupt (3/3 slots),100,0.0,100.0,0.0
-NOR Wear-Out Stress (8-cycle limit),50,100.0,0.0,1.0
+stress_test,trials,integrity_retained_pct,brick_rate_pct,mean_blocks_isolated
+Power-Loss Torn Write (ops 1..15),300,100.0,0.0,
+TMR FRAM Replica Corruption (0/3 replicas),100,100.0,0.0,
+TMR FRAM Replica Corruption (1/3 replicas),100,100.0,0.0,
+TMR FRAM Replica Corruption (2/3 replicas),100,0.0,100.0,
+TMR FRAM Replica Corruption (3/3 replicas),100,0.0,100.0,
+NOR Wear-Out Stress (8-cycle limit),50,100.0,0.0,10.0

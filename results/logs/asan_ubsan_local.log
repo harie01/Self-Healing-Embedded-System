@@ -1,0 +1,26 @@
+2026-12-27T10:13:36+00:00
+$ make asan
+gcc -std=c99 -O2 -Wall -Wextra -Werror -pedantic -Wshadow -Wconversion -Ic_core/include -O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer -o tests/test_c_core_asan c_core/src/aegismem_ecc.c c_core/src/aegismem_sim_hal.c c_core/src/aegismem_journal.c c_core/src/aegismem_engine.c tests/test_c_core.c
+./tests/test_c_core_asan
+=== AegisMem C99 Core Test Suite ===
+  [PASS] test_crc32c_known_vector
+  [PASS] test_hamming7264_all_single_bit_flips
+  [PASS] test_hamming7264_double_bit_detection
+  [PASS] test_tmr_journal_requires_two_replica_quorum
+  [PASS] test_journal_power_cut_preserves_old_quorum
+  [PASS] test_journal_refuses_to_reinitialize_corrupt_nonblank_media
+  [PASS] test_journal_rejects_overlapping_task_mappings
+  [PASS] test_fault_recovery_uses_verified_persistent_backup
+  [PASS] test_corrupt_backup_fails_closed_without_destroying_active
+  [PASS] test_permanent_stuck_at_isolate_and_relocate
+  [PASS] test_secretly_dead_spare_rejected_safely
+  [PASS] test_power_cut_anti_bricking_at_every_step
+  [PASS] test_cold_boot_resumes_relocation_from_persistent_nvm
+  [PASS] test_cascading_faults_task_shedding_and_golden_core
+  [PASS] test_wear_out_endurance_triggers_isolation
+  [PASS] test_watchdog_and_dual_bank_baselines
+  [PASS] test_journal_seq_num_wraparound
+  [PASS] test_journal_uninitialized_padding_normalized
+  [PASS] test_both_active_and_backup_dead_simultaneously
+  [PASS] test_golden_core_secded_scrub_and_unrecoverable_honesty
+Summary: 20 passed, 0 failed
