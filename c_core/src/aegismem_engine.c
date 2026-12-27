@@ -419,12 +419,16 @@ static aegis_err_t relocate_task_aegismem(aegis_engine_t *eng, uint8_t task_idx)
 
 aegis_err_t aegis_engine_cold_boot(aegis_engine_t *eng, aegis_engine_mode_t mode,
                                    aegis_sim_hal_t *persistent_hal) {
-    if (eng == NULL || persistent_hal == NULL || !valid_engine_mode(mode)) {
+    if (eng == NULL || persistent_hal == NULL || persistent_hal == &eng->hal ||
+        !valid_engine_mode(mode)) {
         return AEGIS_ERR_INVALID_ARG;
     }
 
-    /* Model loss of controller SRAM while preserving the caller-owned NVM image. */
+    /* Model loss of controller SRAM and HAL runtime state while preserving NVM arrays. */
     memset(eng, 0, sizeof(*eng));
+    persistent_hal->power_cut_countdown = -1;
+    persistent_hal->power_cuts_triggered = 0U;
+    persistent_hal->sim_time_us = 0U;
     eng->mode = mode;
     eng->hal_ref = persistent_hal;
     generate_deterministic_image(0x1000U, eng->golden_ref_image);
