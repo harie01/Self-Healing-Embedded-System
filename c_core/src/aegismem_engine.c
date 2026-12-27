@@ -538,19 +538,12 @@ aegis_err_t aegis_engine_tick(aegis_engine_t *eng, aegis_telemetry_pkt_t *out_pk
             }
         }
 
-        if (!g_corrupt && g_had_fix) {
-            aegis_err_t serr = write_and_verify_block(eng, AEGIS_GOLDEN_BLOCK_ID,
-                                                      eng->golden_ref_image, eng->golden_ref_crc);
-            if (serr == AEGIS_ERR_POWER_CUT) {
-                eng->metrics.power_cuts_survived++;
-                return AEGIS_ERR_POWER_CUT;
-            }
-            if (serr == AEGIS_OK) {
-                eng->metrics.transient_repairs++;
-            } else {
-                g_corrupt = true;
-            }
-        }
+        /*
+         * Golden Core is a read-only execution/recovery anchor. SECDED corrects
+         * a single-bit error in the read buffer; never erase/program the anchor
+         * from volatile RAM as an attempted scrub.
+         */
+        (void)g_had_fix;
 
         if (g_corrupt) {
             eng->map.sys_state = SYS_CRASHED;
