@@ -10,11 +10,11 @@ Do not describe simulated recovery latency, power, endurance, or fault rates as 
 
 ## Blocking correctness issues to resolve
 
-1. **Cold-reset recovery authority** — recovery must read the persistent backup image, verify its ECC and integrity metadata, and must not depend on controller SRAM reference-image arrays. A cold reboot must be modelled by destroying all volatile state while retaining only the modeled NOR/FRAM contents.
-2. **Power-cut realism** — experiment harnesses must cut power between individual persistent operations and reconstruct controller state after the cut. A sequence of function calls on one global engine is not a cold power cycle.
+1. **Cold-reset recovery authority** — the C host model now has a caller-owned NVM image and a cold-boot API that reconstructs the engine, verifies active data and resumes relocation from a verified backup. Its regression test is added but not yet executed. A physical backend and protected Golden Core implementation remain open.
+2. **Power-cut realism** — the FFI power-loss sweep now reconstructs a new engine object over the retained NVM image after each injected cut. The C HAL still models coarse torn operations rather than every physical byte/page boundary; the updated harness has not yet been executed.
 3. **NOR geometry** — enforce the selected flash part's page-program boundary, erase-sector geometry, one-way bit programming (1 to 0), erase-before-reprogram rule, busy/status behavior, and operation-level interruption semantics. The exact part and datasheet must be pinned before claiming hardware fidelity.
 4. **Journal atomicity and quorum** — distinguish three independent replicas from a highest-sequence selection. Use generation-tagged records, integrity checks, a commit marker written last, and an explicit 2-of-3 quorum rule. Fail closed when no quorum exists.
-5. **Destructive diagnostics** — never run a destructive probe against the only valid copy. Require a verified persistent backup and durable diagnostic intent first; preserve enough state to resolve an interrupted probe after reboot.
+5. **Destructive diagnostics** — destructive checkerboard probing has been removed from the live C recovery path. Recovery uses a verified persistent backup and quarantines the suspect block. Safe diagnosis of isolated spares remains open.
 6. **Model parity** — align the Python and C implementations on CRC polynomial, ECC semantics, memory map, address allocation, and recovery state transitions. Differential tests should compare identical fault traces.
 7. **Target implementation boundary** — label the existing HAL as simulation until a concrete MCU backend, linker/startup layout, external NOR/FRAM drivers, watchdog/BOR integration, and target build are present and verified.
 
@@ -25,6 +25,15 @@ The persistent transaction should follow this order:
 `HEALTHY -> SUSPECT -> BACKUP_VERIFIED -> DESTINATION_RESERVED -> DESTINATION_ERASED -> DESTINATION_PROGRAMMED -> DESTINATION_VERIFIED -> MAP_COMMITTED -> OLD_REGION_QUARANTINED`
 
 The old active region and backup remain intact until the destination is read back and verified. The mapping update is the transaction's commit point. Boot recovery must resolve incomplete transactions from nonvolatile state alone.
+
+
+## Current implementation checkpoint
+
+- C cold-boot reconstruction over caller-owned simulated NVM: implemented; regression added, not yet run.
+- FFI power-loss harness reconstruction path: implemented; experiment run pending.
+- C journal 3-replica / 2-slot quorum and fail-closed corrupt-media handling: implemented; latest changes pending test execution.
+- C W25Q page/sector fidelity, real FRAM/SPI drivers, STM32 target image and HIL: still open.
+- No latest C compile, sanitizer or experiment result is claimed. GitHub Actions have not been triggered for this checkpoint.
 
 ## Verification gates
 
