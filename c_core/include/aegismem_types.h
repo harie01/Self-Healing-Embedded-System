@@ -134,7 +134,7 @@ typedef struct {
     uint32_t tasks_shed;
     uint32_t golden_core_entries;
     uint32_t journal_commits;
-    uint32_t journal_auto_heals;
+    uint32_t journal_auto_heals; /* Deprecated ABI field: always zero; boot-time journal repair is disabled. */
     uint32_t power_cuts_survived;
     uint32_t brick_events;
     uint64_t total_detect_time_us;
