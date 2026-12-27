@@ -3,15 +3,15 @@
 
 #include "aegismem_types.h"
 
-/* Datasheet-grounded timing parameters (microseconds) for simulated latency accounting */
-#define AEGIS_TIMING_SPI_READ_BLOCK_US     180U    /* 256B + ECC @ 20 MHz SPI + overhead */
-#define AEGIS_TIMING_NOR_PAGE_PROG_US      400U    /* Winbond W25Q16JV tPP = 0.4 ms typ */
-#define AEGIS_TIMING_NOR_SECTOR_ERASE_US   45000U  /* Winbond W25Q16JV tSE = 45 ms typ (4KB sector) */
+/* Illustrative timing parameters (microseconds). They are not silicon-accurate measurements. */
+#define AEGIS_TIMING_SPI_READ_BLOCK_US     180U    /* Model estimate for 256B data + ECC/CRC; not a bus trace */
+#define AEGIS_TIMING_NOR_PAGE_PROG_US      400U    /* Nominal page-program estimate; C logical block exceeds one page */
+#define AEGIS_TIMING_NOR_SECTOR_ERASE_US   45000U  /* Nominal 4KB sector-erase estimate; no physical command model */
 #define AEGIS_TIMING_FRAM_COMMIT_US        120U    /* Fujitsu MB85RS64V @ 20 MHz, zero wait */
 #define AEGIS_TIMING_SECDED_WORD_US        2U      /* Cortex-M4 @ 80 MHz */
 #define AEGIS_TIMING_CRC32C_BLOCK_US       25U     /* Cortex-M4 @ 80 MHz */
-#define AEGIS_TIMING_PROBE_US              800U    /* 0xAA/0x55 stuck-at verification */
 
+/* Logical record is 292 bytes (256B payload + 32B SECDED + 4B CRC), larger than a 256B W25Q page. */
 typedef struct {
     aegis_ecc_word_t words[AEGIS_BLOCK_WORDS];
     uint32_t stored_crc32c;
