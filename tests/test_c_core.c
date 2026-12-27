@@ -119,6 +119,19 @@ static void test_journal_power_cut_preserves_old_quorum(void) {
     ASSERT_TRUE(eng.map.sys_state == SYS_NORMAL, "old committed map must be selected");
 }
 
+static void test_journal_refuses_to_reinitialize_corrupt_nonblank_media(void) {
+    aegis_engine_t eng;
+    ASSERT_TRUE(aegis_engine_init(&eng, AEGIS_MODE_AEGISMEM, 100000U) == AEGIS_OK, "init");
+
+    for (uint8_t slot = 0U; slot < AEGIS_FRAM_SLOTS; ++slot) {
+        ASSERT_TRUE(aegis_hal_inject_fram_corrupt(&eng.hal, slot, 0U, 0xFFU) == AEGIS_OK,
+                    "corrupt every initialized journal slot");
+    }
+    eng.map.sys_state = SYS_DEGRADED;
+    ASSERT_TRUE(aegis_journal_commit(&eng.hal, &eng.map) == AEGIS_ERR_JOURNAL_CORRUPT,
+                "corrupt nonblank FRAM must not be mistaken for virgin media");
+}
+
 static void test_fault_recovery_uses_verified_persistent_backup(void) {
     aegis_engine_t eng;
     aegis_telemetry_pkt_t pkt;
@@ -439,6 +452,7 @@ int main(void) {
     RUN_TEST(test_hamming7264_double_bit_detection);
     RUN_TEST(test_tmr_journal_requires_two_replica_quorum);
     RUN_TEST(test_journal_power_cut_preserves_old_quorum);
+    RUN_TEST(test_journal_refuses_to_reinitialize_corrupt_nonblank_media);
     RUN_TEST(test_fault_recovery_uses_verified_persistent_backup);
     RUN_TEST(test_corrupt_backup_fails_closed_without_destroying_active);
     RUN_TEST(test_permanent_stuck_at_isolate_and_relocate);
