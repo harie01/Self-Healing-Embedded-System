@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="760" viewBox="0 0 1440 760" role="img" aria-labelledby="title desc">
+<title id="title">AegisMem transactional recovery sequence</title>
+<desc id="desc">Six-stage recovery protocol from fault detection through verified backup, spare allocation, readback verification, durable map commit, and quarantine.</desc>
+<defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#101820"/><stop offset="1" stop-color="#172733"/></linearGradient><marker id="a" markerWidth="12" markerHeight="12" refX="9" refY="6" orient="auto"><path d="M0 0 L12 6 L0 12Z" fill="#8bb7c9"/></marker><style>
+.h{font:700 30px system-ui,sans-serif;fill:#f4f7fa}.s{font:400 16px system-ui,sans-serif;fill:#a9bdc9}.n{font:700 14px system-ui,sans-serif;fill:#8dd6c5;letter-spacing:1px}.t{font:650 20px system-ui,sans-serif;fill:#f3f7f9}.b{font:400 15px system-ui,sans-serif;fill:#c6d5dc}.p{fill:#203541;stroke:#557382;stroke-width:2}.arr{stroke:#8bb7c9;stroke-width:3;fill:none;marker-end:url(#a)}
+</style></defs>
+<rect width="1440" height="760" rx="28" fill="url(#bg)"/>
+<text x="72" y="76" class="n">AEGISMEM / TRANSACTION PROTOCOL</text><text x="72" y="122" class="h">Never commit a mapping to unverified data</text><text x="72" y="154" class="s">Each transition has a persistent boundary. A reset must leave the old mapping or a verified new mapping recoverable.</text>
+<g>
+<rect x="72" y="220" width="380" height="145" rx="16" class="p"/><text x="104" y="258" class="n">01 / DETECT</text><text x="104" y="300" class="t">Classify the fault</text><text x="104" y="332" class="b">ECC / CRC / read failure</text>
+<rect x="530" y="220" width="380" height="145" rx="16" class="p"/><text x="562" y="258" class="n">02 / PRESERVE</text><text x="562" y="300" class="t">Verify persistent backup</text><text x="562" y="332" class="b">ECC + CRC32C before use</text>
+<rect x="988" y="220" width="380" height="145" rx="16" class="p"/><text x="1020" y="258" class="n">03 / RESERVE</text><text x="1020" y="300" class="t">Reserve a healthy spare</text><text x="1020" y="332" class="b">Exclude active + backup blocks</text>
+<path d="M452 292 H522 M910 292 H980" class="arr"/>
+<rect x="988" y="470" width="380" height="145" rx="16" class="p"/><text x="1020" y="508" class="n">04 / PROGRAM</text><text x="1020" y="550" class="t">Write and read back</text><text x="1020" y="582" class="b">Verify destination integrity</text>
+<rect x="530" y="470" width="380" height="145" rx="16" class="p"/><text x="562" y="508" class="n">05 / COMMIT</text><text x="562" y="550" class="t">Commit journal quorum</text><text x="562" y="582" class="b">Only after destination verifies</text>
+<rect x="72" y="470" width="380" height="145" rx="16" class="p"/><text x="104" y="508" class="n">06 / QUARANTINE</text><text x="104" y="550" class="t">Retire suspect region</text><text x="104" y="582" class="b">Preserve evidence and fault count</text>
+<path d="M1178 365 V462 M988 542 H918 M530 542 H460" class="arr"/>
+</g>
+<rect x="72" y="660" width="1296" height="58" rx="12" fill="#3a3020" stroke="#b28b4b"/>
+<text x="104" y="696" class="b">Fail-closed rule: if backup verification, spare verification, or journal quorum fails, do not switch the active mapping.</text>
+</svg>
