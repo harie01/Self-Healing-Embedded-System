@@ -6,7 +6,8 @@
 
 typedef struct {
     aegis_engine_mode_t mode;
-    aegis_sim_hal_t     hal;
+    aegis_sim_hal_t     hal; /* Embedded storage for the legacy single-instance API. */
+    aegis_sim_hal_t    *hal_ref; /* Optional external NVM image that survives controller reconstruction. */
     aegis_fault_map_t   map;
     aegis_metrics_t     metrics;
     uint8_t             last_fault_block;
@@ -20,6 +21,14 @@ typedef struct {
 } aegis_engine_t;
 
 aegis_err_t aegis_engine_init(aegis_engine_t *eng, aegis_engine_mode_t mode, uint32_t block_endurance);
+
+/* Factory-provision a caller-owned NVM image. The caller must retain it across controller resets. */
+aegis_err_t aegis_engine_factory_init_with_hal(aegis_engine_t *eng, aegis_engine_mode_t mode,
+                                               aegis_sim_hal_t *persistent_hal, uint32_t block_endurance);
+
+/* Reconstruct volatile controller state from an existing NVM image and resume interrupted recovery. */
+aegis_err_t aegis_engine_cold_boot(aegis_engine_t *eng, aegis_engine_mode_t mode,
+                                   aegis_sim_hal_t *persistent_hal);
 
 /* Simulate a reboot/power-on recovery cycle (reloads TMR FRAM journal, auto-heals torn slots) */
 aegis_err_t aegis_engine_boot_recover(aegis_engine_t *eng);
