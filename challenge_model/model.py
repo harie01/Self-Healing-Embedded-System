@@ -44,7 +44,7 @@ class Nor:
             raise ValueError("invalid NOR image size")
 
     def _range(self, address, length):
-        if not isinstance(address, int) or not isinstance(length, int):
+        if isinstance(address, bool) or isinstance(length, bool) or not isinstance(address, int) or not isinstance(length, int):
             raise TypeError("address and length must be integers")
         if address < 0 or length < 0 or address + length > NOR_SIZE:
             raise ValueError("NOR address out of range")
@@ -117,19 +117,21 @@ class Mapping:
 def validate_mapping(mapping):
     if not isinstance(mapping, Mapping):
         raise ValueError("mapping has the wrong type")
-    if not isinstance(mapping.generation, int) or not 0 <= mapping.generation <= MAX_GENERATION:
+    if isinstance(mapping.generation, bool) or not isinstance(mapping.generation, int) or not 0 <= mapping.generation <= MAX_GENERATION:
         raise ValueError("generation outside uint64 range")
     for name, sector in (("active", mapping.active), ("backup", mapping.backup)):
-        if not isinstance(sector, int) or not 0 <= sector < SECTOR_COUNT:
+        if isinstance(sector, bool) or not isinstance(sector, int) or not 0 <= sector < SECTOR_COUNT:
             raise ValueError(f"{name} sector outside NOR geometry")
     if mapping.active == mapping.backup:
         raise ValueError("active and backup sectors must differ")
     if not isinstance(mapping.sha256, str) or len(mapping.sha256) != 64:
         raise ValueError("SHA-256 must contain 64 hexadecimal characters")
     try:
-        bytes.fromhex(mapping.sha256)
+        digest = bytes.fromhex(mapping.sha256)
     except ValueError as exc:
         raise ValueError("SHA-256 must be hexadecimal") from exc
+    if len(digest) != 32:
+        raise ValueError("SHA-256 must decode to exactly 32 bytes")
 
 
 def encode(mapping):
