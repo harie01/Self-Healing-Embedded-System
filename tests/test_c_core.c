@@ -221,6 +221,41 @@ static void test_power_cut_anti_bricking_at_every_step(void) {
     }
 }
 
+static void test_cold_boot_resumes_relocation_from_persistent_nvm(void) {
+    aegis_sim_hal_t persistent_nvm;
+    aegis_engine_t first_boot;
+    aegis_engine_t second_boot;
+    aegis_telemetry_pkt_t pkt;
+
+    ASSERT_TRUE(aegis_engine_factory_init_with_hal(&first_boot, AEGIS_MODE_AEGISMEM,
+                                                   &persistent_nvm, 100000U) == AEGIS_OK,
+                "factory provision external NVM");
+    uint8_t failed_active = first_boot.map.tasks[0].active_block;
+    uint8_t persistent_backup = first_boot.map.tasks[0].backup_block;
+    uint32_t backup_crc = persistent_nvm.blocks[persistent_backup].stored_crc32c;
+
+    ASSERT_TRUE(aegis_hal_inject_stuck_at(&persistent_nvm, failed_active, 0U,
+                                          0xFFULL, 0ULL) == AEGIS_OK,
+                "inject permanent active-block fault");
+    /* Three FRAM replica writes commit the quarantine intent; the next erase is torn. */
+    aegis_hal_arm_power_cut(&persistent_nvm, 4);
+    ASSERT_TRUE(aegis_engine_tick(&first_boot, &pkt) == AEGIS_ERR_POWER_CUT,
+                "power cut must interrupt spare erase");
+
+    /* A different engine object models lost controller SRAM; only NVM is retained. */
+    ASSERT_TRUE(aegis_engine_cold_boot(&second_boot, AEGIS_MODE_AEGISMEM,
+                                       &persistent_nvm) == AEGIS_OK,
+                "cold boot must resume the interrupted relocation");
+    ASSERT_TRUE(second_boot.map.tasks[0].active_block != failed_active,
+                "cold boot must commit a replacement active block");
+    ASSERT_TRUE(second_boot.map.block_state[failed_active] == BLOCK_DEAD,
+                "failed active block must remain quarantined");
+    ASSERT_TRUE(persistent_nvm.blocks[persistent_backup].stored_crc32c == backup_crc,
+                "persistent backup must remain unchanged");
+    ASSERT_TRUE(aegis_is_telemetry_alive(&second_boot),
+                "critical telemetry must survive reconstructed controller state");
+}
+
 static void enter_golden_core_safe_mode(aegis_engine_t *eng, aegis_telemetry_pkt_t *pkt) {
     /* Damage only spare sectors; never destroy the per-task persistent backups. */
     for (uint8_t b = 9U; b < AEGIS_NUM_BLOCKS; ++b) {
@@ -409,6 +444,7 @@ int main(void) {
     RUN_TEST(test_permanent_stuck_at_isolate_and_relocate);
     RUN_TEST(test_secretly_dead_spare_rejected_safely);
     RUN_TEST(test_power_cut_anti_bricking_at_every_step);
+    RUN_TEST(test_cold_boot_resumes_relocation_from_persistent_nvm);
     RUN_TEST(test_cascading_faults_task_shedding_and_golden_core);
     RUN_TEST(test_wear_out_endurance_triggers_isolation);
     RUN_TEST(test_watchdog_and_dual_bank_baselines);
