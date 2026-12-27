@@ -47,8 +47,8 @@ Fault monitor + recovery state machine
         v
 Storage abstraction
    +------------------+------------------+
-   | NOR flash model  | FRAM journal     |
-   | page/sector rules| replicated slots |
+   | C logical-block HAL | FRAM journal     |
+   | coarse operations  | 3 replicas x 2 slots |
    +------------------+------------------+
         |
         v
@@ -56,6 +56,8 @@ Fault scheduler: bit flips, stuck-at, wear, torn program/erase, power loss
 ```
 
 The C engine now accepts a caller-owned simulated NVM image separately from its controller object. `aegis_engine_cold_boot()` reconstructs a fresh controller object over that retained image, validates active task blocks, and resumes relocation when the journal records a quarantined active block. This is a host-side persistence model: the NVM image is still a RAM-resident simulation object, not a physical SPI NOR/FRAM backend.
+
+The C logical record is **292 bytes**: 256 bytes of payload, 32 bytes of SECDED metadata and 4 bytes of CRC32C. That exceeds the W25Q16JV's 256-byte page size. The current C HAL intentionally remains a logical-block abstraction and must not be described as a device-accurate W25Q driver. The Python model covers page/sector constraints independently; model parity is still open.
 
 ## Evidence status — read before quoting numbers
 
