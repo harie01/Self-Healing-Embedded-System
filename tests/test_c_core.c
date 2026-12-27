@@ -266,11 +266,17 @@ static void test_cold_boot_resumes_relocation_from_persistent_nvm(void) {
                 "power cut must interrupt spare erase");
 
     /* A different engine object models lost controller SRAM; only NVM is retained. */
+    ASSERT_TRUE(persistent_nvm.power_cuts_triggered > 0U, "power cut must be recorded before reboot");
+    persistent_nvm.power_cut_countdown = 17;
     ASSERT_TRUE(aegis_engine_cold_boot(&second_boot, AEGIS_MODE_AEGISMEM,
                                        &persistent_nvm) == AEGIS_OK,
                 "cold boot must resume the interrupted relocation");
     ASSERT_TRUE(second_boot.map.tasks[0].active_block != failed_active,
                 "cold boot must commit a replacement active block");
+    ASSERT_TRUE(persistent_nvm.power_cut_countdown == -1 && persistent_nvm.power_cuts_triggered == 0U,
+                "cold boot must reset volatile HAL power-cut controls");
+    ASSERT_TRUE(persistent_nvm.blocks[failed_active].stuck0_data_mask[0] == 0xFFULL,
+                "persistent hardware fault state must survive cold boot");
     ASSERT_TRUE(second_boot.map.block_state[failed_active] == BLOCK_DEAD,
                 "failed active block must remain quarantined");
     ASSERT_TRUE(persistent_nvm.blocks[persistent_backup].stored_crc32c == backup_crc,
