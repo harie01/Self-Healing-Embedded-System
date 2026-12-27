@@ -17,7 +17,7 @@
 | AEG-008 | Medium | Documentation | Root README badge referenced a workflow path that did not match the actual challenge workflow; legacy simulated results were described too strongly | Misleading CI/evidence presentation | Fixed in README rewrite; legacy plots explicitly marked historical |
 | AEG-009 | High | Hardware | Current hardware artifacts include a BOM and SVG illustration, but no verified KiCad source project, target firmware backend or physical HIL results | No claim of a complete physical prototype is justified | Open |
 
-## Changes in this update
+## Changes in this update\n\n- Removed live-block checkerboard probing and in-place rewrite from the AegisMem recovery path.\n- Added persistent-backup readback, SECDED validation and CRC32C verification before relocation.\n- Added an explicit storage-integrity fault classification.\n- Added C regression tests for backup-preserving relocation and fail-closed behaviour when the backup is corrupt.\n- The C engine still embeds simulated NVM in its controller object; this is not yet a real cold-power-cycle implementation.\n
 
 - Rewrote root README as a challenge-branch engineering/research entry point.
 - Added a threat model and verification matrix.
