@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="820" viewBox="0 0 1440 820" role="img" aria-labelledby="title desc">
+<title id="title">AegisMem system architecture</title>
+<desc id="desc">Original architecture diagram showing the workload, monitor and recovery controller, persistent NOR and FRAM, and fault injection model.</desc>
+<defs>
+  <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#101820"/><stop offset="1" stop-color="#172733"/></linearGradient>
+  <linearGradient id="panel" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#233847"/><stop offset="1" stop-color="#1b2c38"/></linearGradient>
+  <marker id="arrow" markerWidth="12" markerHeight="12" refX="9" refY="6" orient="auto"><path d="M0 0 L12 6 L0 12 Z" fill="#8bb7c9"/></marker>
+  <style>
+    .h{font:700 30px system-ui,sans-serif;fill:#f4f7fa}.sub{font:400 16px system-ui,sans-serif;fill:#a9bdc9}
+    .t{font:650 21px system-ui,sans-serif;fill:#f3f7f9}.b{font:400 16px system-ui,sans-serif;fill:#c6d5dc}
+    .tag{font:700 13px system-ui,sans-serif;letter-spacing:1.4px;fill:#8dd6c5}
+    .line{stroke:#8bb7c9;stroke-width:3;fill:none;marker-end:url(#arrow)}
+    .dash{stroke:#6d8794;stroke-width:2;stroke-dasharray:8 8;fill:none}
+  </style>
+</defs>
+<rect width="1440" height="820" rx="28" fill="url(#bg)"/>
+<text x="72" y="72" class="tag">AEGISMEM / RESEARCH ARCHITECTURE</text>
+<text x="72" y="118" class="h">Recovery authority lives in persistent storage</text>
+<text x="72" y="150" class="sub">Controller RAM coordinates work; it is not the sole source of truth after reset.</text>
+<rect x="72" y="205" width="1296" height="112" rx="18" fill="url(#panel)" stroke="#496575"/>
+<text x="108" y="246" class="tag">01 / APPLICATION</text><text x="108" y="282" class="t">Workload and memory clients</text>
+<text x="850" y="270" class="b">Read / write requests · task priorities · health signals</text>
+<path d="M720 317 V365" class="line"/>
+<rect x="72" y="370" width="1296" height="170" rx="18" fill="url(#panel)" stroke="#496575"/>
+<text x="108" y="412" class="tag">02 / CONTROL PLANE</text><text x="108" y="451" class="t">Fault monitor + recovery state machine</text>
+<text x="108" y="486" class="b">SECDED detection · CRC32C integrity · allocation policy · bounded recovery transitions</text>
+<rect x="910" y="405" width="405" height="92" rx="12" fill="#14242d" stroke="#6b8998"/>
+<text x="940" y="442" class="t">Volatile controller state</text><text x="940" y="472" class="b">Cache / scratch only · rebuildable</text>
+<path d="M720 540 V590 M720 590 H390 V625 M720 590 H1050 V625" class="line"/>
+<rect x="72" y="630" width="625" height="130" rx="18" fill="#193c3b" stroke="#4c9b8e" stroke-width="2"/>
+<text x="108" y="672" class="tag">03A / DATA PLANE</text><text x="108" y="710" class="t">External NOR flash</text><text x="108" y="738" class="b">Payload blocks · spares · verified backup copies</text>
+<rect x="743" y="630" width="625" height="130" rx="18" fill="#3a3020" stroke="#b28b4b" stroke-width="2"/>
+<text x="779" y="672" class="tag" style="fill:#f0c77b">03B / COMMIT PLANE</text><text x="779" y="710" class="t">External FRAM journal</text><text x="779" y="738" class="b">Replicated records · generations · recovery decisions</text>
+<text x="72" y="790" class="sub">Fault model: bit flips · stuck-at faults · wear · torn writes · power interruption. All results remain simulation evidence until measured on hardware.</text>
+</svg>
