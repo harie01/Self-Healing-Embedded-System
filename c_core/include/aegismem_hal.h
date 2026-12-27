@@ -32,7 +32,7 @@ typedef struct {
 
 typedef struct {
     aegis_sim_block_t     blocks[AEGIS_NUM_BLOCKS];
-    aegis_sim_fram_slot_t fram_slots[AEGIS_TMR_COPIES];
+    aegis_sim_fram_slot_t fram_slots[AEGIS_FRAM_SLOTS];
     /* Power-cut fault injection: >0 decrements on each write/erase; at 0 triggers torn write */
     int32_t               power_cut_countdown;
     uint32_t              power_cuts_triggered;
