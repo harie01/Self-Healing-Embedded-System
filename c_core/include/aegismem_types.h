@@ -9,7 +9,7 @@
 #define AEGIS_GOLDEN_BLOCK_ID     0U
 #define AEGIS_BLOCK_WORDS         32U   /* 32 x 64-bit words = 256 bytes payload per logical block */
 #define AEGIS_MAX_TASKS           4U
-#define AEGIS_TMR_COPIES          3U
+#define AEGIS_TMR_COPIES          3U\n#define AEGIS_JOURNAL_SLOTS_PER_REPLICA 2U\n#define AEGIS_FRAM_SLOTS           (AEGIS_TMR_COPIES * AEGIS_JOURNAL_SLOTS_PER_REPLICA)
 #define AEGIS_FAULT_MAP_MAGIC     0x41454753U /* "AEGS" */
 #define AEGIS_TELEMETRY_MAGIC     0xA55AU
 #define AEGIS_TELEMETRY_PKT_SIZE  20U   /* Compact <= 32 byte binary delta-telemetry packet */
