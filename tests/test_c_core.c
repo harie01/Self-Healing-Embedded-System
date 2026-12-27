@@ -108,27 +108,45 @@ static void test_tmr_journal_corruption_and_auto_heal(void) {
     ASSERT_TRUE(aegis_engine_boot_recover(&eng) == AEGIS_ERR_JOURNAL_CORRUPT, "expected JOURNAL_CORRUPT");
 }
 
-static void test_transient_seu_repaired_in_place(void) {
+static void test_fault_recovery_uses_verified_persistent_backup(void) {
     aegis_engine_t eng;
     aegis_telemetry_pkt_t pkt;
     ASSERT_TRUE(aegis_engine_init(&eng, AEGIS_MODE_AEGISMEM, 100000U) == AEGIS_OK, "init");
 
     uint8_t orig_blk = eng.map.tasks[0].active_block;
-    /* Inject single-bit transient flip */
-    ASSERT_TRUE(aegis_hal_inject_transient_flip(&eng.hal, orig_blk, 5U, (1ULL << 19U), 0U) == AEGIS_OK, "flip");
-    ASSERT_TRUE(aegis_engine_tick(&eng, &pkt) == AEGIS_OK, "tick");
+    uint8_t backup_blk = eng.map.tasks[0].backup_block;
+    uint8_t original_backup_first_byte = (uint8_t)(eng.hal.blocks[backup_blk].words[0].data & 0xFFU);
 
-    ASSERT_TRUE(eng.metrics.secded_single_corrections >= 1U, "expected SECDED correction");
-    ASSERT_TRUE(eng.metrics.transient_repairs == 1U, "expected transient repair");
-    ASSERT_TRUE(eng.metrics.permanent_blocks_isolated == 0U, "should NOT blacklist healthy block on soft error");
-    ASSERT_TRUE(eng.map.tasks[0].active_block == orig_blk, "task should stay in original block");
+    /* A single-bit correction is detected, but recovery is from verified NVM. */
+    ASSERT_TRUE(aegis_hal_inject_transient_flip(&eng.hal, orig_blk, 5U, (1ULL << 19U), 0U) == AEGIS_OK, "single-bit flip");
+    ASSERT_TRUE(aegis_engine_tick(&eng, &pkt) == AEGIS_OK, "single-bit recovery");
+    ASSERT_TRUE(eng.metrics.secded_single_corrections >= 1U, "expected SECDED detection");
+    ASSERT_TRUE(eng.map.tasks[0].active_block != orig_blk, "suspect block must be quarantined and relocated");
+    ASSERT_TRUE(eng.map.block_state[orig_blk] == BLOCK_DEAD, "suspect block must be isolated");
+    ASSERT_TRUE(eng.map.block_state[backup_blk] == BLOCK_HEALTHY, "persistent backup must remain available");
+    ASSERT_TRUE((uint8_t)(eng.hal.blocks[backup_blk].words[0].data & 0xFFU) == original_backup_first_byte,
+                "backup must not be modified");
+    ASSERT_TRUE(eng.metrics.relocations_succeeded == 1U, "expected one verified relocation");
+    ASSERT_TRUE(eng.last_fault_type == FAULT_STORAGE_INTEGRITY, "integrity event classification");
     ASSERT_TRUE(aegis_verify_telemetry(&pkt), "telemetry CRC invalid");
+}
 
-    /* Inject multi-bit transient flip (2 bits) -> probe must confirm block healthy and repair in-place */
-    ASSERT_TRUE(aegis_hal_inject_transient_flip(&eng.hal, orig_blk, 7U, 0x3ULL, 0U) == AEGIS_OK, "2-bit flip");
-    ASSERT_TRUE(aegis_engine_tick(&eng, &pkt) == AEGIS_OK, "tick 2");
-    ASSERT_TRUE(eng.metrics.transient_repairs == 2U, "expected 2nd transient repair");
-    ASSERT_TRUE(eng.metrics.permanent_blocks_isolated == 0U, "still 0 dead blocks");
+static void test_corrupt_backup_fails_closed_without_destroying_active(void) {
+    aegis_engine_t eng;
+    aegis_telemetry_pkt_t pkt;
+    ASSERT_TRUE(aegis_engine_init(&eng, AEGIS_MODE_AEGISMEM, 100000U) == AEGIS_OK, "init");
+
+    uint8_t active = eng.map.tasks[0].active_block;
+    uint8_t backup = eng.map.tasks[0].backup_block;
+    uint64_t active_before = eng.hal.blocks[active].words[0].data;
+
+    ASSERT_TRUE(aegis_hal_inject_stuck_at(&eng.hal, backup, 0U, 0x1ULL, 0ULL) == AEGIS_OK, "corrupt backup");
+    ASSERT_TRUE(aegis_hal_inject_transient_flip(&eng.hal, active, 4U, 0x3ULL, 0U) == AEGIS_OK, "corrupt active");
+    ASSERT_TRUE(aegis_engine_tick(&eng, &pkt) == AEGIS_ERR_CRC_MISMATCH, "must reject unverified backup");
+    ASSERT_TRUE(eng.map.tasks[0].mode == TASK_CRASHED, "task must enter fail-closed state");
+    ASSERT_TRUE(eng.map.sys_state == SYS_CRASHED, "system must report crashed safe state");
+    ASSERT_TRUE(eng.hal.blocks[active].words[0].data == active_before, "no destructive probe may rewrite active block");
+    ASSERT_TRUE(eng.map.tasks[0].active_block == active, "mapping must not switch without verified source");
 }
 
 static void test_permanent_stuck_at_isolate_and_relocate(void) {
@@ -338,7 +356,7 @@ int main(void) {
     RUN_TEST(test_hamming7264_all_single_bit_flips);
     RUN_TEST(test_hamming7264_double_bit_detection);
     RUN_TEST(test_tmr_journal_corruption_and_auto_heal);
-    RUN_TEST(test_transient_seu_repaired_in_place);
+    RUN_TEST(test_fault_recovery_uses_verified_persistent_backup);\n    RUN_TEST(test_corrupt_backup_fails_closed_without_destroying_active);
     RUN_TEST(test_permanent_stuck_at_isolate_and_relocate);
     RUN_TEST(test_secretly_dead_spare_rejected_safely);
     RUN_TEST(test_power_cut_anti_bricking_at_every_step);
