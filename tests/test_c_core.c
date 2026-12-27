@@ -388,8 +388,10 @@ int main(void) {
     RUN_TEST(test_crc32c_known_vector);
     RUN_TEST(test_hamming7264_all_single_bit_flips);
     RUN_TEST(test_hamming7264_double_bit_detection);
-    RUN_TEST(test_tmr_journal_requires_two_replica_quorum);\n    RUN_TEST(test_journal_power_cut_preserves_old_quorum);
-    RUN_TEST(test_fault_recovery_uses_verified_persistent_backup);\n    RUN_TEST(test_corrupt_backup_fails_closed_without_destroying_active);
+    RUN_TEST(test_tmr_journal_requires_two_replica_quorum);
+    RUN_TEST(test_journal_power_cut_preserves_old_quorum);
+    RUN_TEST(test_fault_recovery_uses_verified_persistent_backup);
+    RUN_TEST(test_corrupt_backup_fails_closed_without_destroying_active);
     RUN_TEST(test_permanent_stuck_at_isolate_and_relocate);
     RUN_TEST(test_secretly_dead_spare_rejected_safely);
     RUN_TEST(test_power_cut_anti_bricking_at_every_step);
