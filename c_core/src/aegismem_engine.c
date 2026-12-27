@@ -474,8 +474,7 @@ aegis_err_t aegis_engine_tick(aegis_engine_t *eng, aegis_telemetry_pkt_t *out_pk
             return backup_err;
         }
 
-        eng->last_fault_type = (ierr == AEGIS_OK)
-            ? FAULT_TRANSIENT_SINGLE_SEU : FAULT_TRANSIENT_MULTI_SEU;
+        eng->last_fault_type = FAULT_STORAGE_INTEGRITY;
         eng->map.block_state[task->active_block] = BLOCK_DEAD;
         saturate_inc_u8(&eng->map.fail_count[task->active_block]);
         eng->metrics.permanent_blocks_isolated++;
