@@ -153,7 +153,7 @@ static void test_corrupt_backup_fails_closed_without_destroying_active(void) {
 
     ASSERT_TRUE(aegis_hal_inject_stuck_at(&eng.hal, backup, 0U, 0x3ULL, 0ULL) == AEGIS_OK, "corrupt backup");
     ASSERT_TRUE(aegis_hal_inject_transient_flip(&eng.hal, active, 4U, 0x3ULL, 0U) == AEGIS_OK, "corrupt active");
-    ASSERT_TRUE(aegis_engine_tick(&eng, &pkt) == AEGIS_ERR_CRC_MISMATCH, "must reject unverified backup");
+    ASSERT_TRUE(aegis_engine_tick(&eng, &pkt) == AEGIS_ERR_ECC_DOUBLE_BIT, "must reject unverified backup");
     ASSERT_TRUE(eng.map.tasks[0].mode == TASK_CRASHED, "task must enter fail-closed state");
     ASSERT_TRUE(eng.map.sys_state == SYS_CRASHED, "system must report crashed safe state");
     ASSERT_TRUE(eng.hal.blocks[active].words[0].data == active_before, "no destructive probe may rewrite active block");
