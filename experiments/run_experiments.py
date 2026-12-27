@@ -435,7 +435,7 @@ def write_summary_md(exp1_rows, exp2_rows, exp34_rows, footprint):
     fm_b = footprint["sizeof_fault_map_bytes"]
     pkt_b = footprint["telemetry_pkt_bytes"]
     lines = [
-        "# AegisMem — Verified Experimental Results Summary (Simulated)",
+        "# AegisMem — Experimental Results Summary (Simulated)",
         "",
         f"> **Auto-generated directly from executed C99 engine runs** (`c_core/libaegismem.so` via `experiments/run_experiments.py`) on {ts}.",
         "> **Important Distinction:** All metrics below are **simulated** using the compiled C99 reference engine. Timing parameters are illustrative model estimates, not silicon-accurate measurements. Physical power, SPI timing and endurance require a verified hardware implementation and bench instrumentation.",
@@ -445,7 +445,7 @@ def write_summary_md(exp1_rows, exp2_rows, exp34_rows, footprint):
         "| Metric | Exact Measured Value | Notes |",
         "| :--- | :--- | :--- |",
         f"| `sizeof(aegis_fault_map_t)` | **{fm_b} bytes** | Single Fault Map + Relocation Table + CRC32C |",
-        f"| TMR FRAM Journal (3 copies) | **{fm_b * 6} bytes** | **{100.0 * fm_b * 6 / 8192:.2f}%** of 64-Kbit (8,192 B) MB85RS64V FRAM |",
+        f"| TMR FRAM Journal (3 replicas x 2 slots) | **{fm_b * 6} bytes** | **{100.0 * fm_b * 6 / 8192:.2f}%** of 64-Kbit (8,192 B) MB85RS64V FRAM |",
         f"| Compact Binary Delta-Telemetry Packet | **{pkt_b} bytes** | Includes 4-byte CRC32C; well under 32-byte slow-link target |",
         "| Heap Allocation (malloc/free) | **0 bytes** | 100% static bounded memory allocation |",
         "",
@@ -482,7 +482,7 @@ def write_summary_md(exp1_rows, exp2_rows, exp34_rows, footprint):
         "",
         "## 4. Power-Loss Anti-Bricking, TMR Metadata & Wear-Out Stress",
         "",
-        "| Stress Test | Trials | Integrity / Survival Rate | Brick / Unrecoverable Rate | Mean FRAM Auto-Heals / Isolated |",
+        "| Stress Test | Trials | Integrity / Survival Rate | Brick / Unrecoverable Rate | Mean Blocks Isolated (wear test) |",
         "| :--- | :---: | :---: | :---: | :---: |",
     ]
     for r in exp34_rows:
