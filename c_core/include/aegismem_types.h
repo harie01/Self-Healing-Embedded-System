@@ -77,7 +77,8 @@ typedef enum {
     FAULT_PERMANENT_STUCK_AT = 3,
     FAULT_POWER_LOSS = 4,
     FAULT_WEAR_OUT = 5,
-    FAULT_METADATA_CORRUPT = 6
+    FAULT_METADATA_CORRUPT = 6,
+    FAULT_STORAGE_INTEGRITY = 7
 } aegis_fault_type_t;
 
 typedef struct {
