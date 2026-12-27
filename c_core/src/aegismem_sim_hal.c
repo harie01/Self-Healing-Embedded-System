@@ -165,7 +165,7 @@ aegis_err_t aegis_hal_inject_transient_flip(aegis_sim_hal_t *hal, uint8_t block_
 }
 
 aegis_err_t aegis_hal_inject_fram_corrupt(aegis_sim_hal_t *hal, uint8_t slot, size_t byte_offset, uint8_t xor_mask) {
-    if (hal == NULL || slot >= AEGIS_TMR_COPIES || byte_offset >= sizeof(aegis_fault_map_t)) {
+    if (hal == NULL || slot >= AEGIS_FRAM_SLOTS || byte_offset >= sizeof(aegis_fault_map_t)) {
         return AEGIS_ERR_INVALID_ARG;
     }
     hal->fram_slots[slot].raw[byte_offset] ^= xor_mask;
