@@ -1,39 +1,37 @@
-name: Challenge reference model
+name: Challenge validation
 
 on:
   push:
     branches: [challenge]
-    paths:
-      - "challenge_model/**"
-      - "tests/test_challenge_model.py"
-      - ".github/workflows/challenge-model.yml"
   pull_request:
     branches: [challenge]
-    paths:
-      - "challenge_model/**"
-      - "tests/test_challenge_model.py"
-      - ".github/workflows/challenge-model.yml"
   workflow_dispatch:
 
-# Several small commits may be pushed while the audit is in progress.
-# Test the latest branch tip and cancel superseded queued/running executions.
 concurrency:
-  group: challenge-reference-model-${{ github.ref }}
+  group: challenge-validation-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
   contents: read
 
 jobs:
-  reference-model:
+  validation:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: refs/heads/challenge
-          fetch-depth: 0
+      # This repository uses Git's SHA-256 object format. actions/checkout
+      # initializes SHA-1 by default, which causes "mismatched algorithms".
+      - name: Checkout SHA-256 repository
+        shell: bash
+        run: |
+          git init --object-format=sha256
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          git -c protocol.version=2 fetch --no-tags --depth=1 origin "refs/heads/challenge:refs/remotes/origin/challenge"
+          git checkout --detach refs/remotes/origin/challenge
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Run crash-consistency tests
+      - name: Run Python crash-consistency tests
         run: python -m unittest discover -s tests -p "test_challenge_model.py" -v
+      - name: Run C strict build, tests and sanitizers
+        shell: bash
+        run: ./build.sh
