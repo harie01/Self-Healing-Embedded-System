@@ -10,13 +10,13 @@ from challenge_model.model import (
 class GeometryTests(unittest.TestCase):
     def test_page_boundary(self):
         with self.assertRaises(ValueError):
-            Nor().program(PAGE - 2, b"\\x00" * 4)
+            Nor().program(PAGE - 2, b"\x00" * 4)
 
     def test_nor_zero_to_one_rejected(self):
         nor = Nor()
-        nor.program(0, b"\\x00")
+        nor.program(0, b"\x00")
         with self.assertRaises(ValueError):
-            nor.program(0, b"\\xff")
+            nor.program(0, b"\xff")
 
     def test_erase_alignment_and_bounds(self):
         with self.assertRaises(ValueError):
@@ -91,7 +91,7 @@ class RelocationTests(unittest.TestCase):
         self.assertEqual(updated.generation, old.generation + 1)
         self.assertEqual(Controller(nor, fram).boot(), updated)
 
-    def test_sampled_nor_and_fram_power_cuts_keep_committed_mapping_safe(self):
+    def test_sampled_nor_power_cuts_keep_committed_mapping_safe(self):
         cuts = [1, 2, 4095, 4096, 4097, 5000, 8191, 8192, 8200, 9000]
         for cut_at in cuts:
             nor, fram, old = provision()
