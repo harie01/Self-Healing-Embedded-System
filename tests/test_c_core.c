@@ -89,23 +89,34 @@ static void test_hamming7264_double_bit_detection(void) {
     ASSERT_TRUE(aegis_hamming7264_decode(&d, &e) == ECC_UNCORRECTABLE_DOUBLE, "Expected DED on data+p0");
 }
 
-static void test_tmr_journal_corruption_and_auto_heal(void) {
+static void test_tmr_journal_requires_two_replica_quorum(void) {
     aegis_engine_t eng;
     ASSERT_TRUE(aegis_engine_init(&eng, AEGIS_MODE_AEGISMEM, 100000U) == AEGIS_OK, "init");
 
-    /* Corrupt 2 of 3 FRAM slots -> 3rd valid slot must recover and auto-heal both corrupted slots! */
-    ASSERT_TRUE(aegis_hal_inject_fram_corrupt(&eng.hal, 0U, 10U, 0xFFU) == AEGIS_OK, "corrupt slot 0");
-    ASSERT_TRUE(aegis_hal_inject_fram_corrupt(&eng.hal, 1U, 20U, 0xAAU) == AEGIS_OK, "corrupt slot 1");
+    /* Each replica has two alternating slots. Destroy both slots in replica 0. */
+    ASSERT_TRUE(aegis_hal_inject_fram_corrupt(&eng.hal, 0U, 10U, 0xFFU) == AEGIS_OK, "corrupt replica 0 slot 0");
+    ASSERT_TRUE(aegis_hal_inject_fram_corrupt(&eng.hal, 1U, 20U, 0xAAU) == AEGIS_OK, "corrupt replica 0 slot 1");
+    ASSERT_TRUE(aegis_engine_boot_recover(&eng) == AEGIS_OK, "two intact replicas must form quorum");
+    ASSERT_TRUE(eng.metrics.journal_auto_heals == 0U, "boot must not mutate/auto-heal persistent replicas");
 
-    ASSERT_TRUE(aegis_engine_boot_recover(&eng) == AEGIS_OK, "boot_recover failed with 1 valid slot");
-    ASSERT_TRUE(eng.metrics.journal_auto_heals == 2U, "expected 2 auto-healed FRAM slots");
-    ASSERT_TRUE(eng.metrics.brick_events == 0U, "unexpected brick event");
+    /* Destroy replica 1 as well: a single remaining vote is insufficient. */
+    ASSERT_TRUE(aegis_hal_inject_fram_corrupt(&eng.hal, 2U, 0U, 0xFFU) == AEGIS_OK, "corrupt replica 1 slot 0");
+    ASSERT_TRUE(aegis_hal_inject_fram_corrupt(&eng.hal, 3U, 0U, 0xFFU) == AEGIS_OK, "corrupt replica 1 slot 1");
+    ASSERT_TRUE(aegis_engine_boot_recover(&eng) == AEGIS_ERR_JOURNAL_CORRUPT,
+                "one valid replica must not establish authority");
+}
 
-    /* Now corrupt ALL 3 slots -> must detect unrecoverable journal corruption */
-    ASSERT_TRUE(aegis_hal_inject_fram_corrupt(&eng.hal, 0U, 0U, 0xFFU) == AEGIS_OK, "corrupt 0");
-    ASSERT_TRUE(aegis_hal_inject_fram_corrupt(&eng.hal, 1U, 0U, 0xFFU) == AEGIS_OK, "corrupt 1");
-    ASSERT_TRUE(aegis_hal_inject_fram_corrupt(&eng.hal, 2U, 0U, 0xFFU) == AEGIS_OK, "corrupt 2");
-    ASSERT_TRUE(aegis_engine_boot_recover(&eng) == AEGIS_ERR_JOURNAL_CORRUPT, "expected JOURNAL_CORRUPT");
+static void test_journal_power_cut_preserves_old_quorum(void) {
+    aegis_engine_t eng;
+    ASSERT_TRUE(aegis_engine_init(&eng, AEGIS_MODE_AEGISMEM, 100000U) == AEGIS_OK, "init");
+    uint32_t old_seq = eng.map.seq_num;
+    eng.map.sys_state = SYS_DEGRADED;
+    aegis_hal_arm_power_cut(&eng.hal, 2);
+    ASSERT_TRUE(aegis_journal_commit(&eng.hal, &eng.map) == AEGIS_ERR_POWER_CUT,
+                "cut during second replica write");
+    ASSERT_TRUE(aegis_engine_boot_recover(&eng) == AEGIS_OK, "old quorum must remain bootable");
+    ASSERT_TRUE(eng.map.seq_num == old_seq, "interrupted update must not displace old quorum");
+    ASSERT_TRUE(eng.map.sys_state == SYS_NORMAL, "old committed map must be selected");
 }
 
 static void test_fault_recovery_uses_verified_persistent_backup(void) {
@@ -270,20 +281,42 @@ static void test_journal_seq_num_wraparound(void) {
     aegis_engine_t eng;
     ASSERT_TRUE(aegis_engine_init(&eng, AEGIS_MODE_AEGISMEM, 100000U) == AEGIS_OK, "init");
 
-    /* Force seq_num to 0xFFFFFFFE so next commit writes 0xFFFFFFFF to all 3 slots */
-    eng.map.seq_num = 0xFFFFFFFEU;
-    ASSERT_TRUE(aegis_journal_commit(&eng.hal, &eng.map) == AEGIS_OK, "commit 0xFFFFFFFF");
-    ASSERT_TRUE(eng.map.seq_num == 0xFFFFFFFFU, "expected 0xFFFFFFFF");
+    /* Seed all three replica heads near uint32 wrap, preserving valid CRCs. */
+    aegis_fault_map_t seeded = eng.map;
+    seeded.seq_num = 0xFFFFFFFEU;
+    seeded.magic = AEGIS_FAULT_MAP_MAGIC;
+    seeded.phase = 1U;
+    seeded._pad[0] = 0U;
+    seeded._pad[1] = 0U;
+    for (uint8_t t = 0U; t < AEGIS_MAX_TASKS; ++t) {
+        seeded.tasks[t]._pad[0] = 0U;
+        seeded.tasks[t]._pad[1] = 0U;
+        seeded.tasks[t]._pad[2] = 0U;
+    }
+    seeded.record_crc32c = aegis_journal_compute_crc(&seeded);
+    for (uint8_t replica = 0U; replica < AEGIS_TMR_COPIES; ++replica) {
+        uint8_t slot = (uint8_t)(replica * AEGIS_JOURNAL_SLOTS_PER_REPLICA);
+        memcpy(eng.hal.fram_slots[slot].raw, &seeded, sizeof(seeded));
+        eng.hal.fram_slots[slot].initialized = true;
+        eng.hal.fram_slots[slot + 1U].initialized = false;
+    }
+    eng.map = seeded;
 
-    /* Arm power cut on 2nd FRAM write (slot 1) during wraparound commit to seq_num = 0 */
+    ASSERT_TRUE(aegis_journal_commit(&eng.hal, &eng.map) == AEGIS_OK, "commit generation FFFFFFFF");
+    ASSERT_TRUE(eng.map.seq_num == 0xFFFFFFFFU, "expected FFFFFFFF");
+
+    eng.map.sys_state = SYS_DEGRADED;
     aegis_hal_arm_power_cut(&eng.hal, 2);
-    ASSERT_TRUE(aegis_journal_commit(&eng.hal, &eng.map) == AEGIS_ERR_POWER_CUT, "expected power cut on slot 1");
+    ASSERT_TRUE(aegis_journal_commit(&eng.hal, &eng.map) == AEGIS_ERR_POWER_CUT,
+                "expected cut during generation wrap commit");
+    ASSERT_TRUE(aegis_engine_boot_recover(&eng) == AEGIS_OK, "boot must select old quorum");
+    ASSERT_TRUE(eng.map.seq_num == 0xFFFFFFFFU, "old quorum wins after interrupted wrap commit");
 
-    /* Slot 0 has 0x00000000 (freshest), Slot 1 is torn, Slot 2 has 0xFFFFFFFF (stale).
-     * Boot recovery MUST pick 0x00000000 and auto-heal slots 1 & 2! */
-    ASSERT_TRUE(aegis_engine_boot_recover(&eng) == AEGIS_OK, "boot recover wraparound");
-    ASSERT_TRUE(eng.map.seq_num == 0U, "wraparound must select seq_num 0 over 0xFFFFFFFF");
-    ASSERT_TRUE(eng.metrics.journal_auto_heals == 2U, "expected 2 auto-healed slots after wraparound");
+    eng.map.sys_state = SYS_DEGRADED;
+    ASSERT_TRUE(aegis_journal_commit(&eng.hal, &eng.map) == AEGIS_OK, "complete generation wrap commit");
+    ASSERT_TRUE(eng.map.seq_num == 0U, "generation must wrap to zero");
+    ASSERT_TRUE(aegis_engine_boot_recover(&eng) == AEGIS_OK, "boot wrapped generation");
+    ASSERT_TRUE(eng.map.seq_num == 0U, "serial arithmetic must select wrapped generation");
 }
 
 static void test_journal_uninitialized_padding_normalized(void) {
@@ -355,7 +388,7 @@ int main(void) {
     RUN_TEST(test_crc32c_known_vector);
     RUN_TEST(test_hamming7264_all_single_bit_flips);
     RUN_TEST(test_hamming7264_double_bit_detection);
-    RUN_TEST(test_tmr_journal_corruption_and_auto_heal);
+    RUN_TEST(test_tmr_journal_requires_two_replica_quorum);\n    RUN_TEST(test_journal_power_cut_preserves_old_quorum);
     RUN_TEST(test_fault_recovery_uses_verified_persistent_backup);\n    RUN_TEST(test_corrupt_backup_fails_closed_without_destroying_active);
     RUN_TEST(test_permanent_stuck_at_isolate_and_relocate);
     RUN_TEST(test_secretly_dead_spare_rejected_safely);
