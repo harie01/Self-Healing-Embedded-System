@@ -151,7 +151,12 @@ static void test_corrupt_backup_fails_closed_without_destroying_active(void) {
     uint8_t backup = eng.map.tasks[0].backup_block;
     uint64_t active_before = eng.hal.blocks[active].words[0].data;
 
-    ASSERT_TRUE(aegis_hal_inject_stuck_at(&eng.hal, backup, 0U, 0x3ULL, 0ULL) == AEGIS_OK, "corrupt backup");
+    /* Force bit 0 away from its current value; a fixed stuck-at polarity can be a no-op. */
+    uint64_t backup_word0 = eng.hal.blocks[backup].words[0].data;
+    uint64_t force_stuck0 = (backup_word0 & 1ULL) ? 1ULL : 0ULL;
+    uint64_t force_stuck1 = (backup_word0 & 1ULL) ? 0ULL : 1ULL;
+    ASSERT_TRUE(aegis_hal_inject_stuck_at(&eng.hal, backup, 0U, force_stuck0, force_stuck1) == AEGIS_OK,
+                "corrupt backup deterministically");
     ASSERT_TRUE(aegis_hal_inject_transient_flip(&eng.hal, active, 4U, 0x3ULL, 0U) == AEGIS_OK, "corrupt active");
     aegis_err_t backup_result = aegis_engine_tick(&eng, &pkt);
     ASSERT_TRUE(backup_result != AEGIS_OK, "must reject unverified backup regardless of detection classification");
