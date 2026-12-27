@@ -257,14 +257,13 @@ def run_exp2_latency_breakdown(lib):
 
 
 def run_exp3_and_4_power_and_tmr(lib, seed=20260402):
-    log.info("Running Experiments 3, 4 & 5: Power-Loss (300 trials), TMR FRAM Corruption, Wear-Out...")
+    log.info("Running Experiments 3, 4 & 5: Power-Loss (300 trials), TMR FRAM Replica Corruption, Wear-Out...")
     rng = random.Random(seed)
     rows = []
 
     power_trials = 300
     power_survived = 0
     power_bricks = 0
-    total_auto_heals = 0
     for i in range(power_trials):
         cut_op = (i % 15) + 1
         lib.aegis_ffi_init(MODE_AEGISMEM, 100000)
@@ -278,39 +277,36 @@ def run_exp3_and_4_power_and_tmr(lib, seed=20260402):
             power_survived += 1
         else:
             power_bricks += 1
-        total_auto_heals += m.journal_auto_heals
 
     rows.append({
         "stress_test": "Power-Loss Torn Write (ops 1..15)",
         "trials": power_trials,
         "integrity_retained_pct": round(100.0 * power_survived / power_trials, 2),
         "brick_rate_pct": round(100.0 * power_bricks / power_trials, 2),
-        "mean_fram_auto_heals": round(total_auto_heals / power_trials, 2),
+        "mean_blocks_isolated": None,
     })
 
-    for corrupt_slots in (0, 1, 2, 3):
+    for corrupt_replicas in (0, 1, 2, 3):
         trials = 100
         recovered = 0
         detected_fail = 0
-        heals = 0
         for _ in range(trials):
             lib.aegis_ffi_init(MODE_AEGISMEM, 100000)
-            chosen = rng.sample([0, 1, 2], corrupt_slots)
+            chosen = rng.sample([0, 2, 4], corrupt_replicas)
             for slot in chosen:
                 lib.aegis_ffi_inject_fram_corrupt(slot, rng.randint(0, 100), 0xFF)
             rc = lib.aegis_ffi_boot_recover()
             m = get_metrics(lib)
-            heals += m.journal_auto_heals
             if rc == 0:
                 recovered += 1
             else:
                 detected_fail += 1
         rows.append({
-            "stress_test": f"TMR FRAM Corrupt ({corrupt_slots}/3 slots)",
+            "stress_test": f"TMR FRAM Replica Corruption ({corrupt_replicas}/3 replicas)",
             "trials": trials,
             "integrity_retained_pct": round(100.0 * recovered / trials, 2),
             "brick_rate_pct": round(100.0 * detected_fail / trials, 2),
-            "mean_fram_auto_heals": round(heals / trials, 2),
+            "mean_blocks_isolated": None,
         })
 
     wear_trials = 50
@@ -331,7 +327,7 @@ def run_exp3_and_4_power_and_tmr(lib, seed=20260402):
         "trials": wear_trials,
         "integrity_retained_pct": round(100.0 * wear_survived / wear_trials, 2),
         "brick_rate_pct": round(100.0 * (wear_trials - wear_survived) / wear_trials, 2),
-        "mean_fram_auto_heals": round(wear_isolated / wear_trials, 2),
+        "mean_blocks_isolated": round(wear_isolated / wear_trials, 2),
     })
 
     csv_path = os.path.join(DATA_DIR, "power_loss_and_tmr_stress.csv")
@@ -378,7 +374,7 @@ def generate_plots(exp1_rows, exp2_rows, exp34_rows, footprint):
     ax.set_yticks(y_pos)
     ax.set_yticklabels(labels)
     ax.invert_yaxis()
-    ax.set_xlabel("Simulated Time (ms) — W25Q16JV / MB85RS64V / STM32L432KC Datasheet Timings")
+    ax.set_xlabel("Model Time (ms) — illustrative estimates, not physical measurements")
     ax.set_title("AegisMem Simulated Detection & Recovery Latency by Fault Class", fontweight="bold")
     for idx, (d, r) in enumerate(zip(det_ms, rec_ms)):
         ax.text(d + r + 3, idx, f"{d + r:.1f} ms", va="center", fontsize=9)
@@ -397,7 +393,7 @@ def generate_plots(exp1_rows, exp2_rows, exp34_rows, footprint):
     ax.set_xticklabels(p_labels, rotation=18, ha="right", fontsize=8.5)
     ax.set_ylabel("Recovery / Integrity Rate (%)")
     ax.set_ylim(0, 115)
-    ax.set_title("Anti-Bricking & TMR FRAM Metadata Resilience Under Stress\n(3/3 Corrupted Slots Detected as Unrecoverable — Zero Silent Corruption)", fontweight="bold", fontsize=10.5)
+    ax.set_title("Anti-Bricking & TMR FRAM Metadata Resilience Under Stress\n(3/3 Corrupted Replicas Detected as Unrecoverable — Zero Silent Corruption)", fontweight="bold", fontsize=10.5)
     for bar, v in zip(bars, p_vals):
         ax.text(bar.get_x() + bar.get_width() / 2.0, v + 2.0, f"{v:.1f}%", ha="center", fontsize=9, fontweight="bold")
     fig.tight_layout()
@@ -405,9 +401,9 @@ def generate_plots(exp1_rows, exp2_rows, exp34_rows, footprint):
     plt.close(fig)
 
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(9.2, 4.2), dpi=180)
-    fram_used = footprint["sizeof_fault_map_bytes"] * 3
+    fram_used = footprint["sizeof_fault_map_bytes"] * 6
     fram_free = 8192 - fram_used
-    ax1.bar(["TMR Fault Map\n(3 Copies)", "Remaining Free\nMB85RS64V FRAM"], [fram_used, fram_free], color=["#1f77b4", "#c7c7c7"])
+    ax1.bar(["TMR Journal\n(3 replicas × 2 slots)", "Remaining Free\nMB85RS64V FRAM"], [fram_used, fram_free], color=["#1f77b4", "#c7c7c7"])
     ax1.set_ylabel("Bytes")
     ax1.set_title(f"FRAM Footprint ({fram_used} B / 8,192 B = {100.0*fram_used/8192:.1f}%)", fontweight="bold")
     for i, v in enumerate([fram_used, fram_free]):
@@ -442,14 +438,14 @@ def write_summary_md(exp1_rows, exp2_rows, exp34_rows, footprint):
         "# AegisMem — Verified Experimental Results Summary (Simulated)",
         "",
         f"> **Auto-generated directly from executed C99 engine runs** (`c_core/libaegismem.so` via `experiments/run_experiments.py`) on {ts}.",
-        "> **Important Distinction:** All metrics below are **simulated** using the compiled zero-heap C99 AegisMem engine with datasheet-grounded timing constants (STM32L432KC, MB85RS64V FRAM, W25Q16JV NOR Flash). Physical bench power and SPI oscilloscope measurements require hardware assembly (see hardware/hardware-architecture.md).",
+        "> **Important Distinction:** All metrics below are **simulated** using the compiled C99 reference engine. Timing parameters are illustrative model estimates, not silicon-accurate measurements. Physical power, SPI timing and endurance require a verified hardware implementation and bench instrumentation.",
         "",
         "## 1. Static Footprint & Bandwidth (Exact sizeof from Compiled C99 Binary)",
         "",
         "| Metric | Exact Measured Value | Notes |",
         "| :--- | :--- | :--- |",
         f"| `sizeof(aegis_fault_map_t)` | **{fm_b} bytes** | Single Fault Map + Relocation Table + CRC32C |",
-        f"| TMR FRAM Journal (3 copies) | **{fm_b * 3} bytes** | **{100.0 * fm_b * 3 / 8192:.2f}%** of 64-Kbit (8,192 B) MB85RS64V FRAM |",
+        f"| TMR FRAM Journal (3 copies) | **{fm_b * 6} bytes** | **{100.0 * fm_b * 6 / 8192:.2f}%** of 64-Kbit (8,192 B) MB85RS64V FRAM |",
         f"| Compact Binary Delta-Telemetry Packet | **{pkt_b} bytes** | Includes 4-byte CRC32C; well under 32-byte slow-link target |",
         "| Heap Allocation (malloc/free) | **0 bytes** | 100% static bounded memory allocation |",
         "",
@@ -490,8 +486,10 @@ def write_summary_md(exp1_rows, exp2_rows, exp34_rows, footprint):
         "| :--- | :---: | :---: | :---: | :---: |",
     ]
     for r in exp34_rows:
+        metric = r["mean_blocks_isolated"]
+        metric_text = f"{metric:.2f}" if metric is not None else "—"
         lines.append(
-            f"| {r['stress_test']} | {r['trials']} | **{r['integrity_retained_pct']:.1f}%** | {r['brick_rate_pct']:.1f}% | {r['mean_fram_auto_heals']:.2f} |"
+            f"| {r['stress_test']} | {r['trials']} | **{r['integrity_retained_pct']:.1f}%** | {r['brick_rate_pct']:.1f}% | {metric_text} |"
         )
 
     lines += [
