@@ -15,8 +15,38 @@ uint32_t aegis_journal_compute_crc(const aegis_fault_map_t *map) {
     return aegis_crc32c((const uint8_t *)map, offsetof(aegis_fault_map_t, record_crc32c));
 }
 
+static bool journal_map_fields_valid(const aegis_fault_map_t *map) {
+    if (map == NULL || map->magic != AEGIS_FAULT_MAP_MAGIC || map->phase != 1U ||
+        map->sys_state > SYS_CRASHED || map->block_state[AEGIS_GOLDEN_BLOCK_ID] != BLOCK_GOLDEN) {
+        return false;
+    }
+    for (uint8_t b = 1U; b < AEGIS_NUM_BLOCKS; ++b) {
+        if (map->block_state[b] > BLOCK_DEAD) {
+            return false;
+        }
+    }
+    for (uint8_t t = 0U; t < AEGIS_MAX_TASKS; ++t) {
+        const aegis_reloc_entry_t *task = &map->tasks[t];
+        if (task->task_id != t || task->priority < TASK_PRIO_CRITICAL ||
+            task->priority > TASK_PRIO_OPTIONAL || task->active_block >= AEGIS_NUM_BLOCKS ||
+            task->backup_block == AEGIS_GOLDEN_BLOCK_ID ||
+            task->backup_block >= AEGIS_NUM_BLOCKS ||
+            task->active_block == task->backup_block || task->mode > TASK_CRASHED) {
+            return false;
+        }
+        if (task->mode == TASK_GOLDEN_FALLBACK) {
+            if (task->active_block != AEGIS_GOLDEN_BLOCK_ID) {
+                return false;
+            }
+        } else if (task->active_block == AEGIS_GOLDEN_BLOCK_ID) {
+            return false;
+        }
+    }
+    return true;
+}
+
 bool aegis_journal_is_valid(const aegis_fault_map_t *map) {
-    if (map == NULL || map->magic != AEGIS_FAULT_MAP_MAGIC || map->phase != 1U) {
+    if (!journal_map_fields_valid(map)) {
         return false;
     }
     return aegis_journal_compute_crc(map) == map->record_crc32c;
@@ -40,7 +70,24 @@ static uint8_t replica_slot(uint8_t replica, uint8_t slot_in_replica) {
 }
 
 static bool maps_equal(const aegis_fault_map_t *a, const aegis_fault_map_t *b) {
-    return memcmp(a, b, sizeof(*a)) == 0;
+    if (a->magic != b->magic || a->seq_num != b->seq_num ||
+        a->phase != b->phase || a->sys_state != b->sys_state ||
+        a->record_crc32c != b->record_crc32c ||
+        memcmp(a->block_state, b->block_state, sizeof(a->block_state)) != 0 ||
+        memcmp(a->fail_count, b->fail_count, sizeof(a->fail_count)) != 0) {
+        return false;
+    }
+    for (uint8_t t = 0U; t < AEGIS_MAX_TASKS; ++t) {
+        const aegis_reloc_entry_t *x = &a->tasks[t];
+        const aegis_reloc_entry_t *y = &b->tasks[t];
+        if (x->task_id != y->task_id || x->priority != y->priority ||
+            x->active_block != y->active_block || x->backup_block != y->backup_block ||
+            x->mode != y->mode || x->expected_crc32c != y->expected_crc32c ||
+            x->version != y->version) {
+            return false;
+        }
+    }
+    return true;
 }
 
 static void read_replica(aegis_sim_hal_t *hal, uint8_t replica,
@@ -167,10 +214,9 @@ aegis_err_t aegis_journal_commit(aegis_sim_hal_t *hal, aegis_fault_map_t *map) {
     if (load_err == AEGIS_OK) {
         map->seq_num = current.seq_num + 1U;
     } else {
+        /* Blank media is not the same as media containing only corrupt records. */
         for (uint8_t slot = 0U; slot < AEGIS_FRAM_SLOTS; ++slot) {
-            aegis_fault_map_t record;
-            if (aegis_hal_fram_read(hal, slot, &record) == AEGIS_OK &&
-                aegis_journal_is_valid(&record)) {
+            if (hal->fram_slots[slot].initialized) {
                 blank = false;
                 break;
             }
@@ -191,6 +237,9 @@ aegis_err_t aegis_journal_commit(aegis_sim_hal_t *hal, aegis_fault_map_t *map) {
     map->magic = AEGIS_FAULT_MAP_MAGIC;
     map->phase = 1U;
     map->record_crc32c = aegis_journal_compute_crc(map);
+    if (!journal_map_fields_valid(map)) {
+        return AEGIS_ERR_INVALID_ARG;
+    }
 
     uint8_t committed_replicas = 0U;
     aegis_err_t last_error = AEGIS_ERR_JOURNAL_CORRUPT;
