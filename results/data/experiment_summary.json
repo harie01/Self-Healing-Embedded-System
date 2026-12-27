@@ -1,5 +1,5 @@
 {
-  "generated_utc": "2026-12-27T10:13:53.966812+00:00",
+  "generated_utc": "2026-12-27T10:22:51.879907+00:00",
   "simulated": true,
   "footprint": {
     "sizeof_engine_bytes": 20032,
@@ -317,11 +317,11 @@
         "mode_id": 2,
         "architecture": "AegisMem (Ours)",
         "trials": 100,
-        "survival_rate_pct": 98.0,
-        "mean_uptime_pct": 98.86,
+        "survival_rate_pct": 99.0,
+        "mean_uptime_pct": 99.43,
         "mean_crash_loops": 0,
         "mean_relocations": 0.51,
-        "mean_tasks_shed": 0,
+        "mean_tasks_shed": 0.01,
         "golden_core_rate_pct": 0.0
       },
       "3": {
@@ -329,11 +329,11 @@
         "mode_id": 2,
         "architecture": "AegisMem (Ours)",
         "trials": 100,
-        "survival_rate_pct": 95.0,
-        "mean_uptime_pct": 97.38,
+        "survival_rate_pct": 97.0,
+        "mean_uptime_pct": 98.38,
         "mean_crash_loops": 0,
         "mean_relocations": 0.76,
-        "mean_tasks_shed": 0,
+        "mean_tasks_shed": 0.02,
         "golden_core_rate_pct": 0.0
       },
       "4": {
@@ -341,11 +341,11 @@
         "mode_id": 2,
         "architecture": "AegisMem (Ours)",
         "trials": 100,
-        "survival_rate_pct": 83.0,
-        "mean_uptime_pct": 91.22,
+        "survival_rate_pct": 89.0,
+        "mean_uptime_pct": 94.44,
         "mean_crash_loops": 0,
         "mean_relocations": 1.06,
-        "mean_tasks_shed": 0,
+        "mean_tasks_shed": 0.06,
         "golden_core_rate_pct": 0.0
       },
       "5": {
@@ -353,11 +353,11 @@
         "mode_id": 2,
         "architecture": "AegisMem (Ours)",
         "trials": 100,
-        "survival_rate_pct": 77.0,
-        "mean_uptime_pct": 88.4,
+        "survival_rate_pct": 85.0,
+        "mean_uptime_pct": 92.6,
         "mean_crash_loops": 0,
         "mean_relocations": 1.21,
-        "mean_tasks_shed": 0,
+        "mean_tasks_shed": 0.08,
         "golden_core_rate_pct": 0.0
       },
       "6": {
@@ -365,11 +365,11 @@
         "mode_id": 2,
         "architecture": "AegisMem (Ours)",
         "trials": 100,
-        "survival_rate_pct": 72.0,
-        "mean_uptime_pct": 85.82,
+        "survival_rate_pct": 83.0,
+        "mean_uptime_pct": 91.73,
         "mean_crash_loops": 0,
         "mean_relocations": 1.82,
-        "mean_tasks_shed": 0,
+        "mean_tasks_shed": 0.13,
         "golden_core_rate_pct": 0.0
       },
       "7": {
@@ -377,11 +377,11 @@
         "mode_id": 2,
         "architecture": "AegisMem (Ours)",
         "trials": 100,
-        "survival_rate_pct": 52.0,
-        "mean_uptime_pct": 76.67,
+        "survival_rate_pct": 73.0,
+        "mean_uptime_pct": 87.58,
         "mean_crash_loops": 0,
-        "mean_relocations": 1.86,
-        "mean_tasks_shed": 0,
+        "mean_relocations": 1.88,
+        "mean_tasks_shed": 0.23,
         "golden_core_rate_pct": 0.0
       },
       "8": {
@@ -389,11 +389,11 @@
         "mode_id": 2,
         "architecture": "AegisMem (Ours)",
         "trials": 100,
-        "survival_rate_pct": 50.0,
-        "mean_uptime_pct": 76.31,
+        "survival_rate_pct": 71.0,
+        "mean_uptime_pct": 86.62,
         "mean_crash_loops": 0,
         "mean_relocations": 1.99,
-        "mean_tasks_shed": 0.05,
+        "mean_tasks_shed": 0.3,
         "golden_core_rate_pct": 0.0
       },
       "9": {
@@ -401,11 +401,11 @@
         "mode_id": 2,
         "architecture": "AegisMem (Ours)",
         "trials": 100,
-        "survival_rate_pct": 36.0,
-        "mean_uptime_pct": 70.71,
+        "survival_rate_pct": 56.0,
+        "mean_uptime_pct": 80.57,
         "mean_crash_loops": 0,
-        "mean_relocations": 2.09,
-        "mean_tasks_shed": 0.09,
+        "mean_relocations": 2.1,
+        "mean_tasks_shed": 0.35,
         "golden_core_rate_pct": 0.0
       },
       "10": {
@@ -413,11 +413,11 @@
         "mode_id": 2,
         "architecture": "AegisMem (Ours)",
         "trials": 100,
-        "survival_rate_pct": 21.0,
-        "mean_uptime_pct": 63.8,
+        "survival_rate_pct": 49.0,
+        "mean_uptime_pct": 77.13,
         "mean_crash_loops": 0,
-        "mean_relocations": 2.36,
-        "mean_tasks_shed": 0.21,
+        "mean_relocations": 2.4,
+        "mean_tasks_shed": 0.64,
         "golden_core_rate_pct": 0.0
       },
       "11": {
@@ -425,11 +425,11 @@
         "mode_id": 2,
         "architecture": "AegisMem (Ours)",
         "trials": 100,
-        "survival_rate_pct": 15.0,
-        "mean_uptime_pct": 60.0,
+        "survival_rate_pct": 43.0,
+        "mean_uptime_pct": 76.38,
         "mean_crash_loops": 0,
-        "mean_relocations": 2.36,
-        "mean_tasks_shed": 0.28,
+        "mean_relocations": 2.39,
+        "mean_tasks_shed": 0.8,
         "golden_core_rate_pct": 4.0
       },
       "12": {
@@ -437,11 +437,11 @@
         "mode_id": 2,
         "architecture": "AegisMem (Ours)",
         "trials": 100,
-        "survival_rate_pct": 5.0,
-        "mean_uptime_pct": 52.29,
+        "survival_rate_pct": 19.0,
+        "mean_uptime_pct": 65.59,
         "mean_crash_loops": 0,
-        "mean_relocations": 2.31,
-        "mean_tasks_shed": 0.26,
+        "mean_relocations": 2.37,
+        "mean_tasks_shed": 0.81,
         "golden_core_rate_pct": 4.0
       }
     }

@@ -324,15 +324,39 @@ static aegis_err_t inspect_task_block(aegis_engine_t *eng, uint8_t task_idx, uin
     return AEGIS_OK;
 }
 
+/* Persist degradation for non-critical tasks; only critical loss bricks the node. */
+static aegis_err_t handle_unrecoverable_task(aegis_engine_t *eng, uint8_t task_idx,
+                                              aegis_err_t cause) {
+    aegis_reloc_entry_t *task = &eng->map.tasks[task_idx];
+    if (task->priority > TASK_PRIO_CRITICAL) {
+        task->mode = TASK_SHED;
+        eng->metrics.tasks_shed++;
+        if (eng->map.sys_state == SYS_NORMAL) {
+            eng->map.sys_state = SYS_DEGRADED;
+        }
+        aegis_err_t jerr = aegis_journal_commit(ENGINE_HAL(eng), &eng->map);
+        if (jerr == AEGIS_ERR_POWER_CUT) {
+            eng->metrics.power_cuts_survived++;
+        }
+        if (jerr != AEGIS_OK) {
+            return jerr;
+        }
+        eng->metrics.journal_commits++;
+        return AEGIS_OK;
+    }
+
+    task->mode = TASK_CRASHED;
+    eng->map.sys_state = SYS_CRASHED;
+    eng->metrics.brick_events++;
+    return cause;
+}
+
 static aegis_err_t relocate_task_aegismem(aegis_engine_t *eng, uint8_t task_idx) {
     aegis_reloc_entry_t *task = &eng->map.tasks[task_idx];
     uint64_t recovery_image[AEGIS_BLOCK_WORDS];
     aegis_err_t backup_err = read_verified_task_backup(eng, task_idx, recovery_image);
     if (backup_err != AEGIS_OK) {
-        task->mode = TASK_CRASHED;
-        eng->map.sys_state = SYS_CRASHED;
-        eng->metrics.brick_events++;
-        return backup_err;
+        return handle_unrecoverable_task(eng, task_idx, backup_err);
     }
     uint32_t recovery_crc = task->expected_crc32c;
 
@@ -359,7 +383,9 @@ static aegis_err_t relocate_task_aegismem(aegis_engine_t *eng, uint8_t task_idx)
                 aegis_err_t jerr = aegis_journal_commit(ENGINE_HAL(eng), &eng->map);
                 if (jerr == AEGIS_ERR_POWER_CUT) {
                     eng->metrics.power_cuts_survived++;
-                    return AEGIS_ERR_POWER_CUT;
+                }
+                if (jerr != AEGIS_OK) {
+                    return jerr;
                 }
                 eng->metrics.journal_commits++;
                 return AEGIS_OK;
@@ -374,7 +400,9 @@ static aegis_err_t relocate_task_aegismem(aegis_engine_t *eng, uint8_t task_idx)
             aegis_err_t jerr = aegis_journal_commit(ENGINE_HAL(eng), &eng->map);
             if (jerr == AEGIS_ERR_POWER_CUT) {
                 eng->metrics.power_cuts_survived++;
-                return AEGIS_ERR_POWER_CUT;
+            }
+            if (jerr != AEGIS_OK) {
+                return jerr;
             }
             eng->metrics.journal_commits++;
             return AEGIS_OK;
@@ -396,7 +424,9 @@ static aegis_err_t relocate_task_aegismem(aegis_engine_t *eng, uint8_t task_idx)
             aegis_err_t jerr = aegis_journal_commit(ENGINE_HAL(eng), &eng->map);
             if (jerr == AEGIS_ERR_POWER_CUT) {
                 eng->metrics.power_cuts_survived++;
-                return AEGIS_ERR_POWER_CUT;
+            }
+            if (jerr != AEGIS_OK) {
+                return jerr;
             }
             eng->metrics.journal_commits++;
             continue;
@@ -409,7 +439,9 @@ static aegis_err_t relocate_task_aegismem(aegis_engine_t *eng, uint8_t task_idx)
         aegis_err_t jerr = aegis_journal_commit(ENGINE_HAL(eng), &eng->map);
         if (jerr == AEGIS_ERR_POWER_CUT) {
             eng->metrics.power_cuts_survived++;
-            return AEGIS_ERR_POWER_CUT;
+        }
+        if (jerr != AEGIS_OK) {
+            return jerr;
         }
         eng->metrics.journal_commits++;
         eng->metrics.relocations_succeeded++;
@@ -563,10 +595,11 @@ aegis_err_t aegis_engine_tick(aegis_engine_t *eng, aegis_telemetry_pkt_t *out_pk
         uint64_t verified_backup[AEGIS_BLOCK_WORDS];
         aegis_err_t backup_err = read_verified_task_backup(eng, t, verified_backup);
         if (backup_err != AEGIS_OK) {
-            task->mode = TASK_CRASHED;
-            eng->map.sys_state = SYS_CRASHED;
-            eng->metrics.brick_events++;
-            return backup_err;
+            aegis_err_t handled = handle_unrecoverable_task(eng, t, backup_err);
+            if (handled != AEGIS_OK) {
+                return handled;
+            }
+            continue;
         }
 
         eng->last_fault_type = FAULT_STORAGE_INTEGRITY;
@@ -577,13 +610,18 @@ aegis_err_t aegis_engine_tick(aegis_engine_t *eng, aegis_telemetry_pkt_t *out_pk
         aegis_err_t jerr = aegis_journal_commit(ENGINE_HAL(eng), &eng->map);
         if (jerr == AEGIS_ERR_POWER_CUT) {
             eng->metrics.power_cuts_survived++;
-            return AEGIS_ERR_POWER_CUT;
+        }
+        if (jerr != AEGIS_OK) {
+            return jerr;
         }
         eng->metrics.journal_commits++;
 
         aegis_err_t rel_err = relocate_task_aegismem(eng, t);
-        if (rel_err == AEGIS_ERR_POWER_CUT) {
-            return AEGIS_ERR_POWER_CUT;
+        if (rel_err != AEGIS_OK) {
+            return rel_err;
+        }
+        if (task->mode == TASK_SHED) {
+            continue;
         }
 
         uint64_t rec_us = ENGINE_HAL(eng)->sim_time_us - t_detected;

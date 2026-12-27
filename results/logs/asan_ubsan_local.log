@@ -1,5 +1,3 @@
-2026-12-27T10:13:36+00:00
-$ make asan
 gcc -std=c99 -O2 -Wall -Wextra -Werror -pedantic -Wshadow -Wconversion -Ic_core/include -O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer -o tests/test_c_core_asan c_core/src/aegismem_ecc.c c_core/src/aegismem_sim_hal.c c_core/src/aegismem_journal.c c_core/src/aegismem_engine.c tests/test_c_core.c
 ./tests/test_c_core_asan
 === AegisMem C99 Core Test Suite ===
@@ -16,6 +14,7 @@ gcc -std=c99 -O2 -Wall -Wextra -Werror -pedantic -Wshadow -Wconversion -Ic_core/
   [PASS] test_secretly_dead_spare_rejected_safely
   [PASS] test_power_cut_anti_bricking_at_every_step
   [PASS] test_cold_boot_resumes_relocation_from_persistent_nvm
+  [PASS] test_optional_task_loss_sheds_without_bricking
   [PASS] test_cascading_faults_task_shedding_and_golden_core
   [PASS] test_wear_out_endurance_triggers_isolation
   [PASS] test_watchdog_and_dual_bank_baselines
@@ -23,4 +22,4 @@ gcc -std=c99 -O2 -Wall -Wextra -Werror -pedantic -Wshadow -Wconversion -Ic_core/
   [PASS] test_journal_uninitialized_padding_normalized
   [PASS] test_both_active_and_backup_dead_simultaneously
   [PASS] test_golden_core_secded_scrub_and_unrecoverable_honesty
-Summary: 20 passed, 0 failed
+Summary: 21 passed, 0 failed

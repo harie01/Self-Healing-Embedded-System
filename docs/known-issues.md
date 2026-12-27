@@ -18,6 +18,7 @@
 | AEG-009 | High | Hardware | Current hardware artifacts include a BOM and SVG illustration, but no verified KiCad source project, target firmware backend or physical HIL results | No claim of a complete physical prototype is justified | Open |
 | AEG-010 | High | C journal | Commit treated media with no valid records as blank, even when every FRAM slot had been initialized and corrupted | Could overwrite evidence of a damaged journal as if it were virgin storage | Fixed in code; regression passed locally |
 | AEG-011 | Medium | C journal | Journal CRC validation did not validate semantic ranges for task IDs, block references, modes or system state | A CRC-valid malformed record could carry invalid indexes into recovery code | Fixed in code; regression coverage passed locally |
+| AEG-012 | High | C engine | Unrecoverable non-critical task loss escalated the whole system to `SYS_CRASHED`, and several journal/relocation errors were not propagated consistently | Optional-task failure could unnecessarily stop healthy critical telemetry/control; metrics could report recovery that was not committed | Fixed in challenge branch; priority-aware regression, 21-test C suite and ASan/UBSan suite passed |
 
 ## Changes in this update
 
@@ -33,6 +34,8 @@
 - Spare allocation now reserves persistent backup blocks even when their tasks are shed.
 - Golden Core checking no longer performs destructive write/erase scrubbing; the reference image itself is still RAM-backed in the C simulation.
 - The backup-corruption regression now derives the stuck-at polarity from the current stored bit so the injected corruption cannot silently become a no-op.
+- Non-critical active/backup loss now persists `TASK_SHED`/`SYS_DEGRADED` instead of bricking healthy critical tasks; critical-task loss remains fail-closed.
+- Journal commit and relocation errors are propagated, commit counters increment only after successful commits, and recovery counters exclude failed or shed tasks.
 
 
 - Rewrote root README as a challenge-branch engineering/research entry point.
@@ -43,7 +46,7 @@
 
 ## Evidence handling
 
-The old `results/` directory is preserved as a historical baseline. Its CSV/JSON/plots must be regenerated after the C engine and experiment harness are corrected. The README labels the existing figures as legacy and does not repeat their headline values as verified claims.
+The current `results/` CSV/JSON/plots and logs were regenerated after the priority-aware C engine changes. They remain simulated host-engine evidence, not physical validation; every headline value in the README and acceptance report is labeled with that boundary.
 
 ## Next implementation order
 

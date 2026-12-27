@@ -1,0 +1,47 @@
+test_cut_position_must_be_positive (test_challenge_model.GeometryTests.test_cut_position_must_be_positive) ... ok
+test_destination_range (test_challenge_model.GeometryTests.test_destination_range) ... ok
+test_erase_alignment_and_bounds (test_challenge_model.GeometryTests.test_erase_alignment_and_bounds) ... ok
+test_fram_bounds (test_challenge_model.GeometryTests.test_fram_bounds) ... ok
+test_nor_zero_to_one_rejected (test_challenge_model.GeometryTests.test_nor_zero_to_one_rejected) ... ok
+test_page_boundary (test_challenge_model.GeometryTests.test_page_boundary) ... ok
+test_all_fram_byte_cuts_preserve_old_or_new_quorum (test_challenge_model.JournalTests.test_all_fram_byte_cuts_preserve_old_or_new_quorum) ... ok
+test_cold_controller_reconstructs_persistent_state (test_challenge_model.JournalTests.test_cold_controller_reconstructs_persistent_state) ... ok
+test_generation_must_advance_one (test_challenge_model.JournalTests.test_generation_must_advance_one) ... ok
+test_mapping_rejects_out_of_range_and_bad_digest (test_challenge_model.JournalTests.test_mapping_rejects_out_of_range_and_bad_digest) ... ok
+test_two_replica_corruption_fails_closed (test_challenge_model.JournalTests.test_two_replica_corruption_fails_closed) ... ok
+test_sampled_nor_power_cuts_keep_committed_mapping_safe (test_challenge_model.RelocationTests.test_sampled_nor_power_cuts_keep_committed_mapping_safe) ... ok
+test_verified_relocation_and_cold_boot (test_challenge_model.RelocationTests.test_verified_relocation_and_cold_boot) ... ok
+test_crc32_matches_known_value (test_simulator.TestCrcAndMemoryModel.test_crc32_matches_known_value) ... ok
+test_partial_stuck_at_fault_is_caught_by_pattern_test (test_simulator.TestCrcAndMemoryModel.test_partial_stuck_at_fault_is_caught_by_pattern_test) ... ok
+test_seal_and_verify (test_simulator.TestCrcAndMemoryModel.test_seal_and_verify) ... ok
+test_soft_error_changes_data_but_cells_stay_writable (test_simulator.TestCrcAndMemoryModel.test_soft_error_changes_data_but_cells_stay_writable) ... ok
+test_stuck_at_bits_ignore_writes (test_simulator.TestCrcAndMemoryModel.test_stuck_at_bits_ignore_writes) ... ok
+test_damaged_golden_core_is_relocated (test_simulator.TestDegradation.test_damaged_golden_core_is_relocated) ... ok
+test_golden_core_fallback_when_telemetry_cannot_be_restored (test_simulator.TestDegradation.test_golden_core_fallback_when_telemetry_cannot_be_restored) ... ok
+test_optional_task_is_shed_to_save_critical_task (test_simulator.TestDegradation.test_optional_task_is_shed_to_save_critical_task) ... ok
+test_optional_tasks_are_shed_before_golden_core (test_simulator.TestDegradation.test_optional_tasks_are_shed_before_golden_core) ... ok
+test_total_loss_including_golden_core_is_reported (test_simulator.TestDegradation.test_total_loss_including_golden_core_is_reported) ... ok
+test_demo_runs_cleanly (test_simulator.TestDemoRuns.test_demo_runs_cleanly) ... ok
+test_crc_mismatch_is_detected (test_simulator.TestDetectionAndDiagnosis.test_crc_mismatch_is_detected) ... ok
+test_diagnose_distinguishes_soft_from_permanent (test_simulator.TestDetectionAndDiagnosis.test_diagnose_distinguishes_soft_from_permanent) ... ok
+test_permanent_fault_is_blacklisted_and_relocated (test_simulator.TestDetectionAndDiagnosis.test_permanent_fault_is_blacklisted_and_relocated) ... ok
+test_repeated_soft_errors_mark_block_suspect (test_simulator.TestDetectionAndDiagnosis.test_repeated_soft_errors_mark_block_suspect) ... ok
+test_soft_error_is_repaired_in_place_not_blacklisted (test_simulator.TestDetectionAndDiagnosis.test_soft_error_is_repaired_in_place_not_blacklisted) ... ok
+test_majority_function (test_simulator.TestFaultMapRedundancy.test_majority_function) ... ok
+test_one_corrupt_copy_is_outvoted_and_repaired_if_soft (test_simulator.TestFaultMapRedundancy.test_one_corrupt_copy_is_outvoted_and_repaired_if_soft) ... ok
+test_permanently_dead_copy_is_blacklisted_majority_still_works (test_simulator.TestFaultMapRedundancy.test_permanently_dead_copy_is_blacklisted_majority_still_works) ... ok
+test_two_corrupt_copies_still_leave_one_good_copy (test_simulator.TestFaultMapRedundancy.test_two_corrupt_copies_still_leave_one_good_copy) ... ok
+test_memory_layout_has_16_blocks_and_reserved_areas (test_simulator.TestNormalBoot.test_memory_layout_has_16_blocks_and_reserved_areas) ... ok
+test_normal_boot_is_clean (test_simulator.TestNormalBoot.test_normal_boot_is_clean) ... ok
+test_anti_bricking_when_spare_is_also_bad (test_simulator.TestRelocation.test_anti_bricking_when_spare_is_also_bad) ... ok
+test_bad_backup_is_replaced (test_simulator.TestRelocation.test_bad_backup_is_replaced) ... ok
+test_relocation_is_atomic_when_interrupted_before_switch (test_simulator.TestRelocation.test_relocation_is_atomic_when_interrupted_before_switch) ... ok
+test_relocation_moves_task_to_verified_spare_and_keeps_backup (test_simulator.TestRelocation.test_relocation_moves_task_to_verified_spare_and_keeps_backup) ... ok
+test_relocation_table_survives_reload_from_fault_map (test_simulator.TestRelocation.test_relocation_table_survives_reload_from_fault_map) ... ok
+test_watchdog_crash_loops_on_permanent_fault (test_simulator.TestWatchdogScenario.test_watchdog_crash_loops_on_permanent_fault) ... ok
+test_watchdog_is_fine_without_faults (test_simulator.TestWatchdogScenario.test_watchdog_is_fine_without_faults) ... ok
+
+----------------------------------------------------------------------
+Ran 42 tests in 0.343s
+
+OK

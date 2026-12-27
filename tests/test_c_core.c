@@ -310,6 +310,33 @@ static void enter_golden_core_safe_mode(aegis_engine_t *eng, aegis_telemetry_pkt
     (void)aegis_engine_tick(eng, pkt);
 }
 
+static void test_optional_task_loss_sheds_without_bricking(void) {
+    aegis_engine_t eng;
+    aegis_telemetry_pkt_t pkt;
+    ASSERT_TRUE(aegis_engine_init(&eng, AEGIS_MODE_AEGISMEM, 100000U) == AEGIS_OK, "init");
+
+    uint8_t active = eng.map.tasks[3].active_block;
+    uint8_t backup = eng.map.tasks[3].backup_block;
+    uint64_t active_word = eng.hal.blocks[active].words[0].data;
+    uint64_t backup_word = eng.hal.blocks[backup].words[0].data;
+    ASSERT_TRUE(aegis_hal_inject_stuck_at(&eng.hal, active, 0U,
+                                          active_word & UINT64_C(0x3),
+                                          (~active_word) & UINT64_C(0x3)) == AEGIS_OK,
+                "corrupt optional active block");
+    ASSERT_TRUE(aegis_hal_inject_stuck_at(&eng.hal, backup, 0U,
+                                          backup_word & UINT64_C(0x3),
+                                          (~backup_word) & UINT64_C(0x3)) == AEGIS_OK,
+                "corrupt optional backup block");
+
+    ASSERT_TRUE(aegis_engine_tick(&eng, &pkt) == AEGIS_OK,
+                "optional task loss must be handled as degradation");
+    ASSERT_TRUE(eng.map.tasks[3].mode == TASK_SHED, "optional task must be shed");
+    ASSERT_TRUE(eng.map.sys_state == SYS_DEGRADED, "system must remain degraded, not crashed");
+    ASSERT_TRUE(eng.metrics.brick_events == 0U, "optional loss must not count as a brick");
+    ASSERT_TRUE(aegis_is_telemetry_alive(&eng), "critical telemetry must remain alive");
+    ASSERT_TRUE(aegis_verify_telemetry(&pkt), "telemetry packet CRC invalid");
+}
+
 static void test_cascading_faults_task_shedding_and_golden_core(void) {
     aegis_engine_t eng;
     aegis_telemetry_pkt_t pkt;
@@ -482,6 +509,7 @@ int main(void) {
     RUN_TEST(test_secretly_dead_spare_rejected_safely);
     RUN_TEST(test_power_cut_anti_bricking_at_every_step);
     RUN_TEST(test_cold_boot_resumes_relocation_from_persistent_nvm);
+    RUN_TEST(test_optional_task_loss_sheds_without_bricking);
     RUN_TEST(test_cascading_faults_task_shedding_and_golden_core);
     RUN_TEST(test_wear_out_endurance_triggers_isolation);
     RUN_TEST(test_watchdog_and_dual_bank_baselines);

@@ -1,27 +1,27 @@
-2026-12-27 10:13:46,723 [INFO] Loaded libaegismem.so — footprint: {'sizeof_engine_bytes': 20032, 'sizeof_fault_map_bytes': 112, 'telemetry_pkt_bytes': 20}
-2026-12-27 10:13:46,723 [INFO] Running Experiment 1: Cascading Permanent Stuck-At Faults Sweep (1..12 faults, 100 trials/level)...
-2026-12-27 10:13:52,809 [INFO] Saved /home/ubuntu/ec02/repo/results/data/cascading_faults_sweep.csv (36 rows)
-2026-12-27 10:13:52,809 [INFO] Running Experiment 2: Simulated Recovery Latency Breakdown by Fault Class...
-2026-12-27 10:13:53,047 [INFO] Saved /home/ubuntu/ec02/repo/results/data/recovery_latency_breakdown.csv (5 classes)
-2026-12-27 10:13:53,047 [INFO] Running Experiments 3, 4 & 5: Power-Loss (300 trials), TMR FRAM Replica Corruption, Wear-Out...
-2026-12-27 10:13:53,966 [INFO] Saved /home/ubuntu/ec02/repo/results/data/power_loss_and_tmr_stress.csv (6 rows)
-2026-12-27 10:13:53,967 [INFO] Saved /home/ubuntu/ec02/repo/results/data/experiment_summary.json
-2026-12-27 10:13:53,967 [INFO] Generating publication-quality plots in /home/ubuntu/ec02/repo/results/plots...
-2026-12-27 10:13:54,807 [WARNING] findfont: Failed to find font weight bold for Abyssinica SIL, now using 400.
-2026-12-27 10:13:54,864 [WARNING] findfont: Failed to find font weight bold for Lohit Devanagari, now using 400.
-2026-12-27 10:13:54,893 [WARNING] findfont: Failed to find font weight bold for Lohit Tamil, now using 400.
-2026-12-27 10:13:54,921 [WARNING] findfont: Failed to find font weight bold for Lohit Gujarati, now using 400.
-2026-12-27 10:13:56,981 [WARNING] findfont: Failed to find font weight bold for Abyssinica SIL, now using 400.
-2026-12-27 10:13:57,037 [WARNING] findfont: Failed to find font weight bold for Lohit Devanagari, now using 400.
-2026-12-27 10:13:57,065 [WARNING] findfont: Failed to find font weight bold for Lohit Tamil, now using 400.
-2026-12-27 10:13:57,093 [WARNING] findfont: Failed to find font weight bold for Lohit Gujarati, now using 400.
-2026-12-27 10:13:57,480 [WARNING] findfont: Failed to find font weight bold for Abyssinica SIL, now using 400.
-2026-12-27 10:13:57,536 [WARNING] findfont: Failed to find font weight bold for Lohit Devanagari, now using 400.
-2026-12-27 10:13:57,564 [WARNING] findfont: Failed to find font weight bold for Lohit Tamil, now using 400.
-2026-12-27 10:13:57,593 [WARNING] findfont: Failed to find font weight bold for Lohit Gujarati, now using 400.
-2026-12-27 10:13:58,314 [WARNING] findfont: Failed to find font weight bold for Abyssinica SIL, now using 400.
-2026-12-27 10:13:58,372 [WARNING] findfont: Failed to find font weight bold for Lohit Devanagari, now using 400.
-2026-12-27 10:13:58,401 [WARNING] findfont: Failed to find font weight bold for Lohit Tamil, now using 400.
-2026-12-27 10:13:58,429 [WARNING] findfont: Failed to find font weight bold for Lohit Gujarati, now using 400.
-2026-12-27 10:13:58,892 [INFO] Auto-generated /home/ubuntu/ec02/repo/results/SUMMARY.md
-2026-12-27 10:13:58,893 [INFO] ALL EXPERIMENTS & PLOTS COMPLETED SUCCESSFULLY.
+2026-12-27 10:22:44,735 [INFO] Loaded libaegismem.so — footprint: {'sizeof_engine_bytes': 20032, 'sizeof_fault_map_bytes': 112, 'telemetry_pkt_bytes': 20}
+2026-12-27 10:22:44,735 [INFO] Running Experiment 1: Cascading Permanent Stuck-At Faults Sweep (1..12 faults, 100 trials/level)...
+2026-12-27 10:22:50,724 [INFO] Saved /home/ubuntu/ec02/repo/results/data/cascading_faults_sweep.csv (36 rows)
+2026-12-27 10:22:50,724 [INFO] Running Experiment 2: Simulated Recovery Latency Breakdown by Fault Class...
+2026-12-27 10:22:50,962 [INFO] Saved /home/ubuntu/ec02/repo/results/data/recovery_latency_breakdown.csv (5 classes)
+2026-12-27 10:22:50,962 [INFO] Running Experiments 3, 4 & 5: Power-Loss (300 trials), TMR FRAM Replica Corruption, Wear-Out...
+2026-12-27 10:22:51,879 [INFO] Saved /home/ubuntu/ec02/repo/results/data/power_loss_and_tmr_stress.csv (6 rows)
+2026-12-27 10:22:51,880 [INFO] Saved /home/ubuntu/ec02/repo/results/data/experiment_summary.json
+2026-12-27 10:22:51,881 [INFO] Generating publication-quality plots in /home/ubuntu/ec02/repo/results/plots...
+2026-12-27 10:22:52,779 [WARNING] findfont: Failed to find font weight bold for Abyssinica SIL, now using 400.
+2026-12-27 10:22:52,837 [WARNING] findfont: Failed to find font weight bold for Lohit Devanagari, now using 400.
+2026-12-27 10:22:52,866 [WARNING] findfont: Failed to find font weight bold for Lohit Tamil, now using 400.
+2026-12-27 10:22:52,894 [WARNING] findfont: Failed to find font weight bold for Lohit Gujarati, now using 400.
+2026-12-27 10:22:55,010 [WARNING] findfont: Failed to find font weight bold for Abyssinica SIL, now using 400.
+2026-12-27 10:22:55,068 [WARNING] findfont: Failed to find font weight bold for Lohit Devanagari, now using 400.
+2026-12-27 10:22:55,097 [WARNING] findfont: Failed to find font weight bold for Lohit Tamil, now using 400.
+2026-12-27 10:22:55,125 [WARNING] findfont: Failed to find font weight bold for Lohit Gujarati, now using 400.
+2026-12-27 10:22:55,517 [WARNING] findfont: Failed to find font weight bold for Abyssinica SIL, now using 400.
+2026-12-27 10:22:55,574 [WARNING] findfont: Failed to find font weight bold for Lohit Devanagari, now using 400.
+2026-12-27 10:22:55,603 [WARNING] findfont: Failed to find font weight bold for Lohit Tamil, now using 400.
+2026-12-27 10:22:55,631 [WARNING] findfont: Failed to find font weight bold for Lohit Gujarati, now using 400.
+2026-12-27 10:22:56,360 [WARNING] findfont: Failed to find font weight bold for Abyssinica SIL, now using 400.
+2026-12-27 10:22:56,418 [WARNING] findfont: Failed to find font weight bold for Lohit Devanagari, now using 400.
+2026-12-27 10:22:56,447 [WARNING] findfont: Failed to find font weight bold for Lohit Tamil, now using 400.
+2026-12-27 10:22:56,476 [WARNING] findfont: Failed to find font weight bold for Lohit Gujarati, now using 400.
+2026-12-27 10:22:56,940 [INFO] Auto-generated /home/ubuntu/ec02/repo/results/SUMMARY.md
+2026-12-27 10:22:56,940 [INFO] ALL EXPERIMENTS & PLOTS COMPLETED SUCCESSFULLY.

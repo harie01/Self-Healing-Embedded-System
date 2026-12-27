@@ -71,6 +71,12 @@ The recovery path avoids destructive probing of live data and treats failed inte
 
 Impact: the implementation meets the safety intent in simulation but needs a target-specific health-test policy and fault-classification evidence.
 
+### P1 — priority-aware failure handling and journal error propagation fixed in this update
+
+An unrecoverable active/backup pair for an important or optional task previously escalated to `SYS_CRASHED` even when critical telemetry/control tasks were still healthy. The engine now persists `TASK_SHED` and `SYS_DEGRADED` for non-critical tasks, while critical-task loss still fails closed. Journal errors from quarantine, spare isolation, fallback, and mapping commits are propagated; commit metrics increment only after successful commits, and recovery metrics are not recorded for failed or shed operations.
+
+Regression: `test_optional_task_loss_sheds_without_bricking` injects uncorrectable faults into optional task 3's active and backup blocks and verifies that critical telemetry remains alive.
+
 ### P2 — integrity is not authenticity
 
 CRC32C, SECDED, and SHA-256 detect or identify many accidental corruptions. None authenticates a hostile writer or prevents rollback/substitution. Authenticated firmware/state updates require a protected key and signature/MAC design, which is outside the current prototype.
@@ -82,9 +88,9 @@ The following commands were executed locally on `challenge` after the test fix. 
 ```text
 ./build.sh
   strict C99 syntax check: passed
-  C99 integration suite: 20 passed, 0 failed
-  ASan/UBSan suite: 20 passed, 0 failed
-  gcov: 89.71% lines executed; 70.18% of engine branches taken at least once
+  C99 integration suite: 21 passed, 0 failed
+  ASan/UBSan suite: 21 passed, 0 failed
+  gcov: 89.85% lines executed; 69.95% of engine branches taken at least once
 
 python3 -m unittest discover -s tests -v
   42 tests passed, 0 failed
@@ -98,15 +104,15 @@ python3 experiments/run_experiments.py
   deterministic raw CSV/JSON/log/plot artifacts regenerated
 ```
 
-The experiment harness reports simulated results only. It executed 3,600 cascading-fault trials, 300 power-cut trials, 400 FRAM corruption trials, 50 wear-out trials, and latency samples using the repository's deterministic experiment code. These counts are evidence of the run, not a reliability guarantee. In particular, the current generated summary correctly reports 100% modeled integrity retention for power-cut trials and 0% modeled integrity retention when two or more of three journal replicas are corrupted; neither result is physical validation.
+The experiment harness reports simulated results only. It executed 3,600 cascading-fault trials, 300 power-cut trials, 400 FRAM corruption trials, 50 wear-out trials, and latency samples using the repository's deterministic experiment code. In the regenerated run, simulated AegisMem survival was 49% at 10 injected permanent faults and 19% at 12 faults. These counts and percentages are evidence of one deterministic run, not a reliability guarantee. In particular, the current generated summary correctly reports 100% modeled integrity retention for power-cut trials and 0% modeled integrity retention when two or more of three journal replicas are corrupted; neither result is physical validation.
 
 ## 5. Acceptance status
 
 | Acceptance class | Status | Basis |
 |---|---|---|
 | Source-level implementation | Pass for host prototype | C engine, journal, ECC, fault injection, Python reference model, experiment harness |
-| Unit/integration tests | Pass | 20/20 C and 42/42 Python tests |
-| Sanitizer tests | Pass | ASan/UBSan C suite, 20/20 |
+| Unit/integration tests | Pass | 21/21 C and 42/42 Python tests |
+| Sanitizer tests | Pass | ASan/UBSan C suite, 21/21 |
 | Strict compiler/static gate | Pass with stated limitation | GCC warnings-as-errors passed; cppcheck unavailable |
 | Deterministic host simulation | Pass | Experiment harness completed and artifacts regenerated |
 | C/Python differential equivalence | Not accepted | No identical-trace differential runner exists; models intentionally differ in storage geometry |

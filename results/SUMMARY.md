@@ -1,6 +1,6 @@
 # AegisMem — Experimental Results Summary (Simulated)
 
-> **Auto-generated directly from executed C99 engine runs** (`c_core/libaegismem.so` via `experiments/run_experiments.py`) on 2026-12-27 10:13 UTC.
+> **Auto-generated directly from executed C99 engine runs** (`c_core/libaegismem.so` via `experiments/run_experiments.py`) on 2026-12-27 10:22 UTC.
 > **Important Distinction:** All metrics below are **simulated** using the compiled C99 reference engine. Timing parameters are illustrative model estimates, not silicon-accurate measurements. Physical power, SPI timing and endurance require a verified hardware implementation and bench instrumentation.
 
 ## 1. Static Footprint & Bandwidth (Exact sizeof from Compiled C99 Binary)
@@ -17,12 +17,12 @@
 | Permanent Faults | Standard Watchdog Survival | Static Dual-Bank A/B Survival | **AegisMem Survival** | AegisMem Mean Uptime | AegisMem Golden-Core Entries |
 | :---: | :---: | :---: | :---: | :---: | :---: |
 | 1 | 86.0% | 100.0% | **100.0%** | 100.0% | 0.0% |
-| 2 | 79.0% | 98.0% | **98.0%** | 98.9% | 0.0% |
-| 3 | 61.0% | 93.0% | **95.0%** | 97.4% | 0.0% |
-| 5 | 38.0% | 74.0% | **77.0%** | 88.4% | 0.0% |
-| 8 | 16.0% | 50.0% | **50.0%** | 76.3% | 0.0% |
-| 10 | 7.0% | 26.0% | **21.0%** | 63.8% | 0.0% |
-| 12 | 0.0% | 9.0% | **5.0%** | 52.3% | 4.0% |
+| 2 | 79.0% | 98.0% | **99.0%** | 99.4% | 0.0% |
+| 3 | 61.0% | 93.0% | **97.0%** | 98.4% | 0.0% |
+| 5 | 38.0% | 74.0% | **85.0%** | 92.6% | 0.0% |
+| 8 | 16.0% | 50.0% | **71.0%** | 86.6% | 0.0% |
+| 10 | 7.0% | 26.0% | **49.0%** | 77.1% | 0.0% |
+| 12 | 0.0% | 9.0% | **19.0%** | 65.6% | 4.0% |
 
 ![Survival vs Faults](plots/survival_vs_faults.png)
 
