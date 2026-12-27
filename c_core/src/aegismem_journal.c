@@ -41,6 +41,20 @@ static bool journal_map_fields_valid(const aegis_fault_map_t *map) {
         } else if (task->active_block == AEGIS_GOLDEN_BLOCK_ID) {
             return false;
         }
+
+        for (uint8_t other = 0U; other < t; ++other) {
+            const aegis_reloc_entry_t *prior = &map->tasks[other];
+            if (task->backup_block == prior->backup_block) {
+                return false; /* A persistent backup must have one owner. */
+            }
+            bool task_running = task->mode == TASK_NORMAL || task->mode == TASK_RELOCATED;
+            bool prior_running = prior->mode == TASK_NORMAL || prior->mode == TASK_RELOCATED;
+            if ((task_running && task->active_block == prior->backup_block) ||
+                (prior_running && prior->active_block == task->backup_block) ||
+                (task_running && prior_running && task->active_block == prior->active_block)) {
+                return false; /* No active/backup aliasing or duplicate live mappings. */
+            }
+        }
     }
     return true;
 }
