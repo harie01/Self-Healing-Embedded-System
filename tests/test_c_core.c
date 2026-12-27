@@ -151,7 +151,7 @@ static void test_corrupt_backup_fails_closed_without_destroying_active(void) {
     uint8_t backup = eng.map.tasks[0].backup_block;
     uint64_t active_before = eng.hal.blocks[active].words[0].data;
 
-    ASSERT_TRUE(aegis_hal_inject_stuck_at(&eng.hal, backup, 0U, 0x1ULL, 0ULL) == AEGIS_OK, "corrupt backup");
+    ASSERT_TRUE(aegis_hal_inject_stuck_at(&eng.hal, backup, 0U, 0x3ULL, 0ULL) == AEGIS_OK, "corrupt backup");
     ASSERT_TRUE(aegis_hal_inject_transient_flip(&eng.hal, active, 4U, 0x3ULL, 0U) == AEGIS_OK, "corrupt active");
     ASSERT_TRUE(aegis_engine_tick(&eng, &pkt) == AEGIS_ERR_CRC_MISMATCH, "must reject unverified backup");
     ASSERT_TRUE(eng.map.tasks[0].mode == TASK_CRASHED, "task must enter fail-closed state");
