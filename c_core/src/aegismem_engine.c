@@ -451,25 +451,29 @@ aegis_err_t aegis_engine_cold_boot(aegis_engine_t *eng, aegis_engine_mode_t mode
             return AEGIS_ERR_JOURNAL_CORRUPT;
         }
 
-        bool needs_recovery = (eng->map.block_state[task->active_block] != BLOCK_HEALTHY);
+        uint8_t failed_block = task->active_block;
+        bool already_quarantined = (eng->map.block_state[failed_block] == BLOCK_DEAD);
+        bool needs_recovery = (eng->map.block_state[failed_block] != BLOCK_HEALTHY);
         if (!needs_recovery) {
             bool had_single_bit_fix = false;
-            err = inspect_task_block(eng, t, task->active_block, true, &had_single_bit_fix);
+            err = inspect_task_block(eng, t, failed_block, true, &had_single_bit_fix);
             needs_recovery = (err != AEGIS_OK) || had_single_bit_fix;
         }
         if (!needs_recovery) {
             continue;
         }
 
-        uint8_t failed_block = task->active_block;
-        eng->map.block_state[failed_block] = BLOCK_DEAD;
-        saturate_inc_u8(&eng->map.fail_count[failed_block]);
-        eng->metrics.permanent_blocks_isolated++;
-        err = aegis_journal_commit(ENGINE_HAL(eng), &eng->map);
-        if (err != AEGIS_OK) {
-            return err;
+        /* Quarantine is a one-time durable transition; retries must be idempotent. */
+        if (!already_quarantined) {
+            eng->map.block_state[failed_block] = BLOCK_DEAD;
+            saturate_inc_u8(&eng->map.fail_count[failed_block]);
+            eng->metrics.permanent_blocks_isolated++;
+            err = aegis_journal_commit(ENGINE_HAL(eng), &eng->map);
+            if (err != AEGIS_OK) {
+                return err;
+            }
+            eng->metrics.journal_commits++;
         }
-        eng->metrics.journal_commits++;
 
         err = relocate_task_aegismem(eng, t);
         if (err != AEGIS_OK) {
