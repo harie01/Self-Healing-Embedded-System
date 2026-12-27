@@ -132,6 +132,14 @@ static void test_journal_refuses_to_reinitialize_corrupt_nonblank_media(void) {
                 "corrupt nonblank FRAM must not be mistaken for virgin media");
 }
 
+static void test_journal_rejects_overlapping_task_mappings(void) {
+    aegis_engine_t eng;
+    ASSERT_TRUE(aegis_engine_init(&eng, AEGIS_MODE_AEGISMEM, 100000U) == AEGIS_OK, "init");
+    eng.map.tasks[0].backup_block = eng.map.tasks[1].backup_block;
+    ASSERT_TRUE(aegis_journal_commit(&eng.hal, &eng.map) == AEGIS_ERR_INVALID_ARG,
+                "duplicate persistent backup ownership must be rejected");
+}
+
 static void test_fault_recovery_uses_verified_persistent_backup(void) {
     aegis_engine_t eng;
     aegis_telemetry_pkt_t pkt;
@@ -246,6 +254,8 @@ static void test_cold_boot_resumes_relocation_from_persistent_nvm(void) {
     uint8_t failed_active = first_boot.map.tasks[0].active_block;
     uint8_t persistent_backup = first_boot.map.tasks[0].backup_block;
     uint32_t backup_crc = persistent_nvm.blocks[persistent_backup].stored_crc32c;
+    uint32_t backup_erase_count = persistent_nvm.blocks[persistent_backup].erase_count;
+    uint64_t backup_word0 = persistent_nvm.blocks[persistent_backup].words[0].data;
 
     ASSERT_TRUE(aegis_hal_inject_stuck_at(&persistent_nvm, failed_active, 0U,
                                           0xFFULL, 0ULL) == AEGIS_OK,
@@ -264,7 +274,10 @@ static void test_cold_boot_resumes_relocation_from_persistent_nvm(void) {
     ASSERT_TRUE(second_boot.map.block_state[failed_active] == BLOCK_DEAD,
                 "failed active block must remain quarantined");
     ASSERT_TRUE(persistent_nvm.blocks[persistent_backup].stored_crc32c == backup_crc,
-                "persistent backup must remain unchanged");
+                "persistent backup CRC must remain unchanged");
+    ASSERT_TRUE(persistent_nvm.blocks[persistent_backup].erase_count == backup_erase_count &&
+                persistent_nvm.blocks[persistent_backup].words[0].data == backup_word0,
+                "persistent backup contents and wear count must remain unchanged");
     ASSERT_TRUE(aegis_is_telemetry_alive(&second_boot),
                 "critical telemetry must survive reconstructed controller state");
 }
@@ -453,6 +466,7 @@ int main(void) {
     RUN_TEST(test_tmr_journal_requires_two_replica_quorum);
     RUN_TEST(test_journal_power_cut_preserves_old_quorum);
     RUN_TEST(test_journal_refuses_to_reinitialize_corrupt_nonblank_media);
+    RUN_TEST(test_journal_rejects_overlapping_task_mappings);
     RUN_TEST(test_fault_recovery_uses_verified_persistent_backup);
     RUN_TEST(test_corrupt_backup_fails_closed_without_destroying_active);
     RUN_TEST(test_permanent_stuck_at_isolate_and_relocate);
