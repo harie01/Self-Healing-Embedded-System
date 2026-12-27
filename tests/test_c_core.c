@@ -123,6 +123,8 @@ static void test_journal_refuses_to_reinitialize_corrupt_nonblank_media(void) {
     aegis_engine_t eng;
     ASSERT_TRUE(aegis_engine_init(&eng, AEGIS_MODE_AEGISMEM, 100000U) == AEGIS_OK, "init");
 
+    ASSERT_TRUE(aegis_journal_commit(&eng.hal, &eng.map) == AEGIS_OK,
+                "populate both alternating slots in every replica");
     for (uint8_t slot = 0U; slot < AEGIS_FRAM_SLOTS; ++slot) {
         ASSERT_TRUE(aegis_hal_inject_fram_corrupt(&eng.hal, slot, 0U, 0xFFU) == AEGIS_OK,
                     "corrupt every initialized journal slot");
