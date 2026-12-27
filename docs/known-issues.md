@@ -7,7 +7,7 @@
 
 | ID | Severity | Area | Finding | Consequence | State |
 |---|---|---|---|---|---|
-| AEG-001 | Critical | C engine | Relocation and scrub paths use `eng->task_ref_images[]` and `task_ref_crc[]` as recovery authority | A recreated controller cannot rely on these volatile arrays after true power loss | Open |
+| AEG-001 | Critical | C engine | Factory provisioning and Golden Core still use RAM reference images; the HAL itself remains embedded in the controller object, so true controller-SRAM-loss reconstruction is not yet implemented | Current relocation now reads and validates the persistent backup, but full cold-boot separation remains open | Partially mitigated |
 | AEG-002 | Critical | C engine | `probe_block_for_stuck_at()` writes destructive 0xAA/0x55 patterns to the suspect block | A power cut or second failure during probing can destroy the only active copy; safe only with durable verified backup and restartable intent, which is not established | Open |
 | AEG-003 | High | C journal | `aegis_journal_load()` selects the highest valid sequence among three slots; it does not require two-of-three agreement | A single valid but stale/corrupted-by-writer replica can become authority; current implementation is not true majority TMR | Open |
 | AEG-004 | High | C journal | A commit writes each entire replica in sequence without alternating slots or a commit marker | Torn writes are detectable by CRC in the current simulator, but old/new state atomicity and quorum behavior are not proven for all fault schedules | Open |
