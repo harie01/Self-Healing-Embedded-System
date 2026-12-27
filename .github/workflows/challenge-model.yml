@@ -1,0 +1,27 @@
+name: Challenge reference model
+on:
+  push:
+    branches: [challenge]
+    paths:
+      - "challenge_model/**"
+      - "tests/test_challenge_model.py"
+      - ".github/workflows/challenge-model.yml"
+  pull_request:
+    branches: [challenge]
+    paths:
+      - "challenge_model/**"
+      - "tests/test_challenge_model.py"
+      - ".github/workflows/challenge-model.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  reference-model:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run crash-consistency tests
+        run: python -m unittest discover -s tests -v
