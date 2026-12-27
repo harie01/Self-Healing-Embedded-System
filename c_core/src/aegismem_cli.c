@@ -9,13 +9,20 @@
  * Uses a single static engine instance so even the FFI boundary uses zero malloc().
  */
 static aegis_engine_t g_engine;
+/* Host-side NVM image is separate from controller state and survives cold-boot reconstruction. */
+static aegis_sim_hal_t g_persistent_nvm;
 
 int aegis_ffi_init(int mode, uint32_t block_endurance) {
-    return (int)aegis_engine_init(&g_engine, (aegis_engine_mode_t)mode, block_endurance);
+    return (int)aegis_engine_factory_init_with_hal(&g_engine, (aegis_engine_mode_t)mode,
+                                                   &g_persistent_nvm, block_endurance);
 }
 
 int aegis_ffi_boot_recover(void) {
     return (int)aegis_engine_boot_recover(&g_engine);
+}
+
+int aegis_ffi_cold_boot(void) {
+    return (int)aegis_engine_cold_boot(&g_engine, g_engine.mode, &g_persistent_nvm);
 }
 
 int aegis_ffi_tick(void) {
@@ -24,19 +31,19 @@ int aegis_ffi_tick(void) {
 }
 
 int aegis_ffi_inject_stuck(uint8_t block_id, uint8_t word_idx, uint64_t stuck0, uint64_t stuck1) {
-    return (int)aegis_hal_inject_stuck_at(&g_engine.hal, block_id, word_idx, stuck0, stuck1);
+    return (int)aegis_hal_inject_stuck_at(g_engine.hal_ref, block_id, word_idx, stuck0, stuck1);
 }
 
 int aegis_ffi_inject_transient(uint8_t block_id, uint8_t word_idx, uint64_t data_flip, uint8_t ecc_flip) {
-    return (int)aegis_hal_inject_transient_flip(&g_engine.hal, block_id, word_idx, data_flip, ecc_flip);
+    return (int)aegis_hal_inject_transient_flip(g_engine.hal_ref, block_id, word_idx, data_flip, ecc_flip);
 }
 
 int aegis_ffi_inject_fram_corrupt(uint8_t slot, uint32_t byte_offset, uint8_t xor_mask) {
-    return (int)aegis_hal_inject_fram_corrupt(&g_engine.hal, slot, (size_t)byte_offset, xor_mask);
+    return (int)aegis_hal_inject_fram_corrupt(g_engine.hal_ref, slot, (size_t)byte_offset, xor_mask);
 }
 
 void aegis_ffi_arm_power_cut(int32_t ops_until_cut) {
-    aegis_hal_arm_power_cut(&g_engine.hal, ops_until_cut);
+    aegis_hal_arm_power_cut(g_engine.hal_ref, ops_until_cut);
 }
 
 int aegis_ffi_get_sys_state(void) {
@@ -92,7 +99,7 @@ int main(void) {
     (void)aegis_engine_init(&g_engine, AEGIS_MODE_AEGISMEM, 100000U);
     printf("AegisMem C99 Engine Initialized (sizeof(engine)=%zu B, sizeof(fault_map)=%zu B, telemetry_pkt=%u B)\n",
            sizeof(aegis_engine_t), sizeof(aegis_fault_map_t), AEGIS_TELEMETRY_PKT_SIZE);
-    (void)aegis_hal_inject_stuck_at(&g_engine.hal, 1U, 0U, 0xFFULL, 0ULL);
+    (void)aegis_hal_inject_stuck_at(g_engine.hal_ref, 1U, 0U, 0xFFULL, 0ULL);
     (void)aegis_engine_tick(&g_engine, &pkt);
     printf("After Block 1 stuck-at-0 fault: sys_state=%u, task0_block=%u, dead_blocks=%u, pkt_valid=%d\n",
            g_engine.map.sys_state,
