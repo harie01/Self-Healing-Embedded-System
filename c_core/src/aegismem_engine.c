@@ -94,40 +94,41 @@ static aegis_err_t write_and_verify_block(aegis_engine_t *eng, uint8_t block_id,
 }
 
 /*
- * Destructive stuck-at hardware probe using complementary checkerboard patterns (0xAA / 0x55).
- * Distinguishes permanent stuck-at-0/1 hardware faults from transient multi-bit SEUs.
+ * Read recovery data from the persistent backup block. Controller RAM reference
+ * arrays are intentionally not used as recovery authority.
  */
-static aegis_err_t probe_block_for_stuck_at(aegis_engine_t *eng, uint8_t block_id, bool *is_permanent_dead) {
-    uint64_t pat_aa[AEGIS_BLOCK_WORDS];
-    uint64_t pat_55[AEGIS_BLOCK_WORDS];
+static aegis_err_t read_verified_task_backup(aegis_engine_t *eng, uint8_t task_idx,
+                                             uint64_t *out_words) {
+    aegis_ecc_word_t encoded[AEGIS_BLOCK_WORDS];
+    uint32_t stored_crc = 0U;
+    const aegis_reloc_entry_t *task = &eng->map.tasks[task_idx];
+
+    if (task->backup_block >= AEGIS_NUM_BLOCKS ||
+        task->backup_block == task->active_block ||
+        eng->map.block_state[task->backup_block] == BLOCK_DEAD) {
+        return AEGIS_ERR_JOURNAL_CORRUPT;
+    }
+
+    aegis_err_t err = aegis_hal_read_block(&eng->hal, task->backup_block,
+                                           encoded, &stored_crc);
+    if (err != AEGIS_OK) {
+        return err;
+    }
+
     for (uint8_t w = 0U; w < AEGIS_BLOCK_WORDS; ++w) {
-        pat_aa[w] = 0xAAAAAAAAAAAAAAAAULL;
-        pat_55[w] = 0x5555555555555555ULL;
-    }
-    uint32_t crc_aa = compute_words_crc32c(pat_aa, AEGIS_BLOCK_WORDS);
-    uint32_t crc_55 = compute_words_crc32c(pat_55, AEGIS_BLOCK_WORDS);
-
-    eng->hal.sim_time_us += AEGIS_TIMING_PROBE_US;
-    *is_permanent_dead = false;
-
-    aegis_err_t e1 = write_and_verify_block(eng, block_id, pat_aa, crc_aa);
-    if (e1 == AEGIS_ERR_POWER_CUT) {
-        return AEGIS_ERR_POWER_CUT;
-    }
-    if (e1 != AEGIS_OK) {
-        *is_permanent_dead = true;
-        return AEGIS_OK;
+        uint64_t data = encoded[w].data;
+        uint8_t ecc = encoded[w].ecc;
+        aegis_ecc_status_t status = aegis_hamming7264_decode(&data, &ecc);
+        if (status == ECC_UNCORRECTABLE_DOUBLE) {
+            return AEGIS_ERR_ECC_DOUBLE_BIT;
+        }
+        out_words[w] = data;
     }
 
-    aegis_err_t e2 = write_and_verify_block(eng, block_id, pat_55, crc_55);
-    if (e2 == AEGIS_ERR_POWER_CUT) {
-        return AEGIS_ERR_POWER_CUT;
+    if (stored_crc != task->expected_crc32c ||
+        compute_words_crc32c(out_words, AEGIS_BLOCK_WORDS) != task->expected_crc32c) {
+        return AEGIS_ERR_CRC_MISMATCH;
     }
-    if (e2 != AEGIS_OK) {
-        *is_permanent_dead = true;
-        return AEGIS_OK;
-    }
-
     return AEGIS_OK;
 }
 
@@ -300,6 +301,15 @@ static aegis_err_t inspect_task_block(aegis_engine_t *eng, uint8_t task_idx, uin
 
 static aegis_err_t relocate_task_aegismem(aegis_engine_t *eng, uint8_t task_idx) {
     aegis_reloc_entry_t *task = &eng->map.tasks[task_idx];
+    uint64_t recovery_image[AEGIS_BLOCK_WORDS];
+    aegis_err_t backup_err = read_verified_task_backup(eng, task_idx, recovery_image);
+    if (backup_err != AEGIS_OK) {
+        task->mode = TASK_CRASHED;
+        eng->map.sys_state = SYS_CRASHED;
+        eng->metrics.brick_events++;
+        return backup_err;
+    }
+    uint32_t recovery_crc = task->expected_crc32c;
 
     while (true) {
         int spare = find_best_free_spare(eng);
@@ -347,7 +357,7 @@ static aegis_err_t relocate_task_aegismem(aegis_engine_t *eng, uint8_t task_idx)
 
         uint8_t cand = (uint8_t)spare;
         /* Atomic Write -> Verify -> Switch: never switch active_block until candidate is 100% verified */
-        aegis_err_t werr = write_and_verify_block(eng, cand, eng->task_ref_images[task_idx], eng->task_ref_crc[task_idx]);
+        aegis_err_t werr = write_and_verify_block(eng, cand, recovery_image, recovery_crc);
         if (werr == AEGIS_ERR_POWER_CUT) {
             eng->metrics.power_cuts_survived++;
             return AEGIS_ERR_POWER_CUT;
@@ -448,57 +458,24 @@ aegis_err_t aegis_engine_tick(aegis_engine_t *eng, aegis_telemetry_pkt_t *out_pk
             continue;
         }
 
-        /* === AEGISMEM FULL SELF-HEALING PIPELINE === */
-        if (ierr == AEGIS_OK && had_secded_fix) {
-            /* Single-bit error fixed on-the-fly by SECDED. Scrub back to test if transient or stuck */
-            eng->last_fault_type = FAULT_TRANSIENT_SINGLE_SEU;
-            aegis_err_t serr = write_and_verify_block(eng, task->active_block,
-                                                      eng->task_ref_images[t], eng->task_ref_crc[t]);
-            if (serr == AEGIS_ERR_POWER_CUT) {
-                eng->metrics.power_cuts_survived++;
-                return AEGIS_ERR_POWER_CUT;
-            }
-            if (serr == AEGIS_OK) {
-                eng->metrics.transient_repairs++;
-                uint64_t rec_us = eng->hal.sim_time_us - t_detected;
-                eng->metrics.last_recover_time_us = rec_us;
-                eng->metrics.total_recover_time_us += rec_us;
-                eng->metrics.recover_events++;
-                continue;
-            }
-            /* Scrub write-back failed -> bit is permanently stuck! Fall through to isolation */
+        /*
+         * Recovery is deliberately non-destructive: do not probe the live block
+         * with checkerboard writes and do not rewrite it in place. Verify the
+         * persistent backup, quarantine the suspect block, then relocate from
+         * that verified NVM copy. This trades extra wear for a recoverable
+         * source across interruption during diagnosis and repair.
+         */
+        uint64_t verified_backup[AEGIS_BLOCK_WORDS];
+        aegis_err_t backup_err = read_verified_task_backup(eng, t, verified_backup);
+        if (backup_err != AEGIS_OK) {
+            task->mode = TASK_CRASHED;
+            eng->map.sys_state = SYS_CRASHED;
+            eng->metrics.brick_events++;
+            return backup_err;
         }
 
-        /* Probe block to distinguish transient multi-bit SEU from permanent stuck-at fault */
-        bool is_dead = false;
-        aegis_err_t perr = probe_block_for_stuck_at(eng, task->active_block, &is_dead);
-        if (perr == AEGIS_ERR_POWER_CUT) {
-            eng->metrics.power_cuts_survived++;
-            return AEGIS_ERR_POWER_CUT;
-        }
-
-        if (!is_dead) {
-            /* Transient multi-bit SEU: restore clean image in place */
-            eng->last_fault_type = FAULT_TRANSIENT_MULTI_SEU;
-            aegis_err_t rerr = write_and_verify_block(eng, task->active_block,
-                                                      eng->task_ref_images[t], eng->task_ref_crc[t]);
-            if (rerr == AEGIS_ERR_POWER_CUT) {
-                eng->metrics.power_cuts_survived++;
-                return AEGIS_ERR_POWER_CUT;
-            }
-            if (rerr == AEGIS_OK) {
-                eng->metrics.transient_repairs++;
-                uint64_t rec_us = eng->hal.sim_time_us - t_detected;
-                eng->metrics.last_recover_time_us = rec_us;
-                eng->metrics.total_recover_time_us += rec_us;
-                eng->metrics.recover_events++;
-                continue;
-            }
-            is_dead = true;
-        }
-
-        /* Confirmed permanent hardware fault -> Isolate & Relocate */
-        eng->last_fault_type = FAULT_PERMANENT_STUCK_AT;
+        eng->last_fault_type = (ierr == AEGIS_OK)
+            ? FAULT_TRANSIENT_SINGLE_SEU : FAULT_TRANSIENT_MULTI_SEU;
         eng->map.block_state[task->active_block] = BLOCK_DEAD;
         saturate_inc_u8(&eng->map.fail_count[task->active_block]);
         eng->metrics.permanent_blocks_isolated++;
