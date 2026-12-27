@@ -86,6 +86,8 @@ def load_lib():
     lib.aegis_ffi_init.restype = ctypes.c_int
     lib.aegis_ffi_boot_recover.argtypes = []
     lib.aegis_ffi_boot_recover.restype = ctypes.c_int
+    lib.aegis_ffi_cold_boot.argtypes = []
+    lib.aegis_ffi_cold_boot.restype = ctypes.c_int
     lib.aegis_ffi_tick.argtypes = []
     lib.aegis_ffi_tick.restype = ctypes.c_int
     lib.aegis_ffi_inject_stuck.argtypes = [ctypes.c_uint8, ctypes.c_uint8, ctypes.c_uint64, ctypes.c_uint64]
@@ -269,7 +271,7 @@ def run_exp3_and_4_power_and_tmr(lib, seed=20260402):
         lib.aegis_ffi_inject_stuck(1, 0, 0xFF, 0)
         lib.aegis_ffi_arm_power_cut(cut_op)
         lib.aegis_ffi_tick()
-        rc = lib.aegis_ffi_boot_recover()
+        rc = lib.aegis_ffi_cold_boot()
         lib.aegis_ffi_tick()
         m = get_metrics(lib)
         if rc == 0 and m.brick_events == 0 and lib.aegis_ffi_is_telemetry_alive():
