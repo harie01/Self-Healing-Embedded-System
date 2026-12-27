@@ -108,7 +108,7 @@ aegis_err_t aegis_hal_write_block(aegis_sim_hal_t *hal, uint8_t block_id,
 }
 
 aegis_err_t aegis_hal_fram_read(aegis_sim_hal_t *hal, uint8_t slot, aegis_fault_map_t *out_map) {
-    if (hal == NULL || slot >= AEGIS_TMR_COPIES || out_map == NULL) {
+    if (hal == NULL || slot >= AEGIS_FRAM_SLOTS || out_map == NULL) {
         return AEGIS_ERR_INVALID_ARG;
     }
     hal->sim_time_us += AEGIS_TIMING_FRAM_COMMIT_US / 2U;
