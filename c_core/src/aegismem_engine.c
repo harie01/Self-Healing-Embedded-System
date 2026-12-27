@@ -5,6 +5,11 @@
 
 #define ENGINE_HAL(eng) (((eng)->hal_ref != NULL) ? (eng)->hal_ref : &(eng)->hal)
 
+static bool valid_engine_mode(aegis_engine_mode_t mode) {
+    return mode == AEGIS_MODE_WATCHDOG || mode == AEGIS_MODE_DUAL_BANK ||
+           mode == AEGIS_MODE_AEGISMEM;
+}
+
 static uint32_t compute_words_crc32c(const uint64_t *words, size_t count) {
     uint8_t buf[AEGIS_BLOCK_WORDS * 8U];
     if (count > AEGIS_BLOCK_WORDS) {
@@ -182,7 +187,7 @@ static int shed_lowest_priority_task(aegis_engine_t *eng, uint8_t requesting_pri
 
 static aegis_err_t engine_factory_init_internal(aegis_engine_t *eng, aegis_engine_mode_t mode,
                                                 aegis_sim_hal_t *persistent_hal, uint32_t block_endurance) {
-    if (eng == NULL) {
+    if (eng == NULL || !valid_engine_mode(mode)) {
         return AEGIS_ERR_INVALID_ARG;
     }
     memset(eng, 0, sizeof(*eng));
@@ -414,8 +419,7 @@ static aegis_err_t relocate_task_aegismem(aegis_engine_t *eng, uint8_t task_idx)
 
 aegis_err_t aegis_engine_cold_boot(aegis_engine_t *eng, aegis_engine_mode_t mode,
                                    aegis_sim_hal_t *persistent_hal) {
-    if (eng == NULL || persistent_hal == NULL ||
-        mode < AEGIS_MODE_WATCHDOG || mode > AEGIS_MODE_AEGISMEM) {
+    if (eng == NULL || persistent_hal == NULL || !valid_engine_mode(mode)) {
         return AEGIS_ERR_INVALID_ARG;
     }
 
