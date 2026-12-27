@@ -68,16 +68,26 @@ The diagram describes the intended layered design. The production C engine curre
 | Target build | Firmware compiled and linked for a named MCU | Not yet established |
 | Hardware measurement | Physical board, instrument, calibration/context and raw data | Not yet established |
 
-### Existing plots
+### Original engineering figures
 
-The images below are retained as **legacy baseline artifacts** from the original branch. They are not new validation results from the challenge work and must not be used as proof of the corrected design until their experiment harness, assumptions and raw data have been independently reproduced.
+These diagrams are authored for this challenge branch. They are source-controlled SVGs, not screenshots or inherited plots from the original branch.
 
-![Legacy survival sweep](results/plots/survival_vs_faults.png)
-![Legacy recovery latency distribution](results/plots/recovery_latency_dist.png)
-![Legacy power-loss integrity](results/plots/power_loss_integrity.png)
-![Legacy memory and telemetry overhead](results/plots/memory_and_telemetry_overhead.png)
+![AegisMem system architecture](docs/figures/aegismem-architecture.svg)
 
-The authoritative current status is maintained in [the evidence ledger](docs/known-issues.md). New benchmark figures will be generated from versioned scripts and raw data, with the source commit, environment, seeds, sample count and uncertainty reported alongside them.
+![Transactional recovery sequence](docs/figures/transactional-recovery.svg)
+
+Legacy plots from the original branch are intentionally not presented as evidence for the revised recovery design. New result figures will be generated only from reproducible scripts and retained raw data, with the source commit, configuration, random seed, sample count and uncertainty recorded.
+
+### Verification snapshot
+
+| Layer | Latest observed result | Interpretation |
+|---|---|---|
+| Python crash-consistency model | 13 tests passed on commit `d82f9c7` | Reference-model test suite passed on that revision |
+| C99 engine | 16 passed, 1 failed on commit `d82f9c7` | One backup-corruption test used a stuck-at polarity that could be a no-op for the seeded data |
+| Follow-up correction | Deterministic corruption injection committed after that run | Not yet executed in a local build; no green result is claimed |
+| Physical hardware | Not tested | No board-level reliability, latency, energy or endurance claim |
+
+The failure and correction are documented explicitly. Hosted Actions are not required to reproduce the tests; use the commands below on a local Linux/WSL toolchain. Do not treat the follow-up correction as verified until the full local build completes successfully.
 
 ## Repository map
 
