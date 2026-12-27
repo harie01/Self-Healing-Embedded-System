@@ -55,7 +55,7 @@ Storage abstraction
 Fault scheduler: bit flips, stuck-at, wear, torn program/erase, power loss
 ```
 
-The diagram describes the intended layered design. The production C engine currently uses an in-memory simulated HAL; it is not yet a physical SPI driver or a complete MCU firmware.
+The C engine now accepts a caller-owned simulated NVM image separately from its controller object. `aegis_engine_cold_boot()` reconstructs a fresh controller object over that retained image, validates active task blocks, and resumes relocation when the journal records a quarantined active block. This is a host-side persistence model: the NVM image is still a RAM-resident simulation object, not a physical SPI NOR/FRAM backend.
 
 ## Evidence status — read before quoting numbers
 
@@ -63,7 +63,7 @@ The diagram describes the intended layered design. The production C engine curre
 |---|---|---|
 | Analytical | Calculated from explicit equations and datasheet parameters | Some design estimates exist; assumptions need per-result traceability |
 | Python reference model | Host-side model of NOR/FRAM crash consistency | Implemented; tests and edge cases are being strengthened |
-| Compiled C simulation | C99 engine running against simulated HAL | Existing experiment artifacts exist; baseline claims are under revalidation |
+| Compiled C simulation | C99 engine running against a simulated HAL with an external NVM image and reconstructed controller object | Cold-boot API and regression added; execution pending |
 | Virtual platform | Executable target firmware running in Renode/QEMU | Not yet established |
 | Target build | Firmware compiled and linked for a named MCU | Not yet established |
 | Hardware measurement | Physical board, instrument, calibration/context and raw data | Not yet established |
@@ -83,11 +83,11 @@ Legacy plots from the original branch are intentionally not presented as evidenc
 | Layer | Latest observed result | Interpretation |
 |---|---|---|
 | Python crash-consistency model | 13 tests passed on commit `d82f9c7` | Reference-model test suite passed on that revision |
-| C99 engine | 16 passed, 1 failed on commit `d82f9c7` | One backup-corruption test used a stuck-at polarity that could be a no-op for the seeded data |
-| Follow-up correction | Deterministic corruption injection committed after that run | Not yet executed in a local build; no green result is claimed |
+| C99 engine | 16 passed, 1 failed on commit `d82f9c7` | The failure was a test setup that could inject a no-op stuck-at polarity |
+| Changes since that run | Deterministic injection fix, external-NVM cold-boot API, cold-boot recovery test, journal semantic validation and corrupt-media rejection test | Not yet compiled or executed; no green result is claimed |
 | Physical hardware | Not tested | No board-level reliability, latency, energy or endurance claim |
 
-The failure and correction are documented explicitly. Hosted Actions are not required to reproduce the tests; use the commands below on a local Linux/WSL toolchain. Do not treat the follow-up correction as verified until the full local build completes successfully.
+The last observed C run predates the latest persistence and journal changes. The follow-up tests and fixes are not verified until `./build.sh` and the Python suite complete successfully. Hosted Actions have not been triggered for this work; reproduce locally with GCC, gcov and an AddressSanitizer-capable toolchain.
 
 ## Repository map
 
@@ -124,7 +124,16 @@ Run the existing compiled-C experiment harness only after building its shared li
 python experiments/run_experiments.py
 ```
 
-**Important:** the legacy experiment harness and C simulator are under audit. Do not interpret a successful run as proof of real cold-power-cycle behavior or physical NOR/FRAM behavior. See [known issues](docs/known-issues.md).
+**Important:** the power-loss experiment now calls `aegis_ffi_cold_boot()` after a cut, which reconstructs a new controller object while retaining the separate simulated NVM image. This is stronger than calling recovery on the same engine object, but it is still a software simulation. It does not establish physical power-loss behavior, W25Q page/sector fidelity, electrical timing or board reliability. See [known issues](docs/known-issues.md).
+
+## C cold-boot persistence model
+
+The C API has two distinct startup paths:
+
+- `aegis_engine_factory_init_with_hal()` provisions a caller-owned `aegis_sim_hal_t` NVM image. Use this only for a new simulated device.
+- `aegis_engine_cold_boot()` clears and rebuilds the controller object while retaining the caller-owned NVM image. It reloads the journal, validates active blocks, and resumes a relocation whose old active block was durably quarantined.
+
+The regression `test_cold_boot_resumes_relocation_from_persistent_nvm` injects a permanent active-block fault, cuts power during spare erase, constructs a second engine object, and checks that recovery completes from the retained NVM image. The test exists but has not yet been executed after the latest changes. The FFI experiment harness exposes the same reconstruction path through `aegis_ffi_cold_boot()`.
 
 ## Engineering invariants
 
