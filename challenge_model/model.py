@@ -14,7 +14,7 @@ NOR_SIZE = 2 * 1024 * 1024
 SECTOR_COUNT = NOR_SIZE // SECTOR
 REPLICAS, SLOTS, SLOT_SIZE = 3, 2, 256
 COMMIT = b"CMIT"
-INVALID = b"\\xff" * 4
+INVALID = b"\xff" * 4
 MAX_GENERATION = (1 << 64) - 1
 
 
@@ -39,7 +39,7 @@ class Cut:
 class Nor:
     """W25Q16JV-class geometry abstraction (not an electrical model)."""
     def __init__(self, image=None):
-        self.data = bytearray(image if image is not None else b"\\xff" * NOR_SIZE)
+        self.data = bytearray(image if image is not None else b"\xff" * NOR_SIZE)
         if len(self.data) != NOR_SIZE:
             raise ValueError("invalid NOR image size")
 
@@ -83,7 +83,7 @@ class Fram:
     SIZE = REPLICAS * SLOTS * SLOT_SIZE
 
     def __init__(self, image=None):
-        self.data = bytearray(image if image is not None else b"\\xff" * self.SIZE)
+        self.data = bytearray(image if image is not None else b"\xff" * self.SIZE)
         if len(self.data) != self.SIZE:
             raise ValueError("invalid FRAM image size")
 
@@ -139,7 +139,7 @@ def encode(mapping):
     body += (zlib.crc32(payload) & 0xFFFFFFFF).to_bytes(4, "little")
     if len(body) > SLOT_SIZE - 4:
         raise ValueError("journal record too large")
-    return body.ljust(SLOT_SIZE - 4, b"\\xff")
+    return body.ljust(SLOT_SIZE - 4, b"\xff")
 
 
 def decode(raw):
