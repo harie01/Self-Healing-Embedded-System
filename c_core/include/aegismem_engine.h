@@ -30,7 +30,7 @@ aegis_err_t aegis_engine_factory_init_with_hal(aegis_engine_t *eng, aegis_engine
 aegis_err_t aegis_engine_cold_boot(aegis_engine_t *eng, aegis_engine_mode_t mode,
                                    aegis_sim_hal_t *persistent_hal);
 
-/* Simulate a reboot/power-on recovery cycle (reloads TMR FRAM journal, auto-heals torn slots) */
+/* Reload the journal into the current controller object; read-only and does not reconstruct controller SRAM. */
 aegis_err_t aegis_engine_boot_recover(aegis_engine_t *eng);
 
 /* Execute one operational tick: scrub, detect, isolate, relocate, and emit telemetry */
