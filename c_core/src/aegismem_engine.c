@@ -42,10 +42,14 @@ static void generate_deterministic_image(uint32_t seed, uint64_t *out_words) {
 
 static bool is_block_assigned_to_running_task(const aegis_fault_map_t *map, uint8_t block_id) {
     for (uint8_t t = 0U; t < AEGIS_MAX_TASKS; ++t) {
-        if (map->tasks[t].mode == TASK_NORMAL || map->tasks[t].mode == TASK_RELOCATED) {
-            if (map->tasks[t].active_block == block_id) {
-                return true;
-            }
+        const aegis_reloc_entry_t *task = &map->tasks[t];
+        /* A backup is reserved even when its task is shed or relocated. */
+        if (task->backup_block == block_id) {
+            return true;
+        }
+        if ((task->mode == TASK_NORMAL || task->mode == TASK_RELOCATED) &&
+            task->active_block == block_id) {
+            return true;
         }
     }
     return false;
