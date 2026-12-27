@@ -1,74 +1,160 @@
-# AegisMem — Self-Healing Embedded Systems When Memory Hardware Fails Permanently
+# AegisMem — Research & Engineering Challenge
 
-**Competition:** Design Hacks 2026 — Beyond the Blueprint | **Track:** ECE (Problem Statement **EC-02**)  
-**Team:** **The Maniacs** — Panimalar Engineering College, Department of ECE  
+> **Branch:** `challenge` · **Track:** self-healing embedded memory · **Status:** active prototype and verification programme  
+> **Scope:** persistent data recovery, fault diagnosis, transactional relocation, fault-injection simulation and reproducible evaluation.
 
-[![CI](https://github.com/harie01/Self-Healing-Embedded-System/actions/workflows/ci.yml/badge.svg)](https://github.com/harie01/Self-Healing-Embedded-System/actions/workflows/ci.yml)
+AegisMem explores how a resource-constrained embedded system can detect damaged non-volatile memory, preserve a trusted copy, move data to a verified spare region, and recover its allocation state after an interrupted operation.
 
-**AegisMem** is an original, zero-heap (`malloc`-free), deterministic C99 self-healing memory architecture designed for low-power (<= 2 W) COTS embedded systems that must survive **permanent stuck-at memory hardware failures** without human intervention—inspired by NASA's Voyager 1 FDS memory failure (2023–2024) and Mars Rover Opportunity's flash bank wear-out (2014–2015).
+This branch is the engineering and research track. It is deliberately stricter than a demo: every result must be reproducible, every hardware assumption must name its source, and simulated evidence must never be presented as physical validation.
 
----
+## Start here
 
-## Key Innovations
+- **Understand the idea:** [Architecture](docs/architecture.md)
+- **Understand the risks:** [Threat model](docs/threat-model.md)
+- **See what is verified:** [Verification matrix](docs/verification-matrix.md)
+- **See open defects:** [Known issues and evidence ledger](docs/known-issues.md)
+- **Reproduce the reference model:** [Challenge model guide](challenge_model/README.md)
+- **Research methods:** [Benchmark and research methodology](docs/research-benchmark-methodology.md)
+- **Engineering validation plan:** [Validation plan](docs/challenge-validation-plan.md)
 
-1. **Dual-Tier Integrity:** Real **Hamming(72,64) SECDED** (corrects 1-bit transient SEUs on the fly, detects 2-bit errors) + **CRC32C (Castagnoli)** block checksums.
-2. **Active Fault Discrimination:** Complementary `0xAA/0x55` stuck-at probing separates transient radiation glitches from permanently dead silicon so spare blocks are never wasted.
-3. **TMR Versioned FRAM Fault-Map Journal:** 3 redundant copies (**336 bytes** total = 4.1% of an 8 KB MB85RS64V SPI FRAM with $10^{12}$ write endurance) with sequential atomic commits and boot-time auto-healing—eliminating torn-write bricking.
-4. **Atomic Write-Verify-Switch Relocation:** Candidate spare blocks in W25Q16JV SPI NOR Flash are written and verified word-for-word *before* switching; secretly dead spares are rejected and blacklisted.
-5. **Graceful Task Shedding & Immutable Golden Core:** Priority-weighted shedding (`CRITICAL > IMPORTANT > OPTIONAL`) reclaims healthy blocks before falling back deterministically to a write-protected Block 0 Golden Core emitting **20-byte binary delta-telemetry**.
+## Why this matters
 
----
+Think of a library with one master catalogue and several copies of important books. If one shelf collapses, the librarian should not rewrite the catalogue from memory. They should verify a trusted copy, move it to a sound shelf, check the moved copy, and only then update the catalogue. If power fails halfway through, the next librarian must be able to determine which catalogue entry is safe.
 
-## Verified Experimental Results (Simulated via Compiled C99 Engine)
+That is the central AegisMem problem:
 
-> **Distinction:** All results below were produced by running the actual compiled C99 core (`c_core/libaegismem.so`) through `experiments/run_experiments.py`. Physical hardware power/SPI bench validation is documented for Round 2 in `hardware/hardware-architecture.md`.
+1. **Detect** corruption or an unavailable memory region.
+2. **Diagnose** the fault without destroying the only recoverable copy.
+3. **Preserve** a verified backup and a durable recovery intent.
+4. **Relocate** data to a spare region using write–readback–verify.
+5. **Commit** the new mapping only after the destination is verified.
+6. **Recover** deterministically after reset, or fail closed when no trustworthy state remains.
 
-| Metric | Standard Watchdog | Static Dual-Bank A/B | **AegisMem (Ours)** |
-| :--- | :---: | :---: | :---: |
-| **Telemetry Survival @ 5 Permanent Faults** (100 trials) | 38.0% | 74.0% | **100.0%** |
-| **Telemetry Survival @ 10 Permanent Faults** (100 trials) | 7.0% | 26.0% | **100.0%** |
-| **Telemetry Survival @ 12 Permanent Faults** (100 trials) | 0.0% | 9.0% | **100.0%** |
-| **Power-Loss Torn-Write Integrity** (300 trials) | N/A | N/A | **100.0% (0% bricking)** |
-| **TMR FRAM Resilience (1/3 & 2/3 slots corrupt)** | N/A | N/A | **100.0% auto-healed** |
-| **1-Block Permanent Recovery Time (datasheet-timed sim.)** | Infinite crash loop | ~0.2 ms (1st only) | **92.68 ms** |
-| **Telemetry Packet / TMR FRAM Footprint** | — | — | **20 B / 336 B (0 B heap)** |
-| **Datasheet Peak Power Budget (COTS BOM ~₹2,460)** | — | — | **~0.276 W** (vs 2.0 W limit) |
+## Current architecture
 
-![Survival vs Cascading Permanent Faults](results/plots/survival_vs_faults.png)
-
----
-
-## Quickstart & Reproducibility
-
-### 1. Linux / WSL / macOS (Full C99 Core + Sanitizers + Monte Carlo Experiments)
-```bash
-# Build C99 core, run unit/integration tests, ASan+UBSan, and gcov coverage
-./build.sh
-
-# Run Python beginner simulator unit tests (29 tests)
-python3 -m unittest discover -s tests -v
-
-# Reproduce all 3,600+ C99 Monte Carlo experiments, CSV/JSON datasets, plots & results/SUMMARY.md
-python3 experiments/run_experiments.py
+```text
+Application / workload
+        |
+        v
+Fault monitor + recovery state machine
+        |
+        +---- Integrity: SECDED + CRC32C (+ SHA-256 identity in reference model)
+        |
+        +---- Recovery policy: preserve -> reserve -> copy -> verify -> commit
+        |
+        +---- Persistent mapping journal (FRAM model)
+        |
+        v
+Storage abstraction
+   +------------------+------------------+
+   | NOR flash model  | FRAM journal     |
+   | page/sector rules| replicated slots |
+   +------------------+------------------+
+        |
+        v
+Fault scheduler: bit flips, stuck-at, wear, torn program/erase, power loss
 ```
 
-### 2. Windows + PyCharm (Beginner-Friendly Interactive Python Simulator)
-No C compiler or external libraries required to explore the core concepts:
-1. Clone this repository in PyCharm.
-2. Run `simulator/self_healing_sim.py` to watch Watchdog crash loops vs. Self-Healing recovery live.
-3. Read [`docs/lesson1-basics.md`](docs/lesson1-basics.md) for a first-principles 4th-semester ECE walkthrough.
+The diagram describes the intended layered design. The production C engine currently uses an in-memory simulated HAL; it is not yet a physical SPI driver or a complete MCU firmware.
 
----
+## Evidence status — read before quoting numbers
 
-## Repository Map
+| Evidence class | Meaning | Current status |
+|---|---|---|
+| Analytical | Calculated from explicit equations and datasheet parameters | Some design estimates exist; assumptions need per-result traceability |
+| Python reference model | Host-side model of NOR/FRAM crash consistency | Implemented; tests and edge cases are being strengthened |
+| Compiled C simulation | C99 engine running against simulated HAL | Existing experiment artifacts exist; baseline claims are under revalidation |
+| Virtual platform | Executable target firmware running in Renode/QEMU | Not yet established |
+| Target build | Firmware compiled and linked for a named MCU | Not yet established |
+| Hardware measurement | Physical board, instrument, calibration/context and raw data | Not yet established |
 
-| Path | Description |
-| :--- | :--- |
-| `c_core/` | Zero-heap C99 embedded engine (`ecc`, `sim_hal`, `journal`, `engine`, `cli`) |
-| `tests/` | C99 unit/integration/ASan tests (`test_c_core.c`) + Python simulator tests (`test_simulator.py`) |
-| `experiments/` | Reproducible Monte Carlo & plotting harness (`run_experiments.py`) driving `libaegismem.so` |
-| `results/` | Auto-generated raw CSV/JSON datasets, execution logs, 4 PNG plots & `SUMMARY.md` |
-| `hardware/` | Datasheet-backed hardware architecture, `bom.csv`, and `schematic.svg` |
-| `docs/` | `research-and-gap.md`, `architecture.md`, `evidence-report.md`, `round1-design.md`, `lesson1-basics.md` |
-| `simulator/` | Pure-Python interactive teaching simulator (`self_healing_sim.py`) for PyCharm |
-| `ci/github-actions-ci.yml` | Ready-to-enable GitHub Actions CI workflow (copy to `.github/workflows/ci.yml` on GitHub) |
+### Existing plots
+
+The images below are retained as **legacy baseline artifacts** from the original branch. They are not new validation results from the challenge work and must not be used as proof of the corrected design until their experiment harness, assumptions and raw data have been independently reproduced.
+
+![Legacy survival sweep](results/plots/survival_vs_faults.png)
+![Legacy recovery latency distribution](results/plots/recovery_latency_dist.png)
+![Legacy power-loss integrity](results/plots/power_loss_integrity.png)
+![Legacy memory and telemetry overhead](results/plots/memory_and_telemetry_overhead.png)
+
+The authoritative current status is maintained in [the evidence ledger](docs/known-issues.md). New benchmark figures will be generated from versioned scripts and raw data, with the source commit, environment, seeds, sample count and uncertainty reported alongside them.
+
+## Repository map
+
+| Path | Purpose |
+|---|---|
+| `c_core/` | Deterministic C99 engine, ECC, journal and simulated HAL |
+| `challenge_model/` | Independent host-side persistent-storage/crash-consistency reference model |
+| `tests/` | C engine, Python simulator and reference-model tests |
+| `experiments/` | Compiled-core experiment and plotting harness |
+| `simulator/` | Beginner-facing interactive teaching simulator |
+| `hardware/` | Current hardware concept, BOM and schematic illustration |
+| `results/` | Historical raw data, logs, summaries and plots |
+| `docs/` | Architecture, research, threat model, verification and evidence |
+| `.github/workflows/` | Automated challenge-branch validation |
+
+## Reproduce the current reference-model tests
+
+Requirements: Python 3.10+; no third-party package is required for the reference model tests.
+
+```bash
+python -m unittest discover -s tests -p "test_challenge_model.py" -v
+```
+
+Run the existing C build and tests on a supported Linux/WSL environment:
+
+```bash
+./build.sh
+python -m unittest discover -s tests -v
+```
+
+Run the existing compiled-C experiment harness only after building its shared library:
+
+```bash
+python experiments/run_experiments.py
+```
+
+**Important:** the legacy experiment harness and C simulator are under audit. Do not interpret a successful run as proof of real cold-power-cycle behavior or physical NOR/FRAM behavior. See [known issues](docs/known-issues.md).
+
+## Engineering invariants
+
+These are design requirements, not claims that every current implementation layer already satisfies them.
+
+- Never overwrite the only known-good copy.
+- Never execute a destructive probe against live data unless a separately verified recovery copy and durable intent exist.
+- Never switch the active mapping before destination readback and integrity verification.
+- After a power cut, boot must select one unambiguous committed state or enter a safe, explicit failure mode.
+- A single corrupted replica must not override a valid quorum; no quorum must fail closed.
+- Persistent storage models must enforce the target device's actual geometry and programming constraints.
+- Recovery metadata must survive controller-SRAM loss; RAM references are caches, not authorities.
+- Fault injection must be deterministic, seedable and logged.
+- CRC detects accidental corruption; SHA-256 identifies content; neither alone authenticates an adversarial writer. Use a MAC or signature when authenticity is in scope.
+- Data relocation and executable firmware relocation are separate problems. No claim of arbitrary code relocation is made.
+
+## Research references
+
+We study established methods rather than claiming equivalence or certification:
+
+- [littlefs](https://github.com/littlefs-project/littlefs) — copy-on-write metadata, power-loss testing and bounded-memory flash storage.
+- [Zephyr](https://github.com/zephyrproject-rtos/zephyr) — hardware abstraction, flash maps, test automation and CI discipline.
+- [MCUboot design](https://docs.mcuboot.com/design.html) — persistent boot-state transitions, interrupted swap recovery and rollback.
+- [Renode](https://github.com/renode/renode) — virtual-platform testing once a concrete target firmware exists.
+- [SHiFT (USENIX Security 2024)](https://github.com/RiS3-Lab/SHiFT) — embedded firmware fuzzing research.
+
+Hardware assumptions must be checked against the exact component and datasheet revision. The current concept references [Winbond W25Q16JV](https://www.winbond.com/hq/product/code-storage-flash-memory/serial-nor-flash/?__locale=en) and [MB85RS64V FRAM](https://www.fujitsu.com/uk/Images/MB85RS64V.pdf); the reference model is an abstraction, not a silicon-accurate electrical model.
+
+## Development rules for this branch
+
+1. Work only on `challenge`; do not rewrite or force-update `main`.
+2. Make small, reviewable commits with tests.
+3. Record defects before claiming they are fixed.
+4. Preserve raw experiment outputs and exact reproduction commands.
+5. Require tests for every recovery-state transition and persistent mutation boundary.
+6. Label unverified hardware, timing, energy and reliability claims explicitly.
+7. Prefer simple, inspectable recovery protocols over clever but unprovable mechanisms.
+
+## Research question
+
+**Can a small embedded controller preserve service continuity when memory regions fail permanently and power can disappear during recovery—without trusting volatile state or sacrificing the last verified copy?**
+
+The challenge branch exists to answer that question with code, experiments and evidence.
