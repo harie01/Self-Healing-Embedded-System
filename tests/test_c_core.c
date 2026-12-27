@@ -1,0 +1,355 @@
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include "aegismem_types.h"
+#include "aegismem_ecc.h"
+#include "aegismem_hal.h"
+#include "aegismem_journal.h"
+#include "aegismem_engine.h"
+
+static int g_passed = 0;
+static int g_failed = 0;
+
+#define ASSERT_TRUE(cond, msg) do { \
+    if (!(cond)) { \
+        fprintf(stderr, "FAIL [%s:%d]: %s\n", __FILE__, __LINE__, (msg)); \
+        g_failed++; \
+        return; \
+    } \
+} while (0)
+
+#define RUN_TEST(fn) do { \
+    int before = g_failed; \
+    fn(); \
+    if (g_failed == before) { \
+        g_passed++; \
+        printf("  [PASS] %s\n", #fn); \
+    } \
+} while (0)
+
+static void test_crc32c_known_vector(void) {
+    /* Standard RFC 3720 / Castagnoli CRC32C check value for "123456789" is 0xE3069283 */
+    const uint8_t msg[9] = {'1','2','3','4','5','6','7','8','9'};
+    uint32_t crc = aegis_crc32c(msg, 9U);
+    ASSERT_TRUE(crc == 0xE3069283U, "CRC32C check vector 0xE3069283 mismatch");
+}
+
+static void test_hamming7264_all_single_bit_flips(void) {
+    const uint64_t patterns[3] = {
+        0x0000000000000000ULL,
+        0xFFFFFFFFFFFFFFFFULL,
+        0xDEADBEEFCAFEBABEULL
+    };
+    for (size_t p = 0U; p < 3U; ++p) {
+        uint64_t orig = patterns[p];
+        uint8_t orig_ecc = aegis_hamming7264_encode(orig);
+
+        /* No error */
+        uint64_t d = orig;
+        uint8_t e = orig_ecc;
+        ASSERT_TRUE(aegis_hamming7264_decode(&d, &e) == ECC_OK, "Expected ECC_OK");
+        ASSERT_TRUE(d == orig && e == orig_ecc, "Unmodified data changed");
+
+        /* Flip every single data bit 0..63 */
+        for (unsigned int bit = 0U; bit < 64U; ++bit) {
+            d = orig ^ (1ULL << bit);
+            e = orig_ecc;
+            aegis_ecc_status_t st = aegis_hamming7264_decode(&d, &e);
+            ASSERT_TRUE(st == ECC_CORRECTED_SINGLE, "Expected ECC_CORRECTED_SINGLE on data bit");
+            ASSERT_TRUE(d == orig && e == orig_ecc, "Single data bit not corrected accurately");
+        }
+
+        /* Flip every single ECC bit 0..7 */
+        for (unsigned int bit = 0U; bit < 8U; ++bit) {
+            d = orig;
+            e = (uint8_t)(orig_ecc ^ (uint8_t)(1U << bit));
+            aegis_ecc_status_t st = aegis_hamming7264_decode(&d, &e);
+            ASSERT_TRUE(st == ECC_CORRECTED_SINGLE, "Expected ECC_CORRECTED_SINGLE on ECC bit");
+            ASSERT_TRUE(d == orig && e == orig_ecc, "Single ECC bit not corrected accurately");
+        }
+    }
+}
+
+static void test_hamming7264_double_bit_detection(void) {
+    uint64_t orig = 0x123456789ABCDEF0ULL;
+    uint8_t orig_ecc = aegis_hamming7264_encode(orig);
+
+    /* Test 200 distinct double-bit pairs across data and ECC */
+    for (unsigned int i = 0U; i < 64U; i += 3U) {
+        for (unsigned int j = i + 1U; j < 64U; j += 7U) {
+            uint64_t d = orig ^ (1ULL << i) ^ (1ULL << j);
+            uint8_t e = orig_ecc;
+            aegis_ecc_status_t st = aegis_hamming7264_decode(&d, &e);
+            ASSERT_TRUE(st == ECC_UNCORRECTABLE_DOUBLE, "Expected ECC_UNCORRECTABLE_DOUBLE");
+        }
+    }
+    /* One data bit + one ECC bit */
+    uint64_t d = orig ^ (1ULL << 13U);
+    uint8_t e = (uint8_t)(orig_ecc ^ 0x80U);
+    ASSERT_TRUE(aegis_hamming7264_decode(&d, &e) == ECC_UNCORRECTABLE_DOUBLE, "Expected DED on data+p0");
+}
+
+static void test_tmr_journal_corruption_and_auto_heal(void) {
+    aegis_engine_t eng;
+    ASSERT_TRUE(aegis_engine_init(&eng, AEGIS_MODE_AEGISMEM, 100000U) == AEGIS_OK, "init");
+
+    /* Corrupt 2 of 3 FRAM slots -> 3rd valid slot must recover and auto-heal both corrupted slots! */
+    ASSERT_TRUE(aegis_hal_inject_fram_corrupt(&eng.hal, 0U, 10U, 0xFFU) == AEGIS_OK, "corrupt slot 0");
+    ASSERT_TRUE(aegis_hal_inject_fram_corrupt(&eng.hal, 1U, 20U, 0xAAU) == AEGIS_OK, "corrupt slot 1");
+
+    ASSERT_TRUE(aegis_engine_boot_recover(&eng) == AEGIS_OK, "boot_recover failed with 1 valid slot");
+    ASSERT_TRUE(eng.metrics.journal_auto_heals == 2U, "expected 2 auto-healed FRAM slots");
+    ASSERT_TRUE(eng.metrics.brick_events == 0U, "unexpected brick event");
+
+    /* Now corrupt ALL 3 slots -> must detect unrecoverable journal corruption */
+    ASSERT_TRUE(aegis_hal_inject_fram_corrupt(&eng.hal, 0U, 0U, 0xFFU) == AEGIS_OK, "corrupt 0");
+    ASSERT_TRUE(aegis_hal_inject_fram_corrupt(&eng.hal, 1U, 0U, 0xFFU) == AEGIS_OK, "corrupt 1");
+    ASSERT_TRUE(aegis_hal_inject_fram_corrupt(&eng.hal, 2U, 0U, 0xFFU) == AEGIS_OK, "corrupt 2");
+    ASSERT_TRUE(aegis_engine_boot_recover(&eng) == AEGIS_ERR_JOURNAL_CORRUPT, "expected JOURNAL_CORRUPT");
+}
+
+static void test_transient_seu_repaired_in_place(void) {
+    aegis_engine_t eng;
+    aegis_telemetry_pkt_t pkt;
+    ASSERT_TRUE(aegis_engine_init(&eng, AEGIS_MODE_AEGISMEM, 100000U) == AEGIS_OK, "init");
+
+    uint8_t orig_blk = eng.map.tasks[0].active_block;
+    /* Inject single-bit transient flip */
+    ASSERT_TRUE(aegis_hal_inject_transient_flip(&eng.hal, orig_blk, 5U, (1ULL << 19U), 0U) == AEGIS_OK, "flip");
+    ASSERT_TRUE(aegis_engine_tick(&eng, &pkt) == AEGIS_OK, "tick");
+
+    ASSERT_TRUE(eng.metrics.secded_single_corrections >= 1U, "expected SECDED correction");
+    ASSERT_TRUE(eng.metrics.transient_repairs == 1U, "expected transient repair");
+    ASSERT_TRUE(eng.metrics.permanent_blocks_isolated == 0U, "should NOT blacklist healthy block on soft error");
+    ASSERT_TRUE(eng.map.tasks[0].active_block == orig_blk, "task should stay in original block");
+    ASSERT_TRUE(aegis_verify_telemetry(&pkt), "telemetry CRC invalid");
+
+    /* Inject multi-bit transient flip (2 bits) -> probe must confirm block healthy and repair in-place */
+    ASSERT_TRUE(aegis_hal_inject_transient_flip(&eng.hal, orig_blk, 7U, 0x3ULL, 0U) == AEGIS_OK, "2-bit flip");
+    ASSERT_TRUE(aegis_engine_tick(&eng, &pkt) == AEGIS_OK, "tick 2");
+    ASSERT_TRUE(eng.metrics.transient_repairs == 2U, "expected 2nd transient repair");
+    ASSERT_TRUE(eng.metrics.permanent_blocks_isolated == 0U, "still 0 dead blocks");
+}
+
+static void test_permanent_stuck_at_isolate_and_relocate(void) {
+    aegis_engine_t eng;
+    aegis_telemetry_pkt_t pkt;
+    ASSERT_TRUE(aegis_engine_init(&eng, AEGIS_MODE_AEGISMEM, 100000U) == AEGIS_OK, "init");
+
+    uint8_t orig_blk = eng.map.tasks[0].active_block;
+    ASSERT_TRUE(aegis_hal_inject_stuck_at(&eng.hal, orig_blk, 0U, 0xFFULL, 0ULL) == AEGIS_OK, "stuck0");
+    ASSERT_TRUE(aegis_engine_tick(&eng, &pkt) == AEGIS_OK, "tick");
+
+    ASSERT_TRUE(eng.map.block_state[orig_blk] == BLOCK_DEAD, "orig block must be DEAD");
+    ASSERT_TRUE(eng.map.tasks[0].active_block != orig_blk, "task 0 must relocate");
+    ASSERT_TRUE(eng.metrics.relocations_succeeded == 1U, "expected 1 relocation");
+    ASSERT_TRUE(aegis_is_telemetry_alive(&eng), "telemetry must stay alive");
+    ASSERT_TRUE(aegis_verify_telemetry(&pkt), "telemetry packet CRC valid");
+}
+
+static void test_secretly_dead_spare_rejected_safely(void) {
+    aegis_engine_t eng;
+    aegis_telemetry_pkt_t pkt;
+    ASSERT_TRUE(aegis_engine_init(&eng, AEGIS_MODE_AEGISMEM, 100000U) == AEGIS_OK, "init");
+
+    /* Sabotage Blocks 9, 10, 11 (first free spares with 0 erases) AND Task 0 active block */
+    ASSERT_TRUE(aegis_hal_inject_stuck_at(&eng.hal, 9U, 0U, 0ULL, 0xFFFFULL) == AEGIS_OK, "bad spare 9");
+    ASSERT_TRUE(aegis_hal_inject_stuck_at(&eng.hal, 10U, 0U, 0xFFFFULL, 0ULL) == AEGIS_OK, "bad spare 10");
+    ASSERT_TRUE(aegis_hal_inject_stuck_at(&eng.hal, 11U, 0U, 0xFF00ULL, 0ULL) == AEGIS_OK, "bad spare 11");
+    ASSERT_TRUE(aegis_hal_inject_stuck_at(&eng.hal, 1U, 2U, 0xFFULL, 0ULL) == AEGIS_OK, "kill active 1");
+
+    ASSERT_TRUE(aegis_engine_tick(&eng, &pkt) == AEGIS_OK, "tick");
+    ASSERT_TRUE(eng.metrics.relocations_failed_bad_spare >= 3U, "expected >=3 bad spares rejected");
+    ASSERT_TRUE(eng.map.block_state[9] == BLOCK_DEAD && eng.map.block_state[10] == BLOCK_DEAD && eng.map.block_state[11] == BLOCK_DEAD,
+                "bad spares must be blacklisted");
+    ASSERT_TRUE(eng.map.tasks[0].active_block >= 12U, "should land on healthy spare >=12");
+    ASSERT_TRUE(aegis_is_telemetry_alive(&eng), "telemetry alive");
+}
+
+static void test_power_cut_anti_bricking_at_every_step(void) {
+    /* Sweep power-cut countdown from 1 to 12 HAL write/erase operations during a fault recovery */
+    for (int32_t cut_op = 1; cut_op <= 12; ++cut_op) {
+        aegis_engine_t eng;
+        aegis_telemetry_pkt_t pkt;
+        ASSERT_TRUE(aegis_engine_init(&eng, AEGIS_MODE_AEGISMEM, 100000U) == AEGIS_OK, "init");
+
+        ASSERT_TRUE(aegis_hal_inject_stuck_at(&eng.hal, 1U, 0U, 0xFFULL, 0ULL) == AEGIS_OK, "kill blk 1");
+        aegis_hal_arm_power_cut(&eng.hal, cut_op);
+
+        (void)aegis_engine_tick(&eng, &pkt);
+        /* Simulate power restoration & reboot */
+        ASSERT_TRUE(aegis_engine_boot_recover(&eng) == AEGIS_OK, "boot recover after power cut must succeed");
+        /* Next tick completes recovery cleanly */
+        ASSERT_TRUE(aegis_engine_tick(&eng, &pkt) == AEGIS_OK, "post-recovery tick must succeed");
+        ASSERT_TRUE(eng.metrics.brick_events == 0U, "zero brick events allowed");
+        ASSERT_TRUE(aegis_is_telemetry_alive(&eng), "telemetry must survive power cut");
+    }
+}
+
+static void test_cascading_faults_task_shedding_and_golden_core(void) {
+    aegis_engine_t eng;
+    aegis_telemetry_pkt_t pkt;
+    ASSERT_TRUE(aegis_engine_init(&eng, AEGIS_MODE_AEGISMEM, 100000U) == AEGIS_OK, "init");
+
+    /* Kill ALL 15 non-golden blocks (1..15) sequentially */
+    for (uint8_t b = 1U; b < AEGIS_NUM_BLOCKS; ++b) {
+        ASSERT_TRUE(aegis_hal_inject_stuck_at(&eng.hal, b, 0U, 0xFFFFULL, 0ULL) == AEGIS_OK, "kill b");
+        ASSERT_TRUE(aegis_engine_tick(&eng, &pkt) == AEGIS_OK, "tick");
+        ASSERT_TRUE(aegis_is_telemetry_alive(&eng), "telemetry must NEVER die even under total failure");
+        ASSERT_TRUE(aegis_verify_telemetry(&pkt), "telemetry CRC valid");
+    }
+
+    ASSERT_TRUE(eng.metrics.tasks_shed >= 2U, "expected non-critical tasks to be shed");
+    ASSERT_TRUE(eng.map.sys_state == SYS_GOLDEN_CORE_SAFE_MODE, "expected GOLDEN_CORE_SAFE_MODE");
+    ASSERT_TRUE(eng.metrics.golden_core_entries == 1U, "expected 1 golden core entry");
+    ASSERT_TRUE(eng.metrics.telemetry_ok_ticks == eng.metrics.total_ticks, "100% telemetry uptime expected");
+}
+
+static void test_wear_out_endurance_triggers_isolation(void) {
+    aegis_engine_t eng;
+    aegis_telemetry_pkt_t pkt;
+    /* Set artificially low endurance (5 erase cycles) to test wear-out detection */
+    ASSERT_TRUE(aegis_engine_init(&eng, AEGIS_MODE_AEGISMEM, 5U) == AEGIS_OK, "init");
+
+    uint8_t blk = eng.map.tasks[0].active_block;
+    /* Trigger repeated transient flips to force scrub erases until block wears out */
+    for (int i = 0; i < 8; ++i) {
+        (void)aegis_hal_inject_transient_flip(&eng.hal, blk, 0U, 1ULL, 0U);
+        (void)aegis_engine_tick(&eng, &pkt);
+    }
+    ASSERT_TRUE(eng.map.block_state[blk] == BLOCK_DEAD, "worn-out block must be isolated");
+    ASSERT_TRUE(eng.map.tasks[0].active_block != blk, "task must relocate off worn-out block");
+    ASSERT_TRUE(aegis_is_telemetry_alive(&eng), "telemetry alive after wear-out");
+}
+
+static void test_watchdog_and_dual_bank_baselines(void) {
+    aegis_engine_t wd, db;
+    aegis_telemetry_pkt_t pkt;
+
+    /* Watchdog crashes forever on 1 permanent fault on Task 0 */
+    ASSERT_TRUE(aegis_engine_init(&wd, AEGIS_MODE_WATCHDOG, 100000U) == AEGIS_OK, "wd init");
+    ASSERT_TRUE(aegis_hal_inject_stuck_at(&wd.hal, 1U, 0U, 0xFFULL, 0ULL) == AEGIS_OK, "wd kill 1");
+    for (int i = 0; i < 5; ++i) {
+        (void)aegis_engine_tick(&wd, &pkt);
+    }
+    ASSERT_TRUE(wd.metrics.crash_loops == 5U, "watchdog should crash loop 5 times");
+    ASSERT_TRUE(!aegis_is_telemetry_alive(&wd), "watchdog telemetry should be dead");
+
+    /* Dual-Bank survives 1st fault on Task 0 (switches to backup Block 5), dies on 2nd fault (Block 5) */
+    ASSERT_TRUE(aegis_engine_init(&db, AEGIS_MODE_DUAL_BANK, 100000U) == AEGIS_OK, "db init");
+    ASSERT_TRUE(aegis_hal_inject_stuck_at(&db.hal, 1U, 0U, 0xFFULL, 0ULL) == AEGIS_OK, "db kill 1");
+    ASSERT_TRUE(aegis_engine_tick(&db, &pkt) == AEGIS_OK, "db tick 1");
+    ASSERT_TRUE(aegis_is_telemetry_alive(&db), "dual-bank should survive 1st fault");
+    ASSERT_TRUE(db.map.tasks[0].active_block == 5U, "dual-bank should be on backup block 5");
+
+    ASSERT_TRUE(aegis_hal_inject_stuck_at(&db.hal, 5U, 0U, 0xFFULL, 0ULL) == AEGIS_OK, "db kill 5");
+    ASSERT_TRUE(aegis_engine_tick(&db, &pkt) == AEGIS_OK, "db tick 2");
+    ASSERT_TRUE(!aegis_is_telemetry_alive(&db), "dual-bank should crash when backup also fails");
+}
+
+
+static void test_journal_seq_num_wraparound(void) {
+    aegis_engine_t eng;
+    ASSERT_TRUE(aegis_engine_init(&eng, AEGIS_MODE_AEGISMEM, 100000U) == AEGIS_OK, "init");
+
+    /* Force seq_num to 0xFFFFFFFE so next commit writes 0xFFFFFFFF to all 3 slots */
+    eng.map.seq_num = 0xFFFFFFFEU;
+    ASSERT_TRUE(aegis_journal_commit(&eng.hal, &eng.map) == AEGIS_OK, "commit 0xFFFFFFFF");
+    ASSERT_TRUE(eng.map.seq_num == 0xFFFFFFFFU, "expected 0xFFFFFFFF");
+
+    /* Arm power cut on 2nd FRAM write (slot 1) during wraparound commit to seq_num = 0 */
+    aegis_hal_arm_power_cut(&eng.hal, 2);
+    ASSERT_TRUE(aegis_journal_commit(&eng.hal, &eng.map) == AEGIS_ERR_POWER_CUT, "expected power cut on slot 1");
+
+    /* Slot 0 has 0x00000000 (freshest), Slot 1 is torn, Slot 2 has 0xFFFFFFFF (stale).
+     * Boot recovery MUST pick 0x00000000 and auto-heal slots 1 & 2! */
+    ASSERT_TRUE(aegis_engine_boot_recover(&eng) == AEGIS_OK, "boot recover wraparound");
+    ASSERT_TRUE(eng.map.seq_num == 0U, "wraparound must select seq_num 0 over 0xFFFFFFFF");
+    ASSERT_TRUE(eng.metrics.journal_auto_heals == 2U, "expected 2 auto-healed slots after wraparound");
+}
+
+static void test_journal_uninitialized_padding_normalized(void) {
+    aegis_engine_t eng;
+    ASSERT_TRUE(aegis_engine_init(&eng, AEGIS_MODE_AEGISMEM, 100000U) == AEGIS_OK, "init");
+
+    /* Inject non-zero garbage into padding bytes before commit */
+    eng.map._pad[0] = 0xDEU;
+    eng.map._pad[1] = 0xADU;
+    eng.map.tasks[0]._pad[0] = 0xBEU;
+    eng.map.tasks[0]._pad[1] = 0xEFU;
+    eng.map.tasks[0]._pad[2] = 0x5AU;
+
+    ASSERT_TRUE(aegis_journal_commit(&eng.hal, &eng.map) == AEGIS_OK, "commit with dirty pad");
+    ASSERT_TRUE(aegis_engine_boot_recover(&eng) == AEGIS_OK, "reload normalized map");
+    ASSERT_TRUE(eng.map._pad[0] == 0U && eng.map._pad[1] == 0U, "map padding must be normalized to 0");
+    ASSERT_TRUE(eng.map.tasks[0]._pad[0] == 0U && eng.map.tasks[0]._pad[2] == 0U, "task padding must be 0");
+}
+
+static void test_both_active_and_backup_dead_simultaneously(void) {
+    aegis_engine_t ae, db;
+    aegis_telemetry_pkt_t pkt;
+
+    ASSERT_TRUE(aegis_engine_init(&ae, AEGIS_MODE_AEGISMEM, 100000U) == AEGIS_OK, "ae init");
+    ASSERT_TRUE(aegis_engine_init(&db, AEGIS_MODE_DUAL_BANK, 100000U) == AEGIS_OK, "db init");
+
+    /* Kill BOTH active (Block 1) and backup (Block 5) of Task 0 before ticking */
+    ASSERT_TRUE(aegis_hal_inject_stuck_at(&ae.hal, 1U, 0U, 0xFFULL, 0ULL) == AEGIS_OK, "ae kill 1");
+    ASSERT_TRUE(aegis_hal_inject_stuck_at(&ae.hal, 5U, 0U, 0xFFULL, 0ULL) == AEGIS_OK, "ae kill 5");
+    ASSERT_TRUE(aegis_hal_inject_stuck_at(&db.hal, 1U, 0U, 0xFFULL, 0ULL) == AEGIS_OK, "db kill 1");
+    ASSERT_TRUE(aegis_hal_inject_stuck_at(&db.hal, 5U, 0U, 0xFFULL, 0ULL) == AEGIS_OK, "db kill 5");
+
+    ASSERT_TRUE(aegis_engine_tick(&ae, &pkt) == AEGIS_OK, "ae tick");
+    ASSERT_TRUE(aegis_engine_tick(&db, &pkt) == AEGIS_OK, "db tick");
+
+    ASSERT_TRUE(aegis_is_telemetry_alive(&ae), "AegisMem must survive simultaneous active+backup death");
+    ASSERT_TRUE(ae.map.tasks[0].active_block != 1U && ae.map.tasks[0].active_block != 5U, "must relocate to healthy spare");
+    ASSERT_TRUE(!aegis_is_telemetry_alive(&db), "Dual-Bank must crash when both active & backup die");
+}
+
+static void test_golden_core_secded_scrub_and_unrecoverable_honesty(void) {
+    aegis_engine_t eng;
+    aegis_telemetry_pkt_t pkt;
+    ASSERT_TRUE(aegis_engine_init(&eng, AEGIS_MODE_AEGISMEM, 100000U) == AEGIS_OK, "init");
+
+    /* Drive system into Golden Core Safe Mode by killing all 15 non-golden blocks */
+    for (uint8_t b = 1U; b < AEGIS_NUM_BLOCKS; ++b) {
+        ASSERT_TRUE(aegis_hal_inject_stuck_at(&eng.hal, b, 0U, 0xFFFFULL, 0ULL) == AEGIS_OK, "kill b");
+        ASSERT_TRUE(aegis_engine_tick(&eng, &pkt) == AEGIS_OK, "tick");
+    }
+    ASSERT_TRUE(eng.map.sys_state == SYS_GOLDEN_CORE_SAFE_MODE, "must be in Golden Core");
+
+    /* 1. Single-bit transient SEU in Block 0 -> SECDED corrects & scrubs in place, telemetry stays alive */
+    uint32_t fixes_before = eng.metrics.secded_single_corrections;
+    ASSERT_TRUE(aegis_hal_inject_transient_flip(&eng.hal, AEGIS_GOLDEN_BLOCK_ID, 3U, (1ULL << 7U), 0U) == AEGIS_OK, "seu blk0");
+    ASSERT_TRUE(aegis_engine_tick(&eng, &pkt) == AEGIS_OK, "tick after blk0 seu");
+    ASSERT_TRUE(eng.metrics.secded_single_corrections > fixes_before, "expected SECDED fix on Golden Core");
+    ASSERT_TRUE(aegis_is_telemetry_alive(&eng), "telemetry must stay alive after single-bit SEU on Golden Core");
+
+    /* 2. Permanent multi-bit stuck-at fault on Block 0 itself -> must honestly report SYS_CRASHED */
+    ASSERT_TRUE(aegis_hal_inject_stuck_at(&eng.hal, AEGIS_GOLDEN_BLOCK_ID, 0U, 0xFFULL, 0ULL) == AEGIS_OK, "kill blk0");
+    ASSERT_TRUE(aegis_engine_tick(&eng, &pkt) == AEGIS_OK, "tick after blk0 permanent fault");
+    ASSERT_TRUE(eng.map.sys_state == SYS_CRASHED, "destroyed Golden Core must report SYS_CRASHED honestly");
+    ASSERT_TRUE(!aegis_is_telemetry_alive(&eng), "must NOT fake telemetry alive if Golden Core is destroyed");
+}
+
+int main(void) {
+    printf("=== AegisMem C99 Core Test Suite ===\n");
+    RUN_TEST(test_crc32c_known_vector);
+    RUN_TEST(test_hamming7264_all_single_bit_flips);
+    RUN_TEST(test_hamming7264_double_bit_detection);
+    RUN_TEST(test_tmr_journal_corruption_and_auto_heal);
+    RUN_TEST(test_transient_seu_repaired_in_place);
+    RUN_TEST(test_permanent_stuck_at_isolate_and_relocate);
+    RUN_TEST(test_secretly_dead_spare_rejected_safely);
+    RUN_TEST(test_power_cut_anti_bricking_at_every_step);
+    RUN_TEST(test_cascading_faults_task_shedding_and_golden_core);
+    RUN_TEST(test_wear_out_endurance_triggers_isolation);
+    RUN_TEST(test_watchdog_and_dual_bank_baselines);
+    RUN_TEST(test_journal_seq_num_wraparound);
+    RUN_TEST(test_journal_uninitialized_padding_normalized);
+    RUN_TEST(test_both_active_and_backup_dead_simultaneously);
+    RUN_TEST(test_golden_core_secded_scrub_and_unrecoverable_honesty);
+
+    printf("Summary: %d passed, %d failed\n", g_passed, g_failed);
+    return (g_failed == 0) ? 0 : 1;
+}

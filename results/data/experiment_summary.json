@@ -1,0 +1,530 @@
+{
+  "generated_utc": "2026-12-27T07:03:27.586606+00:00",
+  "simulated": true,
+  "footprint": {
+    "sizeof_engine_bytes": 19688,
+    "sizeof_fault_map_bytes": 112,
+    "telemetry_pkt_bytes": 20
+  },
+  "cascading_faults_summary": {
+    "Standard Watchdog": {
+      "1": {
+        "num_permanent_faults": 1,
+        "mode_id": 0,
+        "architecture": "Standard Watchdog",
+        "trials": 100,
+        "survival_rate_pct": 86.0,
+        "mean_uptime_pct": 90.67,
+        "mean_crash_loops": 1.36,
+        "mean_relocations": 0,
+        "mean_tasks_shed": 0,
+        "golden_core_rate_pct": 0.0
+      },
+      "2": {
+        "num_permanent_faults": 2,
+        "mode_id": 0,
+        "architecture": "Standard Watchdog",
+        "trials": 100,
+        "survival_rate_pct": 79.0,
+        "mean_uptime_pct": 86.29,
+        "mean_crash_loops": 2.38,
+        "mean_relocations": 0,
+        "mean_tasks_shed": 0,
+        "golden_core_rate_pct": 0.0
+      },
+      "3": {
+        "num_permanent_faults": 3,
+        "mode_id": 0,
+        "architecture": "Standard Watchdog",
+        "trials": 100,
+        "survival_rate_pct": 61.0,
+        "mean_uptime_pct": 75.75,
+        "mean_crash_loops": 3.75,
+        "mean_relocations": 0,
+        "mean_tasks_shed": 0,
+        "golden_core_rate_pct": 0.0
+      },
+      "4": {
+        "num_permanent_faults": 4,
+        "mode_id": 0,
+        "architecture": "Standard Watchdog",
+        "trials": 100,
+        "survival_rate_pct": 48.0,
+        "mean_uptime_pct": 68.33,
+        "mean_crash_loops": 6.02,
+        "mean_relocations": 0,
+        "mean_tasks_shed": 0,
+        "golden_core_rate_pct": 0.0
+      },
+      "5": {
+        "num_permanent_faults": 5,
+        "mode_id": 0,
+        "architecture": "Standard Watchdog",
+        "trials": 100,
+        "survival_rate_pct": 38.0,
+        "mean_uptime_pct": 61.9,
+        "mean_crash_loops": 7.69,
+        "mean_relocations": 0,
+        "mean_tasks_shed": 0,
+        "golden_core_rate_pct": 0.0
+      },
+      "6": {
+        "num_permanent_faults": 6,
+        "mode_id": 0,
+        "architecture": "Standard Watchdog",
+        "trials": 100,
+        "survival_rate_pct": 30.0,
+        "mean_uptime_pct": 57.73,
+        "mean_crash_loops": 11.69,
+        "mean_relocations": 0,
+        "mean_tasks_shed": 0,
+        "golden_core_rate_pct": 0.0
+      },
+      "7": {
+        "num_permanent_faults": 7,
+        "mode_id": 0,
+        "architecture": "Standard Watchdog",
+        "trials": 100,
+        "survival_rate_pct": 26.0,
+        "mean_uptime_pct": 53.67,
+        "mean_crash_loops": 13.9,
+        "mean_relocations": 0,
+        "mean_tasks_shed": 0,
+        "golden_core_rate_pct": 0.0
+      },
+      "8": {
+        "num_permanent_faults": 8,
+        "mode_id": 0,
+        "architecture": "Standard Watchdog",
+        "trials": 100,
+        "survival_rate_pct": 16.0,
+        "mean_uptime_pct": 45.92,
+        "mean_crash_loops": 15.64,
+        "mean_relocations": 0,
+        "mean_tasks_shed": 0,
+        "golden_core_rate_pct": 0.0
+      },
+      "9": {
+        "num_permanent_faults": 9,
+        "mode_id": 0,
+        "architecture": "Standard Watchdog",
+        "trials": 100,
+        "survival_rate_pct": 16.0,
+        "mean_uptime_pct": 48.21,
+        "mean_crash_loops": 19.44,
+        "mean_relocations": 0,
+        "mean_tasks_shed": 0,
+        "golden_core_rate_pct": 0.0
+      },
+      "10": {
+        "num_permanent_faults": 10,
+        "mode_id": 0,
+        "architecture": "Standard Watchdog",
+        "trials": 100,
+        "survival_rate_pct": 7.0,
+        "mean_uptime_pct": 40.47,
+        "mean_crash_loops": 23.19,
+        "mean_relocations": 0,
+        "mean_tasks_shed": 0,
+        "golden_core_rate_pct": 0.0
+      },
+      "11": {
+        "num_permanent_faults": 11,
+        "mode_id": 0,
+        "architecture": "Standard Watchdog",
+        "trials": 100,
+        "survival_rate_pct": 7.0,
+        "mean_uptime_pct": 42.19,
+        "mean_crash_loops": 25.57,
+        "mean_relocations": 0,
+        "mean_tasks_shed": 0,
+        "golden_core_rate_pct": 0.0
+      },
+      "12": {
+        "num_permanent_faults": 12,
+        "mode_id": 0,
+        "architecture": "Standard Watchdog",
+        "trials": 100,
+        "survival_rate_pct": 0.0,
+        "mean_uptime_pct": 40.41,
+        "mean_crash_loops": 30.29,
+        "mean_relocations": 0,
+        "mean_tasks_shed": 0,
+        "golden_core_rate_pct": 0.0
+      }
+    },
+    "Static Dual-Bank A/B": {
+      "1": {
+        "num_permanent_faults": 1,
+        "mode_id": 1,
+        "architecture": "Static Dual-Bank A/B",
+        "trials": 100,
+        "survival_rate_pct": 100.0,
+        "mean_uptime_pct": 100.0,
+        "mean_crash_loops": 0,
+        "mean_relocations": 0.34,
+        "mean_tasks_shed": 0,
+        "golden_core_rate_pct": 0.0
+      },
+      "2": {
+        "num_permanent_faults": 2,
+        "mode_id": 1,
+        "architecture": "Static Dual-Bank A/B",
+        "trials": 100,
+        "survival_rate_pct": 98.0,
+        "mean_uptime_pct": 98.86,
+        "mean_crash_loops": 0.24,
+        "mean_relocations": 0.51,
+        "mean_tasks_shed": 0,
+        "golden_core_rate_pct": 0.0
+      },
+      "3": {
+        "num_permanent_faults": 3,
+        "mode_id": 1,
+        "architecture": "Static Dual-Bank A/B",
+        "trials": 100,
+        "survival_rate_pct": 93.0,
+        "mean_uptime_pct": 96.25,
+        "mean_crash_loops": 0.59,
+        "mean_relocations": 0.7,
+        "mean_tasks_shed": 0,
+        "golden_core_rate_pct": 0.0
+      },
+      "4": {
+        "num_permanent_faults": 4,
+        "mode_id": 1,
+        "architecture": "Static Dual-Bank A/B",
+        "trials": 100,
+        "survival_rate_pct": 84.0,
+        "mean_uptime_pct": 92.0,
+        "mean_crash_loops": 1.24,
+        "mean_relocations": 0.94,
+        "mean_tasks_shed": 0,
+        "golden_core_rate_pct": 0.0
+      },
+      "5": {
+        "num_permanent_faults": 5,
+        "mode_id": 1,
+        "architecture": "Static Dual-Bank A/B",
+        "trials": 100,
+        "survival_rate_pct": 74.0,
+        "mean_uptime_pct": 87.0,
+        "mean_crash_loops": 2,
+        "mean_relocations": 1.04,
+        "mean_tasks_shed": 0,
+        "golden_core_rate_pct": 0.0
+      },
+      "6": {
+        "num_permanent_faults": 6,
+        "mode_id": 1,
+        "architecture": "Static Dual-Bank A/B",
+        "trials": 100,
+        "survival_rate_pct": 71.0,
+        "mean_uptime_pct": 85.73,
+        "mean_crash_loops": 3.46,
+        "mean_relocations": 1.49,
+        "mean_tasks_shed": 0,
+        "golden_core_rate_pct": 0.0
+      },
+      "7": {
+        "num_permanent_faults": 7,
+        "mode_id": 1,
+        "architecture": "Static Dual-Bank A/B",
+        "trials": 100,
+        "survival_rate_pct": 59.0,
+        "mean_uptime_pct": 80.25,
+        "mean_crash_loops": 5,
+        "mean_relocations": 1.52,
+        "mean_tasks_shed": 0,
+        "golden_core_rate_pct": 0.0
+      },
+      "8": {
+        "num_permanent_faults": 8,
+        "mode_id": 1,
+        "architecture": "Static Dual-Bank A/B",
+        "trials": 100,
+        "survival_rate_pct": 50.0,
+        "mean_uptime_pct": 76.38,
+        "mean_crash_loops": 6.71,
+        "mean_relocations": 1.57,
+        "mean_tasks_shed": 0,
+        "golden_core_rate_pct": 0.0
+      },
+      "9": {
+        "num_permanent_faults": 9,
+        "mode_id": 1,
+        "architecture": "Static Dual-Bank A/B",
+        "trials": 100,
+        "survival_rate_pct": 38.0,
+        "mean_uptime_pct": 71.43,
+        "mean_crash_loops": 8.21,
+        "mean_relocations": 1.77,
+        "mean_tasks_shed": 0,
+        "golden_core_rate_pct": 0.0
+      },
+      "10": {
+        "num_permanent_faults": 10,
+        "mode_id": 1,
+        "architecture": "Static Dual-Bank A/B",
+        "trials": 100,
+        "survival_rate_pct": 26.0,
+        "mean_uptime_pct": 65.87,
+        "mean_crash_loops": 10.94,
+        "mean_relocations": 1.89,
+        "mean_tasks_shed": 0,
+        "golden_core_rate_pct": 0.0
+      },
+      "11": {
+        "num_permanent_faults": 11,
+        "mode_id": 1,
+        "architecture": "Static Dual-Bank A/B",
+        "trials": 100,
+        "survival_rate_pct": 17.0,
+        "mean_uptime_pct": 63.0,
+        "mean_crash_loops": 13.94,
+        "mean_relocations": 1.83,
+        "mean_tasks_shed": 0,
+        "golden_core_rate_pct": 0.0
+      },
+      "12": {
+        "num_permanent_faults": 12,
+        "mode_id": 1,
+        "architecture": "Static Dual-Bank A/B",
+        "trials": 100,
+        "survival_rate_pct": 9.0,
+        "mean_uptime_pct": 58.76,
+        "mean_crash_loops": 18.56,
+        "mean_relocations": 1.83,
+        "mean_tasks_shed": 0,
+        "golden_core_rate_pct": 0.0
+      }
+    },
+    "AegisMem (Ours)": {
+      "1": {
+        "num_permanent_faults": 1,
+        "mode_id": 2,
+        "architecture": "AegisMem (Ours)",
+        "trials": 100,
+        "survival_rate_pct": 100.0,
+        "mean_uptime_pct": 100.0,
+        "mean_crash_loops": 0,
+        "mean_relocations": 0.34,
+        "mean_tasks_shed": 0,
+        "golden_core_rate_pct": 0.0
+      },
+      "2": {
+        "num_permanent_faults": 2,
+        "mode_id": 2,
+        "architecture": "AegisMem (Ours)",
+        "trials": 100,
+        "survival_rate_pct": 100.0,
+        "mean_uptime_pct": 100.0,
+        "mean_crash_loops": 0,
+        "mean_relocations": 0.53,
+        "mean_tasks_shed": 0,
+        "golden_core_rate_pct": 0.0
+      },
+      "3": {
+        "num_permanent_faults": 3,
+        "mode_id": 2,
+        "architecture": "AegisMem (Ours)",
+        "trials": 100,
+        "survival_rate_pct": 100.0,
+        "mean_uptime_pct": 100.0,
+        "mean_crash_loops": 0,
+        "mean_relocations": 0.81,
+        "mean_tasks_shed": 0,
+        "golden_core_rate_pct": 0.0
+      },
+      "4": {
+        "num_permanent_faults": 4,
+        "mode_id": 2,
+        "architecture": "AegisMem (Ours)",
+        "trials": 100,
+        "survival_rate_pct": 100.0,
+        "mean_uptime_pct": 100.0,
+        "mean_crash_loops": 0,
+        "mean_relocations": 1.25,
+        "mean_tasks_shed": 0,
+        "golden_core_rate_pct": 0.0
+      },
+      "5": {
+        "num_permanent_faults": 5,
+        "mode_id": 2,
+        "architecture": "AegisMem (Ours)",
+        "trials": 100,
+        "survival_rate_pct": 100.0,
+        "mean_uptime_pct": 100.0,
+        "mean_crash_loops": 0,
+        "mean_relocations": 1.5,
+        "mean_tasks_shed": 0,
+        "golden_core_rate_pct": 0.0
+      },
+      "6": {
+        "num_permanent_faults": 6,
+        "mode_id": 2,
+        "architecture": "AegisMem (Ours)",
+        "trials": 100,
+        "survival_rate_pct": 100.0,
+        "mean_uptime_pct": 100.0,
+        "mean_crash_loops": 0,
+        "mean_relocations": 2.22,
+        "mean_tasks_shed": 0,
+        "golden_core_rate_pct": 0.0
+      },
+      "7": {
+        "num_permanent_faults": 7,
+        "mode_id": 2,
+        "architecture": "AegisMem (Ours)",
+        "trials": 100,
+        "survival_rate_pct": 100.0,
+        "mean_uptime_pct": 100.0,
+        "mean_crash_loops": 0,
+        "mean_relocations": 2.6,
+        "mean_tasks_shed": 0,
+        "golden_core_rate_pct": 0.0
+      },
+      "8": {
+        "num_permanent_faults": 8,
+        "mode_id": 2,
+        "architecture": "AegisMem (Ours)",
+        "trials": 100,
+        "survival_rate_pct": 100.0,
+        "mean_uptime_pct": 100.0,
+        "mean_crash_loops": 0,
+        "mean_relocations": 2.82,
+        "mean_tasks_shed": 0,
+        "golden_core_rate_pct": 0.0
+      },
+      "9": {
+        "num_permanent_faults": 9,
+        "mode_id": 2,
+        "architecture": "AegisMem (Ours)",
+        "trials": 100,
+        "survival_rate_pct": 100.0,
+        "mean_uptime_pct": 100.0,
+        "mean_crash_loops": 0,
+        "mean_relocations": 3.31,
+        "mean_tasks_shed": 0,
+        "golden_core_rate_pct": 0.0
+      },
+      "10": {
+        "num_permanent_faults": 10,
+        "mode_id": 2,
+        "architecture": "AegisMem (Ours)",
+        "trials": 100,
+        "survival_rate_pct": 100.0,
+        "mean_uptime_pct": 100.0,
+        "mean_crash_loops": 0,
+        "mean_relocations": 4.15,
+        "mean_tasks_shed": 0,
+        "golden_core_rate_pct": 0.0
+      },
+      "11": {
+        "num_permanent_faults": 11,
+        "mode_id": 2,
+        "architecture": "AegisMem (Ours)",
+        "trials": 100,
+        "survival_rate_pct": 100.0,
+        "mean_uptime_pct": 100.0,
+        "mean_crash_loops": 0,
+        "mean_relocations": 4.89,
+        "mean_tasks_shed": 0,
+        "golden_core_rate_pct": 0.0
+      },
+      "12": {
+        "num_permanent_faults": 12,
+        "mode_id": 2,
+        "architecture": "AegisMem (Ours)",
+        "trials": 100,
+        "survival_rate_pct": 100.0,
+        "mean_uptime_pct": 100.0,
+        "mean_crash_loops": 0,
+        "mean_relocations": 5.61,
+        "mean_tasks_shed": 1,
+        "golden_core_rate_pct": 0.0
+      }
+    }
+  },
+  "latency_breakdown": [
+    {
+      "fault_class": "Single-bit SEU (SECDED)",
+      "samples": 50,
+      "mean_detect_ms": 0.269,
+      "mean_recover_ms": 45.58,
+      "max_recover_ms": 45.58
+    },
+    {
+      "fault_class": "Multi-bit Transient SEU",
+      "samples": 50,
+      "mean_detect_ms": 0.208,
+      "mean_recover_ms": 137.54,
+      "max_recover_ms": 137.54
+    },
+    {
+      "fault_class": "1-Block Permanent Stuck-At",
+      "samples": 50,
+      "mean_detect_ms": 0.242,
+      "mean_recover_ms": 92.68,
+      "max_recover_ms": 92.68
+    },
+    {
+      "fault_class": "Permanent + 2 Bad Spares",
+      "samples": 50,
+      "mean_detect_ms": 0.242,
+      "mean_recover_ms": 184.56,
+      "max_recover_ms": 184.56
+    },
+    {
+      "fault_class": "Exhaustion -> Golden Core",
+      "samples": 30,
+      "mean_detect_ms": 0.182,
+      "mean_recover_ms": 47.1,
+      "max_recover_ms": 47.1
+    }
+  ],
+  "stress_tests": [
+    {
+      "stress_test": "Power-Loss Torn Write (ops 1..15)",
+      "trials": 300,
+      "integrity_retained_pct": 100.0,
+      "brick_rate_pct": 0.0,
+      "mean_fram_auto_heals": 0.53
+    },
+    {
+      "stress_test": "TMR FRAM Corrupt (0/3 slots)",
+      "trials": 100,
+      "integrity_retained_pct": 100.0,
+      "brick_rate_pct": 0.0,
+      "mean_fram_auto_heals": 0.0
+    },
+    {
+      "stress_test": "TMR FRAM Corrupt (1/3 slots)",
+      "trials": 100,
+      "integrity_retained_pct": 100.0,
+      "brick_rate_pct": 0.0,
+      "mean_fram_auto_heals": 1.0
+    },
+    {
+      "stress_test": "TMR FRAM Corrupt (2/3 slots)",
+      "trials": 100,
+      "integrity_retained_pct": 100.0,
+      "brick_rate_pct": 0.0,
+      "mean_fram_auto_heals": 2.0
+    },
+    {
+      "stress_test": "TMR FRAM Corrupt (3/3 slots)",
+      "trials": 100,
+      "integrity_retained_pct": 0.0,
+      "brick_rate_pct": 100.0,
+      "mean_fram_auto_heals": 0.0
+    },
+    {
+      "stress_test": "NOR Wear-Out Stress (8-cycle limit)",
+      "trials": 50,
+      "integrity_retained_pct": 100.0,
+      "brick_rate_pct": 0.0,
+      "mean_fram_auto_heals": 1.0
+    }
+  ]
+}

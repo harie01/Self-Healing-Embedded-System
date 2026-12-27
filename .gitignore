@@ -1,46 +1,13 @@
-# ---- Python ----
 __pycache__/
-*.py[cod]
-*$py.class
-*.egg-info/
-.eggs/
-build/
-dist/
-.venv/
-venv/
-env/
-ENV/
+*.pyc
 .pytest_cache/
-.coverage
-htmlcov/
-
-# ---- PyCharm / JetBrains ----
 .idea/
-*.iml
-*.iws
-out/
-
-# ---- VS Code (in case a teammate uses it) ----
 .vscode/
-
-# ---- ESP32 / ESP-IDF / Arduino / PlatformIO ----
-sdkconfig
-sdkconfig.old
-managed_components/
-dependencies.lock
-.pio/
-.pioenvs/
-.piolibdeps/
-*.bin
-*.elf
-*.map
-*.hex
-
-# ---- OS files ----
-.DS_Store
-Thumbs.db
-desktop.ini
-
-# ---- Logs and simulator output ----
-*.log
-results/
+c_core/libaegismem.so
+c_core/aegismem_cli
+tests/test_c_core
+tests/test_c_core_asan
+tests/test_c_core_cov
+*.gcda
+*.gcno
+*.gcov

@@ -1,0 +1,40 @@
+name: AegisMem CI — Build, Sanitizers, Tests & Experiments
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  build-and-verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install Python plotting dependency
+        run: python3 -m pip install --upgrade pip matplotlib
+
+      - name: Build C99 Core, Run Tests, ASan/UBSan & gcov Coverage
+        run: |
+          chmod +x build.sh
+          ./build.sh
+
+      - name: Run Python Simulator Unit Tests
+        run: python3 -m unittest discover -s tests -v
+
+      - name: Run Reproducible C99 Monte Carlo Experiments & Verify Artifacts
+        run: |
+          python3 experiments/run_experiments.py
+          test -s results/data/cascading_faults_sweep.csv
+          test -s results/data/recovery_latency_breakdown.csv
+          test -s results/data/power_loss_and_tmr_stress.csv
+          test -s results/data/experiment_summary.json
+          test -s results/SUMMARY.md
+          test -s results/plots/survival_vs_faults.png

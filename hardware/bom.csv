@@ -1,0 +1,8 @@
+Item,Part Number,Category,Description,Qty,Est_Unit_Cost_INR,Est_Total_INR,Notes
+1,NUCLEO-L432KC,MCU Dev Board,STM32L432KC ARM Cortex-M4 80MHz 256KB Flash 64KB RAM,1,1250,1250,Indicative distributor/hobby pricing in India
+2,MB85RS64V Breakout,FRAM Memory,64-Kbit (8KB) SPI FRAM 10^12 endurance (3.3V-5V),1,450,450,Holds 3-copy TMR Fault-Map Journal
+3,W25Q16JV Module,NOR Flash,16-Mbit (2MB) SPI NOR Flash 4KB sectors (3.3V),1,120,120,Multi-slot firmware/task bank storage
+4,TPS3823-33DBVR + SOT23 Adapter,Supervisor,External 3.3V Voltage Supervisor & 1.6s Watchdog,1,110,110,Hardware-independent reset supervisor
+5,INA219 Module,Power Telemetry,I2C Current/Power Monitor for bench <2W verification,1,180,180,For Round 2 bench validation
+6,Misc Passives & Breadboard,Prototyping,100nF/10uF caps 10k pull-ups tactile fault-inject buttons jumper wires,1,350,350,Fault-injection test harness
+,,TOTAL ESTIMATED PROTOTYPE BOM,,,2460,2460,Approx. INR 2460 (~USD 30) - well within student budget

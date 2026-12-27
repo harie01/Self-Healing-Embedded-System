@@ -1,0 +1,180 @@
+#include "aegismem_hal.h"
+#include <string.h>
+
+static void apply_stuck_masks(aegis_sim_block_t *blk, uint8_t w) {
+    blk->words[w].data = (blk->words[w].data & ~blk->stuck0_data_mask[w]) | blk->stuck1_data_mask[w];
+    blk->words[w].ecc  = (uint8_t)((blk->words[w].ecc & (uint8_t)(~blk->stuck0_ecc_mask[w])) | blk->stuck1_ecc_mask[w]);
+}
+
+void aegis_hal_init(aegis_sim_hal_t *hal, uint32_t default_endurance) {
+    if (hal == NULL) {
+        return;
+    }
+    memset(hal, 0, sizeof(*hal));
+    uint32_t limit = (default_endurance == 0U) ? 100000U : default_endurance;
+    for (uint8_t b = 0U; b < AEGIS_NUM_BLOCKS; ++b) {
+        hal->blocks[b].max_erase_cycles = limit;
+    }
+    hal->power_cut_countdown = -1;
+}
+
+static bool check_power_cut(aegis_sim_hal_t *hal) {
+    if (hal->power_cut_countdown > 0) {
+        hal->power_cut_countdown--;
+        if (hal->power_cut_countdown == 0) {
+            hal->power_cut_countdown = -1;
+            hal->power_cuts_triggered++;
+            return true;
+        }
+    }
+    return false;
+}
+
+aegis_err_t aegis_hal_read_block(aegis_sim_hal_t *hal, uint8_t block_id,
+                                 aegis_ecc_word_t *out_words, uint32_t *out_crc) {
+    if (hal == NULL || block_id >= AEGIS_NUM_BLOCKS || out_words == NULL || out_crc == NULL) {
+        return AEGIS_ERR_INVALID_ARG;
+    }
+    aegis_sim_block_t *blk = &hal->blocks[block_id];
+    hal->sim_time_us += AEGIS_TIMING_SPI_READ_BLOCK_US;
+    if (blk->read_locked_fail) {
+        return AEGIS_ERR_STUCK_AT_FAULT;
+    }
+    for (uint8_t w = 0U; w < AEGIS_BLOCK_WORDS; ++w) {
+        apply_stuck_masks(blk, w);
+        out_words[w] = blk->words[w];
+    }
+    *out_crc = blk->stored_crc32c;
+    return AEGIS_OK;
+}
+
+aegis_err_t aegis_hal_erase_block(aegis_sim_hal_t *hal, uint8_t block_id) {
+    if (hal == NULL || block_id >= AEGIS_NUM_BLOCKS) {
+        return AEGIS_ERR_INVALID_ARG;
+    }
+    aegis_sim_block_t *blk = &hal->blocks[block_id];
+    hal->sim_time_us += AEGIS_TIMING_NOR_SECTOR_ERASE_US;
+
+    if (check_power_cut(hal)) {
+        /* Torn erase: half the block erased to 0xFF, half left stale */
+        for (uint8_t w = 0U; w < AEGIS_BLOCK_WORDS / 2U; ++w) {
+            blk->words[w].data = 0xFFFFFFFFFFFFFFFFULL;
+            blk->words[w].ecc = 0xFFU;
+            apply_stuck_masks(blk, w);
+        }
+        return AEGIS_ERR_POWER_CUT;
+    }
+
+    blk->erase_count++;
+    if (blk->erase_count > blk->max_erase_cycles) {
+        /* Simulate NOR oxide wear-out: bits stick permanently at 1 on word 0 & 1 */
+        blk->stuck1_data_mask[0] |= 0x00000000000000FFULL;
+        blk->stuck1_data_mask[1] |= 0x00000000000000F0ULL;
+    }
+
+    for (uint8_t w = 0U; w < AEGIS_BLOCK_WORDS; ++w) {
+        blk->words[w].data = 0xFFFFFFFFFFFFFFFFULL;
+        blk->words[w].ecc = 0xFFU;
+        apply_stuck_masks(blk, w);
+    }
+    blk->stored_crc32c = 0xFFFFFFFFU;
+    return (blk->erase_count > blk->max_erase_cycles) ? AEGIS_ERR_WEAR_OUT : AEGIS_OK;
+}
+
+aegis_err_t aegis_hal_write_block(aegis_sim_hal_t *hal, uint8_t block_id,
+                                  const aegis_ecc_word_t *in_words, uint32_t in_crc) {
+    if (hal == NULL || block_id >= AEGIS_NUM_BLOCKS || in_words == NULL) {
+        return AEGIS_ERR_INVALID_ARG;
+    }
+    aegis_sim_block_t *blk = &hal->blocks[block_id];
+    hal->sim_time_us += AEGIS_TIMING_NOR_PAGE_PROG_US;
+
+    if (check_power_cut(hal)) {
+        /* Torn write: only first half of words written, CRC left invalid */
+        for (uint8_t w = 0U; w < AEGIS_BLOCK_WORDS / 2U; ++w) {
+            blk->words[w] = in_words[w];
+            apply_stuck_masks(blk, w);
+        }
+        blk->stored_crc32c ^= 0xDEAD0001U;
+        return AEGIS_ERR_POWER_CUT;
+    }
+
+    for (uint8_t w = 0U; w < AEGIS_BLOCK_WORDS; ++w) {
+        blk->words[w] = in_words[w];
+        apply_stuck_masks(blk, w);
+    }
+    blk->stored_crc32c = in_crc;
+    return AEGIS_OK;
+}
+
+aegis_err_t aegis_hal_fram_read(aegis_sim_hal_t *hal, uint8_t slot, aegis_fault_map_t *out_map) {
+    if (hal == NULL || slot >= AEGIS_TMR_COPIES || out_map == NULL) {
+        return AEGIS_ERR_INVALID_ARG;
+    }
+    hal->sim_time_us += AEGIS_TIMING_FRAM_COMMIT_US / 2U;
+    if (!hal->fram_slots[slot].initialized) {
+        memset(out_map, 0, sizeof(*out_map));
+        return AEGIS_ERR_JOURNAL_CORRUPT;
+    }
+    memcpy(out_map, hal->fram_slots[slot].raw, sizeof(aegis_fault_map_t));
+    return AEGIS_OK;
+}
+
+aegis_err_t aegis_hal_fram_write(aegis_sim_hal_t *hal, uint8_t slot, const aegis_fault_map_t *in_map) {
+    if (hal == NULL || slot >= AEGIS_TMR_COPIES || in_map == NULL) {
+        return AEGIS_ERR_INVALID_ARG;
+    }
+    hal->sim_time_us += AEGIS_TIMING_FRAM_COMMIT_US;
+    const uint8_t *src = (const uint8_t *)in_map;
+    size_t sz = sizeof(aegis_fault_map_t);
+
+    if (check_power_cut(hal)) {
+        /* Torn FRAM write: write only first half of bytes so CRC32C fails cleanly */
+        memcpy(hal->fram_slots[slot].raw, src, sz / 2U);
+        hal->fram_slots[slot].initialized = true;
+        return AEGIS_ERR_POWER_CUT;
+    }
+
+    memcpy(hal->fram_slots[slot].raw, src, sz);
+    hal->fram_slots[slot].initialized = true;
+    return AEGIS_OK;
+}
+
+aegis_err_t aegis_hal_inject_stuck_at(aegis_sim_hal_t *hal, uint8_t block_id, uint8_t word_idx,
+                                      uint64_t stuck0_mask, uint64_t stuck1_mask) {
+    if (hal == NULL || block_id >= AEGIS_NUM_BLOCKS || word_idx >= AEGIS_BLOCK_WORDS) {
+        return AEGIS_ERR_INVALID_ARG;
+    }
+    /* Ensure stuck0 and stuck1 do not conflict on same bit */
+    stuck1_mask &= ~stuck0_mask;
+    hal->blocks[block_id].stuck0_data_mask[word_idx] |= stuck0_mask;
+    hal->blocks[block_id].stuck1_data_mask[word_idx] |= stuck1_mask;
+    apply_stuck_masks(&hal->blocks[block_id], word_idx);
+    return AEGIS_OK;
+}
+
+aegis_err_t aegis_hal_inject_transient_flip(aegis_sim_hal_t *hal, uint8_t block_id, uint8_t word_idx,
+                                            uint64_t data_flip_mask, uint8_t ecc_flip_mask) {
+    if (hal == NULL || block_id >= AEGIS_NUM_BLOCKS || word_idx >= AEGIS_BLOCK_WORDS) {
+        return AEGIS_ERR_INVALID_ARG;
+    }
+    hal->blocks[block_id].words[word_idx].data ^= data_flip_mask;
+    hal->blocks[block_id].words[word_idx].ecc  ^= ecc_flip_mask;
+    apply_stuck_masks(&hal->blocks[block_id], word_idx);
+    return AEGIS_OK;
+}
+
+aegis_err_t aegis_hal_inject_fram_corrupt(aegis_sim_hal_t *hal, uint8_t slot, size_t byte_offset, uint8_t xor_mask) {
+    if (hal == NULL || slot >= AEGIS_TMR_COPIES || byte_offset >= sizeof(aegis_fault_map_t)) {
+        return AEGIS_ERR_INVALID_ARG;
+    }
+    hal->fram_slots[slot].raw[byte_offset] ^= xor_mask;
+    return AEGIS_OK;
+}
+
+void aegis_hal_arm_power_cut(aegis_sim_hal_t *hal, int32_t ops_until_cut) {
+    if (hal == NULL) {
+        return;
+    }
+    hal->power_cut_countdown = ops_until_cut;
+}

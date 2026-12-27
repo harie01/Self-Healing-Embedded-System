@@ -1,0 +1,104 @@
+#include "aegismem_engine.h"
+#include "aegismem_ecc.h"
+#include "aegismem_journal.h"
+#include <stdio.h>
+#include <string.h>
+
+/*
+ * Static zero-heap C ABI wrapper for Python ctypes experiment harness.
+ * Uses a single static engine instance so even the FFI boundary uses zero malloc().
+ */
+static aegis_engine_t g_engine;
+
+int aegis_ffi_init(int mode, uint32_t block_endurance) {
+    return (int)aegis_engine_init(&g_engine, (aegis_engine_mode_t)mode, block_endurance);
+}
+
+int aegis_ffi_boot_recover(void) {
+    return (int)aegis_engine_boot_recover(&g_engine);
+}
+
+int aegis_ffi_tick(void) {
+    aegis_telemetry_pkt_t pkt;
+    return (int)aegis_engine_tick(&g_engine, &pkt);
+}
+
+int aegis_ffi_inject_stuck(uint8_t block_id, uint8_t word_idx, uint64_t stuck0, uint64_t stuck1) {
+    return (int)aegis_hal_inject_stuck_at(&g_engine.hal, block_id, word_idx, stuck0, stuck1);
+}
+
+int aegis_ffi_inject_transient(uint8_t block_id, uint8_t word_idx, uint64_t data_flip, uint8_t ecc_flip) {
+    return (int)aegis_hal_inject_transient_flip(&g_engine.hal, block_id, word_idx, data_flip, ecc_flip);
+}
+
+int aegis_ffi_inject_fram_corrupt(uint8_t slot, uint32_t byte_offset, uint8_t xor_mask) {
+    return (int)aegis_hal_inject_fram_corrupt(&g_engine.hal, slot, (size_t)byte_offset, xor_mask);
+}
+
+void aegis_ffi_arm_power_cut(int32_t ops_until_cut) {
+    aegis_hal_arm_power_cut(&g_engine.hal, ops_until_cut);
+}
+
+int aegis_ffi_get_sys_state(void) {
+    return (int)g_engine.map.sys_state;
+}
+
+int aegis_ffi_is_telemetry_alive(void) {
+    return aegis_is_telemetry_alive(&g_engine) ? 1 : 0;
+}
+
+uint8_t aegis_ffi_get_task_active_block(uint8_t task_id) {
+    if (task_id >= AEGIS_MAX_TASKS) {
+        return 0xFFU;
+    }
+    return g_engine.map.tasks[task_id].active_block;
+}
+
+uint8_t aegis_ffi_get_task_mode(uint8_t task_id) {
+    if (task_id >= AEGIS_MAX_TASKS) {
+        return 0xFFU;
+    }
+    return g_engine.map.tasks[task_id].mode;
+}
+
+uint8_t aegis_ffi_get_block_state(uint8_t block_id) {
+    if (block_id >= AEGIS_NUM_BLOCKS) {
+        return 0xFFU;
+    }
+    return g_engine.map.block_state[block_id];
+}
+
+void aegis_ffi_get_metrics(aegis_metrics_t *out_metrics) {
+    if (out_metrics != NULL) {
+        *out_metrics = g_engine.metrics;
+    }
+}
+
+uint32_t aegis_ffi_get_sizeof_engine(void) {
+    return (uint32_t)sizeof(aegis_engine_t);
+}
+
+uint32_t aegis_ffi_get_sizeof_fault_map(void) {
+    return (uint32_t)sizeof(aegis_fault_map_t);
+}
+
+uint32_t aegis_ffi_get_telemetry_pkt_size(void) {
+    return (uint32_t)AEGIS_TELEMETRY_PKT_SIZE;
+}
+
+#ifdef AEGIS_BUILD_CLI
+int main(void) {
+    aegis_telemetry_pkt_t pkt;
+    (void)aegis_engine_init(&g_engine, AEGIS_MODE_AEGISMEM, 100000U);
+    printf("AegisMem C99 Engine Initialized (sizeof(engine)=%zu B, sizeof(fault_map)=%zu B, telemetry_pkt=%u B)\n",
+           sizeof(aegis_engine_t), sizeof(aegis_fault_map_t), AEGIS_TELEMETRY_PKT_SIZE);
+    (void)aegis_hal_inject_stuck_at(&g_engine.hal, 1U, 0U, 0xFFULL, 0ULL);
+    (void)aegis_engine_tick(&g_engine, &pkt);
+    printf("After Block 1 stuck-at-0 fault: sys_state=%u, task0_block=%u, dead_blocks=%u, pkt_valid=%d\n",
+           g_engine.map.sys_state,
+           g_engine.map.tasks[0].active_block,
+           aegis_count_blocks_in_state(&g_engine, BLOCK_DEAD),
+           aegis_verify_telemetry(&pkt) ? 1 : 0);
+    return 0;
+}
+#endif
