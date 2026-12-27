@@ -33,7 +33,7 @@ The old `results/` directory is preserved as a historical baseline. Its CSV/JSON
 
 1. Redesign the C persistence boundary so controller SRAM can be destroyed while NOR/FRAM images remain.
 2. Replace the C journal with an alternating-slot, commit-last, exact-quorum protocol and wrap-safe generation ordering.
-3. Remove destructive probing from live data paths; use read-only diagnosis and verified-backup recovery.
+3. Implement a safe diagnostic strategy on quarantined spares; do not probe live data. (Live destructive probing has been removed.)
 4. Add a physical-geometry NOR HAL and operation-level power-cut scheduler.
 5. Rework experiment trials to export/recreate persistent images and cold-start a new controller object.
 6. Run clean C/Python tests, sanitizers, static analysis and regenerated experiments.
