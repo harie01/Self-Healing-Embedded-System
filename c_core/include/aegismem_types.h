@@ -7,7 +7,11 @@
 
 #define AEGIS_NUM_BLOCKS          16U
 #define AEGIS_GOLDEN_BLOCK_ID     0U
-#define AEGIS_BLOCK_WORDS         32U   /* 32 x 64-bit words = 256 bytes payload per logical block */
+#define AEGIS_BLOCK_WORDS         32U   /* 32 x 64-bit words = 256-byte data payload */
+#define AEGIS_BLOCK_PAYLOAD_BYTES (AEGIS_BLOCK_WORDS * 8U)
+#define AEGIS_BLOCK_ECC_BYTES     (AEGIS_BLOCK_WORDS)
+#define AEGIS_BLOCK_CRC_BYTES     4U
+#define AEGIS_BLOCK_RECORD_BYTES  (AEGIS_BLOCK_PAYLOAD_BYTES + AEGIS_BLOCK_ECC_BYTES + AEGIS_BLOCK_CRC_BYTES) /* 292 B */
 #define AEGIS_MAX_TASKS           4U
 #define AEGIS_TMR_COPIES          3U
 #define AEGIS_JOURNAL_SLOTS_PER_REPLICA 2U
