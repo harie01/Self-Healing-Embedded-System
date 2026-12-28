@@ -1,0 +1,15 @@
+DO NOT FABRICATE OR ASSEMBLE WITHOUT ENGINEERING SIGN-OFF.
+
+Rev B2-J has passed KiCad ERC/DRC and schematic/PCB parity checks. These checks do not validate physical fit, assembly, power integrity, SPI timing, watchdog behaviour, fault injection, or safety.
+
+Required before sending to a PCB/assembly house:
+1. Independently inspect every Gerber layer and the drill files in a Gerber viewer.
+2. Confirm the PCB manufacturer's stack-up, copper weight, finished-hole tolerances, annular rings, minimum drill, solder-mask expansion, silkscreen clearance and board-edge rules.
+3. Verify the NUCLEO-L432KC board revision, socket orientation, CN3/CN4 mating geometry, and SB16/SB18 OFF configuration.
+4. Confirm every component's exact orderable MPN, package, pin-1 orientation, availability, lifecycle and datasheet limits.
+5. Review all component placement, courtyards, mounting-hole keep-outs, connector overhang and assembly access.
+6. Review 3.3 V power source capacity and decoupling. C1 is now local to U1; C2/C3 remain local to U2/U3. This revision adds no bulk capacitor.
+7. Treat J7 as an unprotected lab/bench header only. Add and qualify ESD protection in a future revision if field cabling is required.
+8. After assembly, execute the physical validation plan and record measured rail voltage/current, SPI waveforms/timing, reset/watchdog behaviour, brownout recovery and fault-injection results.
+
+No physical target hardware was available during this CAD revision. Physical validation remains NOT TESTED.

@@ -1,0 +1,24 @@
+Drill report for aegismem-nucleo-carrier.kicad_pcb
+Created on 2026-12-28T18:56:31
+
+Copper Layer Stackup:
+    =============================================================
+    L1 :  F.Cu                      front
+    L2 :  B.Cu                      back
+
+
+Drill file 'aegismem-nucleo-carrier-PTH.drl' contains
+    plated through holes:
+    =============================================================
+    T1  0.300mm  0.0118"  (21 holes))
+    T2  1.000mm  0.0394"  (39 holes))
+
+    Total plated holes count 60
+
+
+Drill file 'aegismem-nucleo-carrier-NPTH.drl' contains
+    unplated through holes:
+    =============================================================
+    T1  2.700mm  0.1063"  (4 holes))
+
+    Total unplated holes count 4

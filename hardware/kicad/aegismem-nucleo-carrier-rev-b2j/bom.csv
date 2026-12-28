@@ -1,0 +1,16 @@
+Reference,Qty,Value / MPN,Footprint,Notes
+"J1,J2",2,1x15 2.54mm Female Socket,PinSocket_1x15_P2.54mm_Vertical,NUCLEO-L432KC mating sockets; verify physical top-view orientation
+U2,1,W25Q16RVCNJM,SOIC-8_3.9x4.9mm_P1.27mm,"Winbond 16Mbit SPI NOR, 150mil SOIC-8; standard SPI, WP#/HOLD# pulled high"
+U3,1,MB85RS64TPNF-G-AME2,SOIC-8_3.9x4.9mm_P1.27mm,"RAMXEED 64Kbit SPI FeRAM, SOP-8 150mil; WP#/HOLD# pulled high"
+"J5,J6",2,1x2 2.54mm Header + Jumper,PinHeader_1x02_P2.54mm_Vertical,NOR/FRAM CS# fault-injection links
+J7,1,1x5 2.54mm Expansion Header,PinHeader_1x05_P2.54mm_Vertical,"3V3, GND, PB6 spare, PB7 spare, PA8 CS_AUX#; not ESD-protected for field cabling"
+U1,1,TPS3828-33DBVR,SOT-23-5,"Open-drain RESET#, watchdog supervisor; unused MR# tied to VDD"
+R1,1,10k 1% 0603,R_0603_1608Metric,Open-drain NRST pull-up to +3V3
+R2,1,1k 1% 0603,R_0603_1608Metric,"WDI pull-down; retained pending worst-case WDI leakage/threshold verification"
+R3-R8,6,10k 1% 0603,R_0603_1608Metric,"Pull-ups for NOR/FRAM CS#, WP#, HOLD#"
+"R9,R10",2,1k 1% 0603,R_0603_1608Metric,Status LED current limiting
+C1,1,100nF X7R 0603,C_0603_1608Metric,"Supervisor local decoupling; relocated adjacent to U1 VDD in Rev B2-J"
+"C2,C3",2,100nF X7R 0402,C_0402_1005Metric,NOR and FRAM local decoupling
+"D1,D2",2,Green/Red 0603 LED,LED_0603_1608Metric,Active-low FAULT and RECOVERED indicators
+TP1-TP4,4,1.5mm Test Pad,TestPoint_Pad_D1.5mm,"3V3, GND, NRST, WDI"
+H1-H4,4,M2.5 Mounting Hole,MountingHole_2.7mm_M2.5,4 mm corner inset
