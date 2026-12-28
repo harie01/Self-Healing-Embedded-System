@@ -71,8 +71,7 @@ No C compiler or external libraries required to explore the core concepts:
 | `hardware/` | Datasheet-backed hardware architecture, `bom.csv`, and `schematic.svg` |
 | `docs/` | `research-and-gap.md`, `architecture.md`, `evidence-report.md`, `round1-design.md`, `lesson1-basics.md` |
 | `simulator/` | Pure-Python interactive teaching simulator (`self_healing_sim.py`) for PyCharm |
-| `ci/github-actions-ci.yml` | Ready-to-enable GitHub Actions CI workflow (copy to `.github/workflows/ci.yml` on GitHub) |
+| `.github/workflows/ci.yml` | GitHub Actions CI pipeline for the C99 build, sanitizers, tests, and reproducibility checks |
 
 ---
 
-**Project contributor:** INBARASAN S
