@@ -75,29 +75,37 @@ class Metrics(ctypes.Structure):
     """Mirror of aegis_metrics_t in c_core (field order must match the C header)."""
 
     _fields_ = [
-        ("total_ticks", ctypes.c_ulong),
-        ("telemetry_ok_ticks", ctypes.c_ulong),
-        ("crash_loops", ctypes.c_ulong),
-        ("secded_single_corrections", ctypes.c_ulong),
-        ("secded_double_detections", ctypes.c_ulong),
-        ("crc_mismatches", ctypes.c_ulong),
-        ("transient_repairs", ctypes.c_ulong),
-        ("permanent_blocks_isolated", ctypes.c_ulong),
-        ("relocations_succeeded", ctypes.c_ulong),
-        ("relocations_failed_bad_spare", ctypes.c_ulong),
-        ("tasks_shed", ctypes.c_ulong),
-        ("golden_core_entries", ctypes.c_ulong),
-        ("journal_commits", ctypes.c_ulong),
-        ("journal_auto_heals", ctypes.c_ulong),
-        ("power_cuts_survived", ctypes.c_ulong),
-        ("brick_events", ctypes.c_ulong),
-        ("total_detect_time_us", ctypes.c_ulonglong),
-        ("total_recover_time_us", ctypes.c_ulonglong),
-        ("last_detect_time_us", ctypes.c_ulonglong),
-        ("last_recover_time_us", ctypes.c_ulonglong),
-        ("detect_events", ctypes.c_ulong),
-        ("recover_events", ctypes.c_ulong),
+        ("total_ticks", ctypes.c_uint32),
+        ("telemetry_ok_ticks", ctypes.c_uint32),
+        ("crash_loops", ctypes.c_uint32),
+        ("secded_single_corrections", ctypes.c_uint32),
+        ("secded_double_detections", ctypes.c_uint32),
+        ("crc_mismatches", ctypes.c_uint32),
+        ("transient_repairs", ctypes.c_uint32),
+        ("permanent_blocks_isolated", ctypes.c_uint32),
+        ("relocations_succeeded", ctypes.c_uint32),
+        ("relocations_failed_bad_spare", ctypes.c_uint32),
+        ("tasks_shed", ctypes.c_uint32),
+        ("golden_core_entries", ctypes.c_uint32),
+        ("journal_commits", ctypes.c_uint32),
+        ("journal_auto_heals", ctypes.c_uint32),
+        ("power_cuts_survived", ctypes.c_uint32),
+        ("brick_events", ctypes.c_uint32),
+        ("total_detect_time_us", ctypes.c_uint64),
+        ("total_recover_time_us", ctypes.c_uint64),
+        ("last_detect_time_us", ctypes.c_uint64),
+        ("last_recover_time_us", ctypes.c_uint64),
+        ("detect_events", ctypes.c_uint32),
+        ("recover_events", ctypes.c_uint32),
     ]
+
+
+# aegis_metrics_t: 16 x uint32_t, 4 x uint64_t, 2 x uint32_t.
+# Keep this guard aligned with c_core/include/aegismem_types.h.
+if ctypes.sizeof(Metrics) != 104:
+    raise RuntimeError(
+        f"ctypes Metrics ABI mismatch: expected 104 bytes, got {ctypes.sizeof(Metrics)}"
+    )
 
 
 def bind():
