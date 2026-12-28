@@ -18,8 +18,7 @@ jobs:
   validation:
     runs-on: ubuntu-latest
     steps:
-      # This repository uses Git's SHA-256 object format. actions/checkout
-      # initializes SHA-1 by default, which causes "mismatched algorithms".
+      # The repository uses Git's SHA-256 object format.
       - name: Checkout SHA-256 repository
         shell: bash
         run: |
@@ -27,11 +26,35 @@ jobs:
           git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
           git -c protocol.version=2 fetch --no-tags --depth=1 origin "refs/heads/challenge:refs/remotes/origin/challenge"
           git checkout --detach refs/remotes/origin/challenge
-      - uses: actions/setup-python@v5
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Run Python crash-consistency tests
-        run: python -m unittest discover -s tests -p "test_challenge_model.py" -v
-      - name: Run C strict build, tests and sanitizers
-        shell: bash
-        run: ./build.sh
+
+      - name: Install experiment dependency
+        run: python -m pip install --upgrade pip matplotlib
+
+      - name: Build strict C99 core and shared FFI library
+        run: |
+          ./build.sh
+          python experiments/build_library.py
+
+      - name: Run complete Python regression suite
+        run: python -m unittest discover -s tests -v
+
+      - name: Run cross-platform engineering validation suite
+        run: python scripts/run_all_tests.py
+
+      - name: Exercise comparative M2 FFI harness (ABI smoke test)
+        run: python experiments/run_m2_comparative.py --trials 2 --out "$RUNNER_TEMP/m2-abi-smoke"
+
+      - name: Regenerate and verify reproducible experiment artifacts
+        run: |
+          python experiments/run_experiments.py
+          test -s results/data/cascading_faults_sweep.csv
+          test -s results/data/recovery_latency_breakdown.csv
+          test -s results/data/power_loss_and_tmr_stress.csv
+          test -s results/data/experiment_summary.json
+          test -s results/SUMMARY.md
+          test -s results/plots/survival_vs_faults.png
