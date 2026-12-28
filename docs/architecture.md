@@ -1,153 +1,100 @@
-# AegisMem — Software and System Architecture
+# AegisMem system architecture
 
-**Scope:** C99 reference engine, persistent-state journal, simulated storage backend and Python crash-consistency model.  
-**Current implementation class:** host-side software model. No physical MCU or flash-driver claim is made.
+## System purpose
 
-## 1. System boundary
+AegisMem is a self-healing embedded memory prototype. It detects corrupted or unreliable memory blocks, validates a persistent backup, quarantines the failed block, relocates the record to a spare sector, and commits the new mapping to persistent metadata. If recovery resources are exhausted, it degrades non-critical work or enters a limited safe state.
 
-AegisMem separates the controller state from the simulated non-volatile image:
+It is not a general-purpose flash translation layer and does not repair defective silicon. It isolates logical storage blocks that fail integrity checks and keeps operating while valid backups and spare blocks remain.
 
-```text
-              Volatile controller state
-       +--------------------------------------+
-       | aegis_engine_t                       |
-       |                                      |
-       | task scheduler / fault monitor       |
-       | recovery state machine               |
-       | runtime metrics / telemetry sequence |
-       | immutable reference metadata         |
-       +------------------+-------------------+
-                          |
-                   HAL interface
-                          |
-       +------------------v-------------------+
-       | Caller-owned simulated NVM image     |
-       |                                      |
-       | NOR-like logical blocks              |
-       | FRAM journal slots                   |
-       | fault masks / erase counters         |
-       +--------------------------------------+
-```
+## Layered design
 
-The ordinary `aegis_engine_init()` API keeps the HAL inside the engine for simple tests. The persistence-aware path uses:
+~~~text
+Application tasks
+      |
+      v
+C99 recovery engine
+  - SECDED and CRC validation
+  - fault classification and quarantine
+  - backup verification
+  - spare selection and relocation
+  - priority-aware degradation
+      |
+      v
+aegis_storage_ops_t
+      |                              |
+      v                              v
+Host simulator                Physical storage adapter
+                                      |
+                         +------------+------------+
+                         |                         |
+                         v                         v
+                   SPI NOR Flash             SPI FRAM
+                   task records               journal
+                                      |
+                                      v
+                             STM32L432 board HAL
+                         SPI / GPIO / SysTick / UART
+                         external watchdog supervisor
+~~~
 
-- `aegis_engine_factory_init_with_hal()` to provision a new caller-owned NVM image.
-- `aegis_engine_cold_boot()` to clear and reconstruct the engine object while retaining that image.
+### Layer 1 ? Recovery core
 
-The cold-boot path reloads the journal, validates active task blocks and resumes relocation if the committed map records a quarantined active block. This proves separation of the C objects in the host model; it does not prove that physical NOR/FRAM survives real power removal.
+Location: c_core/
 
-## 2. Runtime layers
+- aegismem_engine.c: scrub, fault handling, backup validation, relocation and telemetry.
+- aegismem_ecc.c: Hamming(72,64) SECDED and CRC32C.
+- aegismem_journal.c: versioned fixed-endian journal codec, three-replica quorum and alternating slots.
+- aegismem_storage.h: backend-neutral storage operations.
+- aegismem_sim_hal.c: host simulator implementation; excluded from target firmware with AEGIS_TARGET_NO_SIM.
 
-| Layer | Module | Responsibility |
-|---|---|---|
-| Policy and task manager | `aegismem_engine.c` | Scrub active blocks, detect integrity faults, isolate failures, choose spares, shed optional work and preserve emergency telemetry |
-| Persistent map journal | `aegismem_journal.c` | Generation-tagged fault map, CRC32C validation, alternating slots and exact replica quorum |
-| Integrity codec | `aegismem_ecc.c` | Hamming(72,64) SECDED and CRC32C |
-| Storage abstraction | `aegismem_sim_hal.c` | Logical block reads, erase/program operations, FRAM records and deterministic fault injection |
-| Experiment interface | `aegismem_cli.c`, `experiments/run_experiments.py` | Static C ABI for ctypes and repeatable software experiments |
-| Independent reference model | `challenge_model/` | Python NOR/FRAM geometry, crash-consistency rules and model-level tests |
+The target engine context is 240 bytes under the ARM target ABI. The host simulator structure is much larger because it embeds test state and reference images; that host size is not MCU RAM usage.
 
-The C storage abstraction is currently logical-block based. The Python reference model has physical page/sector constraints; these are not yet equivalent implementations.
+### Layer 2 ? Storage adapter
 
-## 3. Recovery transaction
+The physical adapter maps the engine storage interface onto:
 
-```text
-ACTIVE BLOCK
-    |
-    v
-SECDED / CRC32C / read failure
-    |
-    v
-VERIFY PERSISTENT BACKUP
-    | invalid
-    +----------------------> FAIL CLOSED
-    |
-    v
-COMMIT QUARANTINE INTENT
-(active mapping still points at failed block;
-block state is durably marked DEAD)
-    |
-    v
-RESERVE HEALTHY SPARE
-    |
-    v
-ERASE -> PROGRAM -> READ BACK -> VERIFY
-    | failure / power cut
-    +----------------------> retain backup and retry after cold boot
-    |
-    v
-COMMIT NEW ACTIVE MAPPING
-    |
-    v
-RELOCATED
-```
+- W25Q16JV-compatible SPI NOR: 256-byte pages, 4-KiB erase sectors.
+- MB85RS64V SPI FRAM: 8-KiB persistent metadata storage.
 
-Key invariants:
+The current board allocates 16 dedicated NOR sectors to 16 logical blocks. Each record stores 256 payload bytes, 32 bytes of SECDED and 4 bytes of CRC32C. The one-sector-per-block policy prioritises simple fault isolation and erase semantics over density.
 
-1. Recovery data is read from a persistent backup and checked with SECDED and CRC32C.
-2. The live active block is not overwritten by a destructive diagnostic pattern.
-3. The backup is not allocated as a spare, including when its task is shed.
-4. A destination is not made active until write, readback and integrity verification succeed.
-5. The previous active mapping remains in the journal until a new mapping reaches replica quorum.
-6. A cold boot can recognize a durably quarantined active block and resume relocation from the backup.
-7. If the backup cannot be verified or the journal has no quorum, the engine fails closed.
+### Layer 3 ? MCU and board HAL
 
-The current transaction records quarantine by persisting the block-state transition while retaining the old active-block field. It does not yet use a separately serialized multi-phase transaction record. The C power-cut model injects torn logical-block erase/program operations and torn FRAM writes; exhaustive physical byte-level behavior is not yet represented.
+Location: firmware/
 
-## 4. FRAM journal design
+The implemented target is STM32L432KC. The board HAL owns clock and SysTick setup, SPI transactions with bounded waits, chip-select handling, UART diagnostics, GPIO, reset-cause capture and external TPS3823 WDI control.
 
-The C journal uses **three replicas with two alternating slots per replica** (six physical slots in the simulator).
+Only the STM32L432KC target is implemented. Other MCU families require a board HAL, startup/linker setup, pin mapping and hardware validation.
 
-- Each replica selects its newest valid slot using wrap-safe 32-bit serial-number comparison.
-- A same-generation conflict or half-range ambiguity invalidates that replica.
-- The loaded state must match exactly across at least two of the three replicas.
-- Commit writes the inactive slot, preserving the prior valid slot.
-- The journal loader is read-only. It does not silently repair damaged replicas.
-- If no valid quorum exists, boot fails closed.
-- An all-blank journal may be initialized. Nonblank media containing only corrupt records must not be treated as virgin storage.
+## Recovery transaction
 
-The quorum is **two of three replicas**, not two of six slots. The two slots within a replica provide alternating generations; they are not independent votes.
+1. Read the active block.
+2. Validate SECDED and CRC32C.
+3. Verify the persistent backup.
+4. Persist the quarantine state in the FRAM journal.
+5. Erase and program a spare NOR sector.
+6. Read back and verify the destination.
+7. Commit the new active mapping.
+8. Continue critical tasks or enter the defined degraded/safe state.
 
-## 5. Integrity and metadata
+The active block is not overwritten as a diagnostic. The backup is not reused as a spare. The mapping is not changed until the destination passes readback verification. If the backup or journal quorum is invalid, the engine fails closed.
 
-| Mechanism | Purpose | Limitation |
-|---|---|---|
-| Hamming(72,64) SECDED | Correct one-bit errors and detect two-bit errors per 64-bit word | Does not guarantee detection of every higher-order corruption pattern |
-| CRC32C | Detect accidental block and journal corruption | Not an authentication mechanism |
-| SHA-256 | Content identity in the Python reference model and research artifacts | Hashing alone does not authenticate an adversarial writer |
-| MAC / digital signature | Required if hostile modification or origin authenticity is in scope | Not implemented in the current C engine |
+## Persistent metadata
 
-The fault map records block states, task priorities, active/backup locations, task mode, expected CRC32C, task version, system state and journal generation. The compact telemetry packet is 20 bytes and has its own CRC32C.
+The target journal uses three replicas with two alternating 128-byte slots per replica: six slots, 768 bytes total. A replica contributes one vote; its two slots are generations, not independent votes. The load path requires an exact two-of-three quorum. A corrupt nonblank journal is not treated as virgin media.
 
-## 6. Golden Core boundary
+## Golden Core boundary
 
-Block 0 is a simulated read-only recovery anchor. The C engine regenerates its deterministic reference image in controller memory during startup and validates the stored block; it does not erase or rewrite the anchor during a scrub.
+The MCU internal .golden_core section is currently an 80-byte header and integrity-check payload. It is not executable recovery firmware and has no programmed hardware write protection.
 
-This is **not yet** a protected internal-flash supervisor or immutable ROM implementation. A target design still needs a linker/startup layout, write-protected recovery region, boot policy, watchdog/BOR behavior and a separately verified firmware update path.
+The recovery engine's Golden data reference is separately provisioned into external NOR logical block 0. The runtime image verifies that block against the deterministic reference CRC during cold boot. Block 0 is guarded by firmware policy; it is not hardware immutable. A complete independent recovery image and Flash WRP policy remain future work.
 
-## 7. Hardware fidelity and open boundaries
+## Evidence and limits
 
-| Feature | Current state |
-|---|---|
-| C99 engine and deterministic fault injection | Implemented; latest changes await local execution |
-| C cold-boot reconstruction over caller-owned NVM image | Implemented in the host model; regression added, execution pending |
-| Three-replica / six-slot journal | Implemented; latest semantic-validation changes await execution |
-| C W25Q page-program and 4 KiB sector-erase enforcement | Not implemented |
-| NOR 1-to-0 programming and erase-before-program enforcement in C HAL | Not implemented |
-| Device busy/status polling and command-level SPI behavior | Not implemented |
-| Physical MB85RS64V FRAM driver | Not implemented |
-| STM32 target backend, linker script and boot supervisor | Not implemented |
-| Renode/QEMU target firmware execution | Not established |
-| KiCad source project and electrical HIL evidence | Not established |
-| Physical power, latency, endurance and reliability measurements | Not established |
+- Host tests and simulation validate algorithms and failure schedules, not silicon.
+- ARM target builds validate compilation and linked memory layout, not physical execution.
+- Static stack analysis estimates reviewed call paths, not the runtime stack high-water mark.
+- KiCad ERC/DRC findings are limited by the configured rule exclusions.
+- No physical PCB assembly, power-up, SWD flash, instrumented timing or HIL has been completed.
 
-Do not infer physical behavior from the current timing constants. They are model parameters, not measurements. Pin the exact component suffix and datasheet revision before implementing geometry or making timing claims.
-
-## 8. Design references
-
-- [littlefs](https://github.com/littlefs-project/littlefs) — copy-on-write metadata and power-loss testing.
-- [Zephyr Flash API](https://docs.zephyrproject.org/latest/hardware/peripherals/flash.html) — flash abstraction and device capability model.
-- [MCUboot design](https://docs.mcuboot.com/design.html) — boot-state persistence and interrupted image update recovery.
-- [Renode](https://github.com/renode/renode) — virtual platform once a target firmware exists.
-
-These projects are design references, not evidence that AegisMem currently provides equivalent guarantees.
+See docs/board-portability.md, docs/first-boot-provisioning.md and docs/release-readiness.md.

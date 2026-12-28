@@ -2,39 +2,46 @@
 #define AEGISMEM_ENGINE_H
 
 #include "aegismem_types.h"
+#include "aegismem_storage.h"
+#ifndef AEGIS_TARGET_NO_SIM
 #include "aegismem_hal.h"
+#endif
 
 typedef struct {
     aegis_engine_mode_t mode;
-    aegis_sim_hal_t     hal; /* Embedded storage for the legacy single-instance API. */
-    aegis_sim_hal_t    *hal_ref; /* Optional external NVM image that survives controller reconstruction. */
+    aegis_storage_t     storage; /* Backend-neutral storage interface (Package A) */
     aegis_fault_map_t   map;
     aegis_metrics_t     metrics;
     uint8_t             last_fault_block;
     uint8_t             last_fault_type;
     uint16_t            telemetry_seq;
-    /* Immutable reference images for tasks (models protected read-only golden ROM / ground-verified image) */
+    uint32_t            golden_ref_crc;
+#ifndef AEGIS_TARGET_NO_SIM
+    aegis_sim_hal_t     hal; /* Embedded storage for legacy host single-instance API only. */
+    aegis_sim_hal_t    *hal_ref;
     uint64_t            task_ref_images[AEGIS_MAX_TASKS][AEGIS_BLOCK_WORDS];
     uint32_t            task_ref_crc[AEGIS_MAX_TASKS];
     uint64_t            golden_ref_image[AEGIS_BLOCK_WORDS];
-    uint32_t            golden_ref_crc;
+#endif
 } aegis_engine_t;
 
-aegis_err_t aegis_engine_init(aegis_engine_t *eng, aegis_engine_mode_t mode, uint32_t block_endurance);
+/* Backend-neutral target & host APIs (Package A) */
+aegis_err_t aegis_engine_cold_boot_storage(aegis_engine_t *eng, aegis_engine_mode_t mode,
+                                           const aegis_storage_t *storage, uint32_t golden_ref_crc);
+aegis_err_t aegis_engine_factory_init_storage(aegis_engine_t *eng, aegis_engine_mode_t mode,
+                                              const aegis_storage_t *storage);
+aegis_err_t aegis_engine_boot_recover(aegis_engine_t *eng);
+uint32_t aegis_engine_default_golden_crc(void);
+aegis_err_t aegis_engine_tick(aegis_engine_t *eng, aegis_telemetry_pkt_t *out_pkt);
 
-/* Factory-provision a caller-owned NVM image. The caller must retain it across controller resets. */
+#ifndef AEGIS_TARGET_NO_SIM
+/* Legacy simulator APIs preserved verbatim for existing host tests & experiments */
+aegis_err_t aegis_engine_init(aegis_engine_t *eng, aegis_engine_mode_t mode, uint32_t block_endurance);
 aegis_err_t aegis_engine_factory_init_with_hal(aegis_engine_t *eng, aegis_engine_mode_t mode,
                                                aegis_sim_hal_t *persistent_hal, uint32_t block_endurance);
-
-/* Reconstruct volatile controller state from an existing NVM image and resume interrupted recovery. */
 aegis_err_t aegis_engine_cold_boot(aegis_engine_t *eng, aegis_engine_mode_t mode,
                                    aegis_sim_hal_t *persistent_hal);
-
-/* Reload the journal into the current controller object; read-only and does not reconstruct controller SRAM. */
-aegis_err_t aegis_engine_boot_recover(aegis_engine_t *eng);
-
-/* Execute one operational tick: scrub, detect, isolate, relocate, and emit telemetry */
-aegis_err_t aegis_engine_tick(aegis_engine_t *eng, aegis_telemetry_pkt_t *out_pkt);
+#endif
 
 /* Encode & verify compact 20-byte binary delta-telemetry packet */
 aegis_err_t aegis_encode_telemetry(aegis_engine_t *eng, aegis_telemetry_pkt_t *out_pkt);

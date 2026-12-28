@@ -30,7 +30,9 @@ typedef enum {
     AEGIS_ERR_NO_SPARE = -6,
     AEGIS_ERR_JOURNAL_CORRUPT = -7,
     AEGIS_ERR_WRITE_VERIFY_FAIL = -8,
-    AEGIS_ERR_WEAR_OUT = -9
+    AEGIS_ERR_WEAR_OUT = -9,
+    AEGIS_ERR_TIMEOUT = -10,
+    AEGIS_ERR_BUS_ERROR = -11
 } aegis_err_t;
 
 typedef enum {

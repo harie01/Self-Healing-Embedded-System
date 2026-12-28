@@ -2,6 +2,7 @@
 #define AEGISMEM_HAL_H
 
 #include "aegismem_types.h"
+#include "aegismem_storage.h"
 
 /* Illustrative timing parameters (microseconds). They are not silicon-accurate measurements. */
 #define AEGIS_TIMING_SPI_READ_BLOCK_US     180U    /* Model estimate for 256B data + ECC/CRC; not a bus trace */
@@ -26,7 +27,7 @@ typedef struct {
 } aegis_sim_block_t;
 
 typedef struct {
-    uint8_t  raw[sizeof(aegis_fault_map_t)];
+    uint8_t  raw[AEGIS_JOURNAL_WIRE_BYTES];
     bool     initialized;
 } aegis_sim_fram_slot_t;
 
@@ -59,5 +60,8 @@ aegis_err_t aegis_hal_inject_transient_flip(aegis_sim_hal_t *hal, uint8_t block_
                                             uint64_t data_flip_mask, uint8_t ecc_flip_mask);
 aegis_err_t aegis_hal_inject_fram_corrupt(aegis_sim_hal_t *hal, uint8_t slot, size_t byte_offset, uint8_t xor_mask);
 void        aegis_hal_arm_power_cut(aegis_sim_hal_t *hal, int32_t ops_until_cut);
+
+/* Bind the simulator HAL to the backend-neutral storage interface (Package A). */
+void        aegis_sim_hal_bind_storage(aegis_sim_hal_t *hal, aegis_storage_t *out_storage);
 
 #endif /* AEGISMEM_HAL_H */

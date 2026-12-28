@@ -1,16 +1,18 @@
-# AegisMem â€” Experimental Results Summary (Simulated)
+# AegisMem — Experimental Results Summary (Simulated)
 
-> **Auto-generated directly from executed C99 engine runs** (`c_core/libaegismem.so` via `experiments/run_experiments.py`) on 2026-12-27 10:22 UTC.
-> **Important Distinction:** All metrics below are **simulated** using the compiled C99 reference engine. Timing parameters are illustrative model estimates, not silicon-accurate measurements. Physical power, SPI timing and endurance require a verified hardware implementation and bench instrumentation.
+> **Auto-generated from the compiled C99 reference engine** (libaegismem.dll) via experiments/run_experiments.py on 2026-12-28 04:16 UTC.
+> **Evidence boundary:** These are host-model simulations and model-derived storage sizes. They are not MCU timing, physical power, measured endurance or hardware reliability results. The watchdog and dual-bank curves are simplified software baselines, not measurements of commercial products.
 
 ## 1. Static Footprint & Bandwidth (Exact sizeof from Compiled C99 Binary)
 
 | Metric | Exact Measured Value | Notes |
 | :--- | :--- | :--- |
-| `sizeof(aegis_fault_map_t)` | **112 bytes** | Single Fault Map + Relocation Table + CRC32C |
-| TMR FRAM Journal (3 replicas x 2 slots) | **672 bytes** | **8.20%** of 64-Kbit (8,192 B) MB85RS64V FRAM |
-| Compact Binary Delta-Telemetry Packet | **20 bytes** | Includes 4-byte CRC32C; well under 32-byte slow-link target |
-| Heap Allocation (malloc/free) | **0 bytes** | 100% static bounded memory allocation |
+| Host engine structure size | **20136 bytes** | Simulator build only; not MCU RAM usage |
+| Host fault-map structure size | **112 bytes** | In-memory map; not serialized FRAM record size |
+| Host-model journal slots | **672 bytes** | Six in-memory structures in the host model |
+| Target FRAM journal wire format | **768 bytes** | Six 128-byte records; **9.38%** of 8-KiB FRAM |
+| Compact binary telemetry packet | **20 bytes** | Includes 4-byte CRC32C; target design limit is 32 bytes |
+| Target heap policy | **0 bytes allocated** | ELF checker rejects heap allocation and POSIX syscall symbols |
 
 ## 2. Cascading Permanent Stuck-At Faults (100 Monte Carlo Trials per Level)
 
@@ -30,10 +32,10 @@
 
 | Fault Class | Samples | Mean Detection (ms) | Mean Recovery (ms) | Max Recovery (ms) |
 | :--- | :---: | :---: | :---: | :---: |
-| Single-bit SEU (SECDED) | 50 | 0.269 | 48.100 | 48.100 |
-| Multi-bit Transient SEU | 50 | 0.208 | 48.100 | 48.100 |
-| 1-Block Permanent Stuck-At | 50 | 0.242 | 48.100 | 48.100 |
-| Permanent + 2 Bad Spares | 50 | 0.242 | 141.420 | 141.420 |
+| Single-bit SEU (SECDED) | 50 | 0.269 | 48.460 | 48.460 |
+| Multi-bit Transient SEU | 50 | 0.208 | 48.460 | 48.460 |
+| 1-Block Permanent Stuck-At | 50 | 0.242 | 48.460 | 48.460 |
+| Permanent + 2 Bad Spares | 50 | 0.242 | 142.140 | 142.140 |
 | Exhaustion -> Golden Core | 30 | 0.182 | 0.000 | 0.000 |
 
 ![Recovery Latency](plots/recovery_latency_dist.png)
@@ -42,11 +44,11 @@
 
 | Stress Test | Trials | Integrity / Survival Rate | Brick / Unrecoverable Rate | Mean Blocks Isolated (wear test) |
 | :--- | :---: | :---: | :---: | :---: |
-| Power-Loss Torn Write (ops 1..15) | 300 | **100.0%** | 0.0% | â€” |
-| TMR FRAM Replica Corruption (0/3 replicas) | 100 | **100.0%** | 0.0% | â€” |
-| TMR FRAM Replica Corruption (1/3 replicas) | 100 | **100.0%** | 0.0% | â€” |
-| TMR FRAM Replica Corruption (2/3 replicas) | 100 | **0.0%** | 100.0% | â€” |
-| TMR FRAM Replica Corruption (3/3 replicas) | 100 | **0.0%** | 100.0% | â€” |
+| Power-Loss Torn Write (ops 1..15) | 300 | **100.0%** | 0.0% | — |
+| TMR FRAM Replica Corruption (0/3 replicas) | 100 | **100.0%** | 0.0% | — |
+| TMR FRAM Replica Corruption (1/3 replicas) | 100 | **100.0%** | 0.0% | — |
+| TMR FRAM Replica Corruption (2/3 replicas) | 100 | **0.0%** | 100.0% | — |
+| TMR FRAM Replica Corruption (3/3 replicas) | 100 | **0.0%** | 100.0% | — |
 | NOR Wear-Out Stress (8-cycle limit) | 50 | **100.0%** | 0.0% | 10.00 |
 
 ![Power Loss Integrity](plots/power_loss_integrity.png)

@@ -21,7 +21,8 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-LIB_PATH = os.path.join(REPO_ROOT, "c_core", "libaegismem.so")
+LIB_NAME = "libaegismem.dll" if os.name == "nt" else "libaegismem.so"
+LIB_PATH = os.path.join(REPO_ROOT, "c_core", LIB_NAME)
 DATA_DIR = os.path.join(REPO_ROOT, "results", "data")
 LOG_DIR = os.path.join(REPO_ROOT, "results", "logs")
 PLOT_DIR = os.path.join(REPO_ROOT, "results", "plots")
@@ -80,7 +81,7 @@ class AegisMetrics(ctypes.Structure):
 
 def load_lib():
     if not os.path.exists(LIB_PATH):
-        raise FileNotFoundError(f"Shared library not found: {LIB_PATH}. Run ./build.sh first.")
+        raise FileNotFoundError(f"Shared library not found: {LIB_PATH}. Run python experiments/build_library.py first.")
     lib = ctypes.CDLL(LIB_PATH)
     lib.aegis_ffi_init.argtypes = [ctypes.c_int, ctypes.c_uint32]
     lib.aegis_ffi_init.restype = ctypes.c_int
@@ -174,7 +175,7 @@ def run_exp1_cascading_faults(lib, seed=20260401, trials_per_level=100):
 
     csv_path = os.path.join(DATA_DIR, "cascading_faults_sweep.csv")
     with open(csv_path, "w", newline="") as f:
-        writer = csv.DictWriter(f, fieldnames=list(rows[0].keys()))
+        writer = csv.DictWriter(f, fieldnames=list(rows[0].keys()), lineterminator="\n")
         writer.writeheader()
         writer.writerows(rows)
     log.info("Saved %s (%d rows)", csv_path, len(rows))
@@ -249,7 +250,7 @@ def run_exp2_latency_breakdown(lib):
 
     csv_path = os.path.join(DATA_DIR, "recovery_latency_breakdown.csv")
     with open(csv_path, "w", newline="") as f:
-        writer = csv.DictWriter(f, fieldnames=list(rows[0].keys()))
+        writer = csv.DictWriter(f, fieldnames=list(rows[0].keys()), lineterminator="\n")
         writer.writeheader()
         writer.writerows(rows)
     log.info("Saved %s (%d classes)", csv_path, len(rows))
@@ -332,7 +333,7 @@ def run_exp3_and_4_power_and_tmr(lib, seed=20260402):
 
     csv_path = os.path.join(DATA_DIR, "power_loss_and_tmr_stress.csv")
     with open(csv_path, "w", newline="") as f:
-        writer = csv.DictWriter(f, fieldnames=list(rows[0].keys()))
+        writer = csv.DictWriter(f, fieldnames=list(rows[0].keys()), lineterminator="\n")
         writer.writeheader()
         writer.writerows(rows)
     log.info("Saved %s (%d rows)", csv_path, len(rows))
@@ -401,8 +402,8 @@ def generate_plots(exp1_rows, exp2_rows, exp34_rows, footprint):
     plt.close(fig)
 
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(9.2, 4.2), dpi=180)
-    fram_used = footprint["sizeof_fault_map_bytes"] * 6
-    fram_free = 8192 - fram_used
+    fram_used = footprint["target_journal_wire_bytes"]
+    fram_free = footprint["fram_capacity_bytes"] - fram_used
     ax1.bar(["TMR Journal\n(3 replicas × 2 slots)", "Remaining Free\nMB85RS64V FRAM"], [fram_used, fram_free], color=["#1f77b4", "#c7c7c7"])
     ax1.set_ylabel("Bytes")
     ax1.set_title(f"FRAM Footprint ({fram_used} B / 8,192 B = {100.0*fram_used/8192:.1f}%)", fontweight="bold")
@@ -410,14 +411,14 @@ def generate_plots(exp1_rows, exp2_rows, exp34_rows, footprint):
         ax1.text(i, v + 180, f"{v} B", ha="center", fontweight="bold")
     ax1.set_ylim(0, 9200)
 
-    ax2.bar(["AegisMem Delta\nPacket (Binary)", "EC-02 Target\nLimit", "Typical JSON\nHealth Dump"],
-            [footprint["telemetry_pkt_bytes"], 32, 240],
-            color=["#2ca02c", "#ff7f0e", "#d62728"])
+    ax2.bar(["AegisMem Delta\nPacket (Binary)", "EC-02 Target\nLimit"],
+            [footprint["telemetry_pkt_bytes"], 32],
+            color=["#2ca02c", "#ff7f0e"])
     ax2.set_ylabel("Packet Size (Bytes)")
     ax2.set_title("Downlink Telemetry Bandwidth Efficiency", fontweight="bold")
-    for i, v in enumerate([footprint["telemetry_pkt_bytes"], 32, 240]):
-        ax2.text(i, v + 6, f"{v} B", ha="center", fontweight="bold")
-    ax2.set_ylim(0, 275)
+    for i, v in enumerate([footprint["telemetry_pkt_bytes"], 32]):
+        ax2.text(i, v + 2, f"{v} B", ha="center", fontweight="bold")
+    ax2.set_ylim(0, 45)
 
     fig.tight_layout()
     fig.savefig(os.path.join(PLOT_DIR, "memory_and_telemetry_overhead.png"))
@@ -434,20 +435,23 @@ def write_summary_md(exp1_rows, exp2_rows, exp34_rows, footprint):
     ts = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
     fm_b = footprint["sizeof_fault_map_bytes"]
     pkt_b = footprint["telemetry_pkt_bytes"]
+    journal_b = footprint["target_journal_wire_bytes"]
     lines = [
         "# AegisMem — Experimental Results Summary (Simulated)",
         "",
-        f"> **Auto-generated directly from executed C99 engine runs** (`c_core/libaegismem.so` via `experiments/run_experiments.py`) on {ts}.",
-        "> **Important Distinction:** All metrics below are **simulated** using the compiled C99 reference engine. Timing parameters are illustrative model estimates, not silicon-accurate measurements. Physical power, SPI timing and endurance require a verified hardware implementation and bench instrumentation.",
+        f"> **Auto-generated from the compiled C99 reference engine** ({os.path.basename(LIB_PATH)}) via experiments/run_experiments.py on {ts}.",
+        "> **Evidence boundary:** These are host-model simulations and model-derived storage sizes. They are not MCU timing, physical power, measured endurance or hardware reliability results. The watchdog and dual-bank curves are simplified software baselines, not measurements of commercial products.",
         "",
         "## 1. Static Footprint & Bandwidth (Exact sizeof from Compiled C99 Binary)",
         "",
         "| Metric | Exact Measured Value | Notes |",
         "| :--- | :--- | :--- |",
-        f"| `sizeof(aegis_fault_map_t)` | **{fm_b} bytes** | Single Fault Map + Relocation Table + CRC32C |",
-        f"| TMR FRAM Journal (3 replicas x 2 slots) | **{fm_b * 6} bytes** | **{100.0 * fm_b * 6 / 8192:.2f}%** of 64-Kbit (8,192 B) MB85RS64V FRAM |",
-        f"| Compact Binary Delta-Telemetry Packet | **{pkt_b} bytes** | Includes 4-byte CRC32C; well under 32-byte slow-link target |",
-        "| Heap Allocation (malloc/free) | **0 bytes** | 100% static bounded memory allocation |",
+        f"| Host engine structure size | **{footprint['sizeof_engine_bytes']} bytes** | Simulator build only; not MCU RAM usage |",
+        f"| Host fault-map structure size | **{fm_b} bytes** | In-memory map; not serialized FRAM record size |",
+        f"| Host-model journal slots | **{fm_b * 6} bytes** | Six in-memory structures in the host model |",
+        f"| Target FRAM journal wire format | **{journal_b} bytes** | Six 128-byte records; **{100.0 * journal_b / footprint['fram_capacity_bytes']:.2f}%** of 8-KiB FRAM |",
+        f"| Compact binary telemetry packet | **{pkt_b} bytes** | Includes 4-byte CRC32C; target design limit is 32 bytes |",
+        "| Target heap policy | **0 bytes allocated** | ELF checker rejects heap allocation and POSIX syscall symbols |",
         "",
         "## 2. Cascading Permanent Stuck-At Faults (100 Monte Carlo Trials per Level)",
         "",
@@ -517,8 +521,10 @@ def main():
         "sizeof_engine_bytes": int(lib.aegis_ffi_get_sizeof_engine()),
         "sizeof_fault_map_bytes": int(lib.aegis_ffi_get_sizeof_fault_map()),
         "telemetry_pkt_bytes": int(lib.aegis_ffi_get_telemetry_pkt_size()),
+        "target_journal_wire_bytes": 6 * 128,
+        "fram_capacity_bytes": 8192,
     }
-    log.info("Loaded libaegismem.so — footprint: %s", footprint)
+    log.info("Loaded %s - host-model footprint: %s", os.path.basename(LIB_PATH), footprint)
 
     exp1_rows, exp1_summary = run_exp1_cascading_faults(lib)
     exp2_rows = run_exp2_latency_breakdown(lib)

@@ -1,10 +1,12 @@
 {
-  "generated_utc": "2026-12-27T10:22:51.879907+00:00",
+  "generated_utc": "2026-12-28T04:16:11.901673+00:00",
   "simulated": true,
   "footprint": {
-    "sizeof_engine_bytes": 20032,
+    "sizeof_engine_bytes": 20136,
     "sizeof_fault_map_bytes": 112,
-    "telemetry_pkt_bytes": 20
+    "telemetry_pkt_bytes": 20,
+    "target_journal_wire_bytes": 768,
+    "fram_capacity_bytes": 8192
   },
   "cascading_faults_summary": {
     "Standard Watchdog": {
@@ -451,29 +453,29 @@
       "fault_class": "Single-bit SEU (SECDED)",
       "samples": 50,
       "mean_detect_ms": 0.269,
-      "mean_recover_ms": 48.1,
-      "max_recover_ms": 48.1
+      "mean_recover_ms": 48.46,
+      "max_recover_ms": 48.46
     },
     {
       "fault_class": "Multi-bit Transient SEU",
       "samples": 50,
       "mean_detect_ms": 0.208,
-      "mean_recover_ms": 48.1,
-      "max_recover_ms": 48.1
+      "mean_recover_ms": 48.46,
+      "max_recover_ms": 48.46
     },
     {
       "fault_class": "1-Block Permanent Stuck-At",
       "samples": 50,
       "mean_detect_ms": 0.242,
-      "mean_recover_ms": 48.1,
-      "max_recover_ms": 48.1
+      "mean_recover_ms": 48.46,
+      "max_recover_ms": 48.46
     },
     {
       "fault_class": "Permanent + 2 Bad Spares",
       "samples": 50,
       "mean_detect_ms": 0.242,
-      "mean_recover_ms": 141.42,
-      "max_recover_ms": 141.42
+      "mean_recover_ms": 142.14,
+      "max_recover_ms": 142.14
     },
     {
       "fault_class": "Exhaustion -> Golden Core",

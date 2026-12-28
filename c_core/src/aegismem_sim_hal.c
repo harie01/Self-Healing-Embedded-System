@@ -178,3 +178,108 @@ void aegis_hal_arm_power_cut(aegis_sim_hal_t *hal, int32_t ops_until_cut) {
     }
     hal->power_cut_countdown = ops_until_cut;
 }
+
+/* ---- Backend-neutral storage adapter (Package A) ---- */
+
+static aegis_err_t sim_read_block(void *ctx, uint8_t block_id,
+                                  aegis_ecc_word_t *out_words, uint32_t *out_crc) {
+    return aegis_hal_read_block((aegis_sim_hal_t *)ctx, block_id, out_words, out_crc);
+}
+
+static aegis_err_t sim_erase_block(void *ctx, uint8_t block_id) {
+    return aegis_hal_erase_block((aegis_sim_hal_t *)ctx, block_id);
+}
+
+static aegis_err_t sim_write_block(void *ctx, uint8_t block_id,
+                                   const aegis_ecc_word_t *in_words, uint32_t in_crc) {
+    return aegis_hal_write_block((aegis_sim_hal_t *)ctx, block_id, in_words, in_crc);
+}
+
+static aegis_err_t sim_journal_read(void *ctx, uint8_t slot, uint8_t *out_bytes, size_t len) {
+    aegis_sim_hal_t *hal = (aegis_sim_hal_t *)ctx;
+    if (hal == NULL || slot >= AEGIS_FRAM_SLOTS || out_bytes == NULL || len > AEGIS_JOURNAL_WIRE_BYTES) {
+        return AEGIS_ERR_INVALID_ARG;
+    }
+    hal->sim_time_us += AEGIS_TIMING_FRAM_COMMIT_US / 2U;
+    if (!hal->fram_slots[slot].initialized) {
+        memset(out_bytes, 0xFF, len);
+        return AEGIS_ERR_JOURNAL_CORRUPT;
+    }
+    memcpy(out_bytes, hal->fram_slots[slot].raw, len);
+    return AEGIS_OK;
+}
+
+static aegis_err_t sim_journal_write(void *ctx, uint8_t slot, const uint8_t *in_bytes, size_t len) {
+    aegis_sim_hal_t *hal = (aegis_sim_hal_t *)ctx;
+    if (hal == NULL || slot >= AEGIS_FRAM_SLOTS || in_bytes == NULL || len > AEGIS_JOURNAL_WIRE_BYTES) {
+        return AEGIS_ERR_INVALID_ARG;
+    }
+    hal->sim_time_us += AEGIS_TIMING_FRAM_COMMIT_US;
+    if (check_power_cut(hal)) {
+        memcpy(hal->fram_slots[slot].raw, in_bytes, len / 2U);
+        hal->fram_slots[slot].initialized = true;
+        return AEGIS_ERR_POWER_CUT;
+    }
+    memcpy(hal->fram_slots[slot].raw, in_bytes, len);
+    hal->fram_slots[slot].initialized = true;
+    return AEGIS_OK;
+}
+
+static aegis_err_t sim_journal_slot_is_blank(void *ctx, uint8_t slot, bool *out_is_blank) {
+    aegis_sim_hal_t *hal = (aegis_sim_hal_t *)ctx;
+    if (hal == NULL || slot >= AEGIS_FRAM_SLOTS || out_is_blank == NULL) {
+        return AEGIS_ERR_INVALID_ARG;
+    }
+    *out_is_blank = !hal->fram_slots[slot].initialized;
+    return AEGIS_OK;
+}
+
+static uint32_t sim_get_erase_count(const void *ctx, uint8_t block_id) {
+    const aegis_sim_hal_t *hal = (const aegis_sim_hal_t *)ctx;
+    if (hal == NULL || block_id >= AEGIS_NUM_BLOCKS) {
+        return 0U;
+    }
+    return hal->blocks[block_id].erase_count;
+}
+
+static uint64_t sim_get_time_us(const void *ctx) {
+    const aegis_sim_hal_t *hal = (const aegis_sim_hal_t *)ctx;
+    return (hal != NULL) ? hal->sim_time_us : 0ULL;
+}
+
+static void sim_add_time_us(void *ctx, uint64_t delta_us) {
+    aegis_sim_hal_t *hal = (aegis_sim_hal_t *)ctx;
+    if (hal != NULL) {
+        hal->sim_time_us += delta_us;
+    }
+}
+
+static void sim_reset_runtime(void *ctx) {
+    aegis_sim_hal_t *hal = (aegis_sim_hal_t *)ctx;
+    if (hal != NULL) {
+        hal->power_cut_countdown = -1;
+        hal->power_cuts_triggered = 0U;
+        hal->sim_time_us = 0U;
+    }
+}
+
+static const aegis_storage_ops_t g_sim_storage_ops = {
+    sim_read_block,
+    sim_erase_block,
+    sim_write_block,
+    sim_journal_read,
+    sim_journal_write,
+    sim_journal_slot_is_blank,
+    sim_get_erase_count,
+    sim_get_time_us,
+    sim_add_time_us,
+    sim_reset_runtime
+};
+
+void aegis_sim_hal_bind_storage(aegis_sim_hal_t *hal, aegis_storage_t *out_storage) {
+    if (out_storage == NULL) {
+        return;
+    }
+    out_storage->ops = &g_sim_storage_ops;
+    out_storage->ctx = hal;
+}

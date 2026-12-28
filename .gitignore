@@ -11,3 +11,30 @@ tests/test_c_core_cov
 *.gcda
 *.gcno
 *.gcov
+*.exe
+*.dll
+c_core/libaegismem.dll
+firmware/build/
+hardware/kicad/*/audit-current/
+hardware/kicad/*/mfg/
+*.kicad_prl
+results/logs/run_all_*.log
+results/data/run_all_*.json
+
+# Generated toolchain output and local CAD state
+firmware/build*/
+firmware/**/*.elf
+firmware/**/*.map
+firmware/**/*.su
+hardware/kicad/*/.cache/
+hardware/kicad/*/__pycache__/
+hardware/kicad/*/*.kicad_pro.keep
+hardware/kicad/*/*.pre-layout-backup.kicad_pcb
+
+# Derived reports and temporary export files
+results/data/release-*.json
+hardware/kicad/*/*.net
+hardware/kicad/*/*.xml
+hardware/kicad/*/*.rpt
+hardware/kicad/*/preview-*
+docs/audit/antigravity-implementation-spec.md

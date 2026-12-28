@@ -1,0 +1,25 @@
+Reference,Qty,Value / MPN,Footprint,Notes
+U1,1,STM32L432KCU6,UFQFPN32 5x5mm EP3.45,ST datasheet pinout checked; verify orderable suffix before purchase
+U2,1,W25Q16JVSS,SOIC-8 208mil / 5.3mm,"SPI NOR, 16Mbit = 2MiB; WP and HOLD pulled high"
+U3,1,MB85RS64V,SOP-8 150mil / 3.9mm,"SPI FRAM, 64Kbit = 8KiB; for journal/metadata, not full NOR mirror"
+U4,1,TPS3823-33DBVR,SOT-23-5,"2.93V supervisor, active-low push-pull reset, 1.6s watchdog"
+J1,1,SWD 1x5,2.54mm vertical header,"3V3, SWDIO, SWCLK, NRST, GND"
+J2,1,UART 1x4,2.54mm vertical header,"3V3, GND, TX, RX"
+J3,1,3V3 input 1x2,2.54mm vertical header,Regulated 3.3V only; observe silkscreen polarity; no reverse protection
+J4,1,NOR CS fault link,2.54mm 1x2 header,Remove shunt to disconnect NOR chip-select
+J5,1,FRAM CS fault link,2.54mm 1x2 header,Remove shunt to disconnect FRAM chip-select
+J4/J5 shunts,2,2.54mm shorting jumper,2-pin jumper cap,Fit one cap to each link header for normal operation
+"R1-R6,R8-R9",8,10k 1%,0603,"Memory control pull-ups, supervisor MR and reset pull-up"
+R10,1,10k 1%,0603,BOOT0 pull-down
+R11-R13,3,1k 1%,0603,LED current limiting
+R14,1,0.1 ohm 1%,1206,Series current-sense shunt; measure millivolts across pads
+"C1-C4,C6-C7",6,100nF X7R,0603,Local bypass capacitors
+C5,1,4.7uF X7R,0603,Input bulk capacitor
+C8,1,1uF X7R,0603,VDDA local filter
+C9,1,100nF X7R,0603,NRST filter; verify against ST reset guidance
+D1,1,Red LED (select MPN),0603,FAULT indicator
+D2,1,Green LED (select MPN),0603,RECOVERED indicator
+D3,1,Green LED (select MPN),0603,POWER indicator
+SW1,1,Momentary NO tactile switch,SMD KMR2 class,Pulls supervisor MR low for manual reset
+TP1-TP9,9,1.0mm test pads,TestPoint pad D1.0mm,"VIN_3V3, +3V3, GND, NRST, SCK, MOSI, MISO, NOR_CS, FRAM_CS"
+H1-H4,4,M2.5 mounting holes,NPTH 2.7mm,"Mechanical holes, isolated from copper"

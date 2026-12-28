@@ -1,0 +1,66 @@
+Signal / component,Pin number,Net,Function
+U1 PA0,6,FAULT_LED_N,"Fault status LED, active-low sink"
+U1 PA1,7,RECOVERED_LED_N,"Recovery-complete LED, active-low sink"
+U1 PA4,10,NOR_CS_MCU,NOR chip-select via removable J4 link
+U1 PA5,11,SPI_SCK,Shared SPI clock
+U1 PA6,12,SPI_MISO,Shared SPI data from memories
+U1 PA7,13,SPI_MOSI,Shared SPI data to memories
+U1 PB0,14,FRAM_CS_MCU,FRAM chip-select via removable J5 link
+U1 PB1,15,WDI,TPS3823 watchdog input; firmware may service it
+U1 PA9,19,UART_TX,"USART1 telemetry TX, J2 pin 3"
+U1 PA10,20,UART_RX,"USART1 telemetry RX, J2 pin 4"
+U1 PA13,23,SWDIO,"SWD data, J1 pin 2"
+U1 PA14,24,SWCLK,"SWD clock, J1 pin 3"
+U1 NRST,4,RESET_N,Supervisor reset output and SWD reset
+U1 PH3 / BOOT0,31,BOOT0,10k pull-down to GND
+U1 VDD / VDDA,"1,17 / 5",+3V3,3.3V supply and local decoupling
+U1 VSS / exposed pad,"16,32,33",GND,Ground
+U2 NOR Flash,1,NOR_CS_N,Chip select; pulled high by R8
+U2 NOR Flash,2,SPI_MISO,Data from NOR
+U2 NOR Flash,3,NOR_WP_N,WP# pulled high to +3V3
+U2 NOR Flash,4,GND,Ground
+U2 NOR Flash,5,SPI_MOSI,Data to NOR
+U2 NOR Flash,6,SPI_SCK,SPI clock
+U2 NOR Flash,7,NOR_HOLD_N,HOLD# pulled high to +3V3
+U2 NOR Flash,8,+3V3,Power
+U3 FRAM,1,FRAM_CS_N,Chip select; pulled high by R9
+U3 FRAM,2,SPI_MISO,Data from FRAM
+U3 FRAM,3,FRAM_WP_N,WP# pulled high to +3V3
+U3 FRAM,4,GND,Ground
+U3 FRAM,5,SPI_MOSI,Data to FRAM
+U3 FRAM,6,SPI_SCK,SPI clock
+U3 FRAM,7,FRAM_HOLD_N,HOLD# pulled high to +3V3
+U3 FRAM,8,+3V3,Power
+U4 TPS3823,1,RESET_N,Active-low reset output
+U4 TPS3823,2,GND,Ground
+U4 TPS3823,3,MR_N,Manual reset input; pulled high
+U4 TPS3823,4,WDI,Watchdog input; no fixed pull-down
+U4 TPS3823,5,+3V3,Power
+J1 SWD,1,+3V3,Programmer reference voltage
+J1 SWD,2,SWDIO,Debug data
+J1 SWD,3,SWCLK,Debug clock
+J1 SWD,4,RESET_N,Target reset
+J1 SWD,5,GND,Ground
+J2 UART,1,+3V3,UART adapter reference voltage
+J2 UART,2,GND,Ground
+J2 UART,3,UART_TX,Board transmit
+J2 UART,4,UART_RX,Board receive
+J3 power,1,VIN_3V3,Regulated 3.3V input; before R14
+J3 power,2,GND,Power return
+R14 shunt,1,VIN_3V3,Input side of 0.1-ohm shunt
+R14 shunt,2,+3V3,System side of 0.1-ohm shunt
+J4 NOR link,1,NOR_CS_MCU,MCU side; fit jumper to connect
+J4 NOR link,2,NOR_CS_N,NOR side; remove jumper to isolate
+J5 FRAM link,1,FRAM_CS_MCU,MCU side; fit jumper to connect
+J5 FRAM link,2,FRAM_CS_N,FRAM side; remove jumper to isolate
+SW1 reset,1,MR_N,Press to request reset
+SW1 reset,2,GND,Ground
+TP1,1,VIN_3V3,Current-shunt input test point
+TP2,1,+3V3,Current-shunt output test point
+TP3,1,GND,Ground test point
+TP4,1,RESET_N,Reset test point
+TP5,1,SPI_SCK,SPI clock test point
+TP6,1,SPI_MOSI,SPI data-to-memory test point
+TP7,1,SPI_MISO,SPI data-from-memory test point
+TP8,1,NOR_CS_N,NOR chip-select test point
+TP9,1,FRAM_CS_N,FRAM chip-select test point

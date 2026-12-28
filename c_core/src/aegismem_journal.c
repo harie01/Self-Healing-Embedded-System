@@ -2,11 +2,36 @@
 #include "aegismem_ecc.h"
 #include <string.h>
 
+#define WIRE_PAYLOAD_LEN 102U /* bytes [8..109]: seq_num..tasks */
+
 typedef struct {
     bool valid;
     uint8_t slot;
     aegis_fault_map_t map;
 } journal_replica_t;
+
+static void put_le16(uint8_t *dst, uint16_t v) {
+    dst[0] = (uint8_t)(v & 0xFFU);
+    dst[1] = (uint8_t)((v >> 8U) & 0xFFU);
+}
+
+static uint16_t get_le16(const uint8_t *src) {
+    return (uint16_t)((uint16_t)src[0] | (uint16_t)((uint16_t)src[1] << 8U));
+}
+
+static void put_le32(uint8_t *dst, uint32_t v) {
+    dst[0] = (uint8_t)(v & 0xFFU);
+    dst[1] = (uint8_t)((v >> 8U) & 0xFFU);
+    dst[2] = (uint8_t)((v >> 16U) & 0xFFU);
+    dst[3] = (uint8_t)((v >> 24U) & 0xFFU);
+}
+
+static uint32_t get_le32(const uint8_t *src) {
+    return ((uint32_t)src[0]) |
+           ((uint32_t)src[1] << 8U) |
+           ((uint32_t)src[2] << 16U) |
+           ((uint32_t)src[3] << 24U);
+}
 
 uint32_t aegis_journal_compute_crc(const aegis_fault_map_t *map) {
     if (map == NULL) {
@@ -45,14 +70,14 @@ static bool journal_map_fields_valid(const aegis_fault_map_t *map) {
         for (uint8_t other = 0U; other < t; ++other) {
             const aegis_reloc_entry_t *prior = &map->tasks[other];
             if (task->backup_block == prior->backup_block) {
-                return false; /* A persistent backup must have one owner. */
+                return false;
             }
             bool task_running = task->mode == TASK_NORMAL || task->mode == TASK_RELOCATED;
             bool prior_running = prior->mode == TASK_NORMAL || prior->mode == TASK_RELOCATED;
             if ((task_running && task->active_block == prior->backup_block) ||
                 (prior_running && prior->active_block == task->backup_block) ||
                 (task_running && prior_running && task->active_block == prior->active_block)) {
-                return false; /* No active/backup aliasing or duplicate live mappings. */
+                return false;
             }
         }
     }
@@ -66,8 +91,88 @@ bool aegis_journal_is_valid(const aegis_fault_map_t *map) {
     return aegis_journal_compute_crc(map) == map->record_crc32c;
 }
 
-/* Serial-number arithmetic: returns 1 if a is newer, -1 if b is newer,
- * 0 if equal, and 2 for the undefined half-range case. */
+aegis_err_t aegis_journal_encode_wire(const aegis_fault_map_t *map,
+                                      uint8_t out_wire[AEGIS_JOURNAL_WIRE_BYTES]) {
+    if (map == NULL || out_wire == NULL || !journal_map_fields_valid(map)) {
+        return AEGIS_ERR_INVALID_ARG;
+    }
+    memset(out_wire, 0, AEGIS_JOURNAL_WIRE_BYTES);
+
+    put_le32(&out_wire[0], AEGIS_FAULT_MAP_MAGIC);
+    put_le16(&out_wire[4], (uint16_t)AEGIS_JOURNAL_FORMAT_VERSION);
+    put_le16(&out_wire[6], (uint16_t)WIRE_PAYLOAD_LEN);
+    put_le32(&out_wire[8], map->seq_num);
+    out_wire[12] = map->phase;
+    out_wire[13] = map->sys_state;
+    memcpy(&out_wire[14], map->block_state, AEGIS_NUM_BLOCKS);
+    memcpy(&out_wire[30], map->fail_count, AEGIS_NUM_BLOCKS);
+
+    for (uint8_t t = 0U; t < AEGIS_MAX_TASKS; ++t) {
+        size_t base = 46U + ((size_t)t * 16U);
+        const aegis_reloc_entry_t *task = &map->tasks[t];
+        out_wire[base + 0U] = task->task_id;
+        out_wire[base + 1U] = task->priority;
+        out_wire[base + 2U] = task->active_block;
+        out_wire[base + 3U] = task->backup_block;
+        out_wire[base + 4U] = task->mode;
+        put_le32(&out_wire[base + 8U], task->expected_crc32c);
+        put_le32(&out_wire[base + 12U], task->version);
+    }
+
+    uint32_t wire_crc = aegis_crc32c(out_wire, 120U);
+    put_le32(&out_wire[120], wire_crc);
+    put_le32(&out_wire[124], AEGIS_JOURNAL_COMMIT_MARKER);
+    return AEGIS_OK;
+}
+
+aegis_err_t aegis_journal_decode_wire(const uint8_t in_wire[AEGIS_JOURNAL_WIRE_BYTES],
+                                      aegis_fault_map_t *out_map) {
+    if (in_wire == NULL || out_map == NULL) {
+        return AEGIS_ERR_INVALID_ARG;
+    }
+    if (get_le32(&in_wire[124]) != AEGIS_JOURNAL_COMMIT_MARKER) {
+        return AEGIS_ERR_JOURNAL_CORRUPT;
+    }
+    if (get_le32(&in_wire[0]) != AEGIS_FAULT_MAP_MAGIC) {
+        return AEGIS_ERR_JOURNAL_CORRUPT;
+    }
+    if (get_le16(&in_wire[4]) != (uint16_t)AEGIS_JOURNAL_FORMAT_VERSION) {
+        return AEGIS_ERR_JOURNAL_CORRUPT;
+    }
+    if (get_le16(&in_wire[6]) != (uint16_t)WIRE_PAYLOAD_LEN) {
+        return AEGIS_ERR_JOURNAL_CORRUPT;
+    }
+    if (aegis_crc32c(in_wire, 120U) != get_le32(&in_wire[120])) {
+        return AEGIS_ERR_CRC_MISMATCH;
+    }
+
+    memset(out_map, 0, sizeof(*out_map));
+    out_map->magic = AEGIS_FAULT_MAP_MAGIC;
+    out_map->seq_num = get_le32(&in_wire[8]);
+    out_map->phase = in_wire[12];
+    out_map->sys_state = in_wire[13];
+    memcpy(out_map->block_state, &in_wire[14], AEGIS_NUM_BLOCKS);
+    memcpy(out_map->fail_count, &in_wire[30], AEGIS_NUM_BLOCKS);
+
+    for (uint8_t t = 0U; t < AEGIS_MAX_TASKS; ++t) {
+        size_t base = 46U + ((size_t)t * 16U);
+        aegis_reloc_entry_t *task = &out_map->tasks[t];
+        task->task_id = in_wire[base + 0U];
+        task->priority = in_wire[base + 1U];
+        task->active_block = in_wire[base + 2U];
+        task->backup_block = in_wire[base + 3U];
+        task->mode = in_wire[base + 4U];
+        task->expected_crc32c = get_le32(&in_wire[base + 8U]);
+        task->version = get_le32(&in_wire[base + 12U]);
+    }
+
+    out_map->record_crc32c = aegis_journal_compute_crc(out_map);
+    if (!journal_map_fields_valid(out_map)) {
+        return AEGIS_ERR_JOURNAL_CORRUPT;
+    }
+    return AEGIS_OK;
+}
+
 static int compare_generation(uint32_t a, uint32_t b) {
     uint32_t delta = a - b;
     if (delta == 0U) {
@@ -104,7 +209,16 @@ static bool maps_equal(const aegis_fault_map_t *a, const aegis_fault_map_t *b) {
     return true;
 }
 
-static void read_replica(aegis_sim_hal_t *hal, uint8_t replica,
+static bool slot_bytes_are_blank(const uint8_t wire[AEGIS_JOURNAL_WIRE_BYTES]) {
+    for (size_t i = 0U; i < AEGIS_JOURNAL_WIRE_BYTES; ++i) {
+        if (wire[i] != 0xFFU) {
+            return false;
+        }
+    }
+    return true;
+}
+
+static void read_replica(const aegis_storage_t *storage, uint8_t replica,
                          journal_replica_t *out, bool *any_valid) {
     aegis_fault_map_t records[AEGIS_JOURNAL_SLOTS_PER_REPLICA];
     bool valid[AEGIS_JOURNAL_SLOTS_PER_REPLICA] = { false, false };
@@ -115,8 +229,11 @@ static void read_replica(aegis_sim_hal_t *hal, uint8_t replica,
 
     for (uint8_t s = 0U; s < AEGIS_JOURNAL_SLOTS_PER_REPLICA; ++s) {
         uint8_t physical_slot = replica_slot(replica, s);
-        aegis_err_t err = aegis_hal_fram_read(hal, physical_slot, &records[s]);
-        valid[s] = (err == AEGIS_OK) && aegis_journal_is_valid(&records[s]);
+        uint8_t wire[AEGIS_JOURNAL_WIRE_BYTES];
+        aegis_err_t err = storage->ops->journal_read(storage->ctx, physical_slot, wire, sizeof(wire));
+        if (err == AEGIS_OK) {
+            valid[s] = (aegis_journal_decode_wire(wire, &records[s]) == AEGIS_OK);
+        }
         if (valid[s] && any_valid != NULL) {
             *any_valid = true;
         }
@@ -141,7 +258,7 @@ static void read_replica(aegis_sim_hal_t *hal, uint8_t replica,
     int order = compare_generation(records[0].seq_num, records[1].seq_num);
     if (order == 0) {
         if (!maps_equal(&records[0], &records[1])) {
-            return; /* same generation with conflicting valid content */
+            return;
         }
         out->valid = true;
         out->slot = 0U;
@@ -155,19 +272,19 @@ static void read_replica(aegis_sim_hal_t *hal, uint8_t replica,
         out->slot = 1U;
         out->map = records[1];
     }
-    /* Ambiguous half-range generation difference deliberately fails closed. */
 }
 
-aegis_err_t aegis_journal_load(aegis_sim_hal_t *hal, aegis_fault_map_t *out_map,
-                               uint32_t *healed_slots) {
-    if (hal == NULL || out_map == NULL) {
+aegis_err_t aegis_journal_load_storage(const aegis_storage_t *storage,
+                                       aegis_fault_map_t *out_map,
+                                       uint32_t *healed_slots) {
+    if (storage == NULL || storage->ops == NULL || storage->ops->journal_read == NULL || out_map == NULL) {
         return AEGIS_ERR_INVALID_ARG;
     }
 
     journal_replica_t replicas[AEGIS_TMR_COPIES];
     bool any_valid = false;
     for (uint8_t r = 0U; r < AEGIS_TMR_COPIES; ++r) {
-        read_replica(hal, r, &replicas[r], &any_valid);
+        read_replica(storage, r, &replicas[r], &any_valid);
     }
 
     int winner = -1;
@@ -198,41 +315,51 @@ aegis_err_t aegis_journal_load(aegis_sim_hal_t *hal, aegis_fault_map_t *out_map,
     }
 
     *out_map = replicas[(uint8_t)winner].map;
-    /* Boot is read-only. Damaged replicas are repaired only by a later
-     * committed transaction; silently rewriting them here is not safe. */
     if (healed_slots != NULL) {
         *healed_slots = 0U;
     }
     return AEGIS_OK;
 }
 
-static int choose_inactive_slot(aegis_sim_hal_t *hal, uint8_t replica) {
+static int choose_inactive_slot(const aegis_storage_t *storage, uint8_t replica) {
     journal_replica_t current;
     bool any_valid = false;
-    read_replica(hal, replica, &current, &any_valid);
+    read_replica(storage, replica, &current, &any_valid);
     if (!current.valid) {
         return any_valid ? -1 : 0;
     }
     return (int)(1U - current.slot);
 }
 
-aegis_err_t aegis_journal_commit(aegis_sim_hal_t *hal, aegis_fault_map_t *map) {
-    if (hal == NULL || map == NULL) {
+aegis_err_t aegis_journal_commit_storage(const aegis_storage_t *storage,
+                                         aegis_fault_map_t *map) {
+    if (storage == NULL || storage->ops == NULL ||
+        storage->ops->journal_read == NULL || storage->ops->journal_write == NULL ||
+        map == NULL) {
         return AEGIS_ERR_INVALID_ARG;
     }
 
     aegis_fault_map_t current;
-    aegis_err_t load_err = aegis_journal_load(hal, &current, NULL);
+    aegis_err_t load_err = aegis_journal_load_storage(storage, &current, NULL);
     bool blank = true;
 
     if (load_err == AEGIS_OK) {
         map->seq_num = current.seq_num + 1U;
     } else {
-        /* Blank media is not the same as media containing only corrupt records. */
         for (uint8_t slot = 0U; slot < AEGIS_FRAM_SLOTS; ++slot) {
-            if (hal->fram_slots[slot].initialized) {
-                blank = false;
-                break;
+            if (storage->ops->journal_slot_is_blank != NULL) {
+                bool is_blank = false;
+                if (storage->ops->journal_slot_is_blank(storage->ctx, slot, &is_blank) != AEGIS_OK || !is_blank) {
+                    blank = false;
+                    break;
+                }
+            } else {
+                uint8_t probe[AEGIS_JOURNAL_WIRE_BYTES];
+                if (storage->ops->journal_read(storage->ctx, slot, probe, sizeof(probe)) == AEGIS_OK &&
+                    !slot_bytes_are_blank(probe)) {
+                    blank = false;
+                    break;
+                }
             }
         }
         if (!blank) {
@@ -251,24 +378,33 @@ aegis_err_t aegis_journal_commit(aegis_sim_hal_t *hal, aegis_fault_map_t *map) {
     map->magic = AEGIS_FAULT_MAP_MAGIC;
     map->phase = 1U;
     map->record_crc32c = aegis_journal_compute_crc(map);
-    if (!journal_map_fields_valid(map)) {
-        return AEGIS_ERR_INVALID_ARG;
+
+    uint8_t wire[AEGIS_JOURNAL_WIRE_BYTES];
+    aegis_err_t enc_err = aegis_journal_encode_wire(map, wire);
+    if (enc_err != AEGIS_OK) {
+        return enc_err;
     }
 
     uint8_t committed_replicas = 0U;
     aegis_err_t last_error = AEGIS_ERR_JOURNAL_CORRUPT;
 
     for (uint8_t replica = 0U; replica < AEGIS_TMR_COPIES; ++replica) {
-        int target = choose_inactive_slot(hal, replica);
+        int target = choose_inactive_slot(storage, replica);
         if (target < 0) {
             last_error = AEGIS_ERR_JOURNAL_CORRUPT;
             continue;
         }
 
         uint8_t physical_slot = replica_slot(replica, (uint8_t)target);
-        aegis_err_t err = aegis_hal_fram_write(hal, physical_slot, map);
+        aegis_err_t err = storage->ops->journal_write(storage->ctx, physical_slot, wire, sizeof(wire));
         if (err == AEGIS_OK) {
-            committed_replicas++;
+            uint8_t verify[AEGIS_JOURNAL_WIRE_BYTES];
+            if (storage->ops->journal_read(storage->ctx, physical_slot, verify, sizeof(verify)) == AEGIS_OK &&
+                memcmp(wire, verify, sizeof(wire)) == 0) {
+                committed_replicas++;
+            } else {
+                last_error = AEGIS_ERR_WRITE_VERIFY_FAIL;
+            }
         } else {
             last_error = err;
             if (err == AEGIS_ERR_POWER_CUT) {
@@ -279,3 +415,24 @@ aegis_err_t aegis_journal_commit(aegis_sim_hal_t *hal, aegis_fault_map_t *map) {
 
     return (committed_replicas >= 2U) ? AEGIS_OK : last_error;
 }
+
+#ifndef AEGIS_TARGET_NO_SIM
+aegis_err_t aegis_journal_load(aegis_sim_hal_t *hal, aegis_fault_map_t *out_map,
+                               uint32_t *healed_slots) {
+    aegis_storage_t st;
+    if (hal == NULL) {
+        return AEGIS_ERR_INVALID_ARG;
+    }
+    aegis_sim_hal_bind_storage(hal, &st);
+    return aegis_journal_load_storage(&st, out_map, healed_slots);
+}
+
+aegis_err_t aegis_journal_commit(aegis_sim_hal_t *hal, aegis_fault_map_t *map) {
+    aegis_storage_t st;
+    if (hal == NULL) {
+        return AEGIS_ERR_INVALID_ARG;
+    }
+    aegis_sim_hal_bind_storage(hal, &st);
+    return aegis_journal_commit_storage(&st, map);
+}
+#endif

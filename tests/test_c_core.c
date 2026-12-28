@@ -411,7 +411,8 @@ static void test_journal_seq_num_wraparound(void) {
     seeded.record_crc32c = aegis_journal_compute_crc(&seeded);
     for (uint8_t replica = 0U; replica < AEGIS_TMR_COPIES; ++replica) {
         uint8_t slot = (uint8_t)(replica * AEGIS_JOURNAL_SLOTS_PER_REPLICA);
-        memcpy(eng.hal.fram_slots[slot].raw, &seeded, sizeof(seeded));
+        ASSERT_TRUE(aegis_journal_encode_wire(&seeded, eng.hal.fram_slots[slot].raw) == AEGIS_OK,
+                    "encode seeded wire record");
         eng.hal.fram_slots[slot].initialized = true;
         eng.hal.fram_slots[slot + 1U].initialized = false;
     }

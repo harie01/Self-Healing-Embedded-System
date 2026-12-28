@@ -3,7 +3,25 @@
 #include "aegismem_journal.h"
 #include <string.h>
 
-#define ENGINE_HAL(eng) (((eng)->hal_ref != NULL) ? (eng)->hal_ref : &(eng)->hal)
+static uint64_t storage_time_us(const aegis_engine_t *eng) {
+    if (eng->storage.ops != NULL && eng->storage.ops->get_time_us != NULL) {
+        return eng->storage.ops->get_time_us(eng->storage.ctx);
+    }
+    return 0ULL;
+}
+
+static void storage_add_time_us(aegis_engine_t *eng, uint64_t delta_us) {
+    if (eng->storage.ops != NULL && eng->storage.ops->add_time_us != NULL) {
+        eng->storage.ops->add_time_us(eng->storage.ctx, delta_us);
+    }
+}
+
+static uint32_t storage_erase_count(const aegis_engine_t *eng, uint8_t block_id) {
+    if (eng->storage.ops != NULL && eng->storage.ops->get_erase_count != NULL) {
+        return eng->storage.ops->get_erase_count(eng->storage.ctx, block_id);
+    }
+    return 0U;
+}
 
 static bool valid_engine_mode(aegis_engine_mode_t mode) {
     return mode == AEGIS_MODE_WATCHDOG || mode == AEGIS_MODE_DUAL_BANK ||
@@ -47,6 +65,12 @@ static void generate_deterministic_image(uint32_t seed, uint64_t *out_words) {
     }
 }
 
+uint32_t aegis_engine_default_golden_crc(void) {
+    uint64_t image[AEGIS_BLOCK_WORDS];
+    generate_deterministic_image(0x1000U, image);
+    return compute_words_crc32c(image, AEGIS_BLOCK_WORDS);
+}
+
 static bool is_block_assigned_to_running_task(const aegis_fault_map_t *map, uint8_t block_id) {
     for (uint8_t t = 0U; t < AEGIS_MAX_TASKS; ++t) {
         const aegis_reloc_entry_t *task = &map->tasks[t];
@@ -68,28 +92,24 @@ static aegis_err_t write_and_verify_block(aegis_engine_t *eng, uint8_t block_id,
     aegis_ecc_word_t readback[AEGIS_BLOCK_WORDS];
     uint32_t rb_crc = 0U;
 
+    if (eng->storage.ops == NULL || eng->storage.ops->erase_block == NULL ||
+        eng->storage.ops->write_block == NULL || eng->storage.ops->read_block == NULL) {
+        return AEGIS_ERR_INVALID_ARG;
+    }
+
     encode_block_words(plain, encoded);
 
-    aegis_err_t err = aegis_hal_erase_block(ENGINE_HAL(eng), block_id);
-    if (err == AEGIS_ERR_POWER_CUT) {
-        return AEGIS_ERR_POWER_CUT;
-    }
-    if (err == AEGIS_ERR_WEAR_OUT) {
-        return AEGIS_ERR_WEAR_OUT;
-    }
+    aegis_err_t err = eng->storage.ops->erase_block(eng->storage.ctx, block_id);
     if (err != AEGIS_OK) {
         return err;
     }
 
-    err = aegis_hal_write_block(ENGINE_HAL(eng), block_id, encoded, expected_crc);
-    if (err == AEGIS_ERR_POWER_CUT) {
-        return AEGIS_ERR_POWER_CUT;
-    }
+    err = eng->storage.ops->write_block(eng->storage.ctx, block_id, encoded, expected_crc);
     if (err != AEGIS_OK) {
         return err;
     }
 
-    err = aegis_hal_read_block(ENGINE_HAL(eng), block_id, readback, &rb_crc);
+    err = eng->storage.ops->read_block(eng->storage.ctx, block_id, readback, &rb_crc);
     if (err != AEGIS_OK) {
         return err;
     }
@@ -104,10 +124,6 @@ static aegis_err_t write_and_verify_block(aegis_engine_t *eng, uint8_t block_id,
     return AEGIS_OK;
 }
 
-/*
- * Read recovery data from the persistent backup block. Controller RAM reference
- * arrays are intentionally not used as recovery authority.
- */
 static aegis_err_t read_verified_task_backup(aegis_engine_t *eng, uint8_t task_idx,
                                              uint64_t *out_words) {
     aegis_ecc_word_t encoded[AEGIS_BLOCK_WORDS];
@@ -120,8 +136,8 @@ static aegis_err_t read_verified_task_backup(aegis_engine_t *eng, uint8_t task_i
         return AEGIS_ERR_JOURNAL_CORRUPT;
     }
 
-    aegis_err_t err = aegis_hal_read_block(ENGINE_HAL(eng), task->backup_block,
-                                           encoded, &stored_crc);
+    aegis_err_t err = eng->storage.ops->read_block(eng->storage.ctx, task->backup_block,
+                                                   encoded, &stored_crc);
     if (err != AEGIS_OK) {
         return err;
     }
@@ -150,7 +166,7 @@ static int find_best_free_spare(const aegis_engine_t *eng) {
     for (uint8_t b = 1U; b < AEGIS_NUM_BLOCKS; ++b) {
         if (eng->map.block_state[b] == BLOCK_HEALTHY &&
             !is_block_assigned_to_running_task(&eng->map, b)) {
-            uint32_t ec = ENGINE_HAL(eng)->blocks[b].erase_count;
+            uint32_t ec = storage_erase_count(eng, b);
             if (ec < lowest_erase) {
                 lowest_erase = ec;
                 best_block = (int)b;
@@ -160,7 +176,6 @@ static int find_best_free_spare(const aegis_engine_t *eng) {
     return best_block;
 }
 
-/* Reclaim a healthy block from the lowest-priority running non-critical task */
 static int shed_lowest_priority_task(aegis_engine_t *eng, uint8_t requesting_prio) {
     int victim_task = -1;
     uint8_t worst_prio = requesting_prio;
@@ -185,20 +200,18 @@ static int shed_lowest_priority_task(aegis_engine_t *eng, uint8_t requesting_pri
     return (int)freed_block;
 }
 
-static aegis_err_t engine_factory_init_internal(aegis_engine_t *eng, aegis_engine_mode_t mode,
-                                                aegis_sim_hal_t *persistent_hal, uint32_t block_endurance) {
-    if (eng == NULL || !valid_engine_mode(mode)) {
-        return AEGIS_ERR_INVALID_ARG;
-    }
-    memset(eng, 0, sizeof(*eng));
-    eng->mode = mode;
-    eng->hal_ref = (persistent_hal != NULL) ? persistent_hal : &eng->hal;
-    aegis_hal_init(ENGINE_HAL(eng), block_endurance);
+static aegis_err_t engine_provision_on_storage(aegis_engine_t *eng) {
+    uint64_t image[AEGIS_BLOCK_WORDS];
+    uint32_t crc;
 
     /* Initialize Golden Core in Block 0 */
-    generate_deterministic_image(0x1000U, eng->golden_ref_image);
-    eng->golden_ref_crc = compute_words_crc32c(eng->golden_ref_image, AEGIS_BLOCK_WORDS);
-    aegis_err_t gerr = write_and_verify_block(eng, AEGIS_GOLDEN_BLOCK_ID, eng->golden_ref_image, eng->golden_ref_crc);
+    generate_deterministic_image(0x1000U, image);
+    crc = compute_words_crc32c(image, AEGIS_BLOCK_WORDS);
+    eng->golden_ref_crc = crc;
+#ifndef AEGIS_TARGET_NO_SIM
+    memcpy(eng->golden_ref_image, image, sizeof(image));
+#endif
+    aegis_err_t gerr = write_and_verify_block(eng, AEGIS_GOLDEN_BLOCK_ID, image, crc);
     if (gerr != AEGIS_OK) {
         return gerr;
     }
@@ -222,9 +235,12 @@ static aegis_err_t engine_factory_init_internal(aegis_engine_t *eng, aegis_engin
     };
 
     for (uint8_t t = 0U; t < AEGIS_MAX_TASKS; ++t) {
-        generate_deterministic_image(0x2000U + (uint32_t)t * 17U, eng->task_ref_images[t]);
-        eng->task_ref_crc[t] = compute_words_crc32c(eng->task_ref_images[t], AEGIS_BLOCK_WORDS);
-
+        generate_deterministic_image(0x2000U + (uint32_t)t * 17U, image);
+        crc = compute_words_crc32c(image, AEGIS_BLOCK_WORDS);
+#ifndef AEGIS_TARGET_NO_SIM
+        memcpy(eng->task_ref_images[t], image, sizeof(image));
+        eng->task_ref_crc[t] = crc;
+#endif
         uint8_t act_blk = (uint8_t)(1U + t);
         uint8_t bak_blk = (uint8_t)(5U + t);
 
@@ -233,27 +249,53 @@ static aegis_err_t engine_factory_init_internal(aegis_engine_t *eng, aegis_engin
         eng->map.tasks[t].active_block = act_blk;
         eng->map.tasks[t].backup_block = bak_blk;
         eng->map.tasks[t].mode = TASK_NORMAL;
-        eng->map.tasks[t].expected_crc32c = eng->task_ref_crc[t];
+        eng->map.tasks[t].expected_crc32c = crc;
         eng->map.tasks[t].version = 1U;
 
-        aegis_err_t aerr = write_and_verify_block(eng, act_blk, eng->task_ref_images[t], eng->task_ref_crc[t]);
+        aegis_err_t aerr = write_and_verify_block(eng, act_blk, image, crc);
         if (aerr != AEGIS_OK) {
             return aerr;
         }
-        aegis_err_t berr = write_and_verify_block(eng, bak_blk, eng->task_ref_images[t], eng->task_ref_crc[t]);
+        aegis_err_t berr = write_and_verify_block(eng, bak_blk, image, crc);
         if (berr != AEGIS_OK) {
             return berr;
         }
     }
 
-    /* Reset simulated clock after factory provisioning */
-    ENGINE_HAL(eng)->sim_time_us = 0U;
+    if (eng->storage.ops != NULL && eng->storage.ops->reset_runtime != NULL) {
+        eng->storage.ops->reset_runtime(eng->storage.ctx);
+    }
 
-    aegis_err_t err = aegis_journal_commit(ENGINE_HAL(eng), &eng->map);
+    aegis_err_t err = aegis_journal_commit_storage(&eng->storage, &eng->map);
     if (err == AEGIS_OK) {
         eng->metrics.journal_commits++;
     }
     return err;
+}
+
+aegis_err_t aegis_engine_factory_init_storage(aegis_engine_t *eng, aegis_engine_mode_t mode,
+                                              const aegis_storage_t *storage) {
+    if (eng == NULL || storage == NULL || storage->ops == NULL || !valid_engine_mode(mode)) {
+        return AEGIS_ERR_INVALID_ARG;
+    }
+    memset(eng, 0, sizeof(*eng));
+    eng->mode = mode;
+    eng->storage = *storage;
+    return engine_provision_on_storage(eng);
+}
+
+#ifndef AEGIS_TARGET_NO_SIM
+static aegis_err_t engine_factory_init_internal(aegis_engine_t *eng, aegis_engine_mode_t mode,
+                                                aegis_sim_hal_t *persistent_hal, uint32_t block_endurance) {
+    if (eng == NULL || !valid_engine_mode(mode)) {
+        return AEGIS_ERR_INVALID_ARG;
+    }
+    memset(eng, 0, sizeof(*eng));
+    eng->mode = mode;
+    eng->hal_ref = (persistent_hal != NULL) ? persistent_hal : &eng->hal;
+    aegis_hal_init(eng->hal_ref, block_endurance);
+    aegis_sim_hal_bind_storage(eng->hal_ref, &eng->storage);
+    return engine_provision_on_storage(eng);
 }
 
 aegis_err_t aegis_engine_init(aegis_engine_t *eng, aegis_engine_mode_t mode, uint32_t block_endurance) {
@@ -267,13 +309,14 @@ aegis_err_t aegis_engine_factory_init_with_hal(aegis_engine_t *eng, aegis_engine
     }
     return engine_factory_init_internal(eng, mode, persistent_hal, block_endurance);
 }
+#endif
 
 aegis_err_t aegis_engine_boot_recover(aegis_engine_t *eng) {
-    if (eng == NULL) {
+    if (eng == NULL || eng->storage.ops == NULL) {
         return AEGIS_ERR_INVALID_ARG;
     }
     uint32_t healed = 0U;
-    aegis_err_t err = aegis_journal_load(ENGINE_HAL(eng), &eng->map, &healed);
+    aegis_err_t err = aegis_journal_load_storage(&eng->storage, &eng->map, &healed);
     if (err != AEGIS_OK) {
         eng->metrics.brick_events++;
         eng->map.sys_state = SYS_CRASHED;
@@ -283,7 +326,6 @@ aegis_err_t aegis_engine_boot_recover(aegis_engine_t *eng) {
     return AEGIS_OK;
 }
 
-/* Check a block using raw CRC (Watchdog / Dual-Bank) or SECDED + CRC (AegisMem) */
 static aegis_err_t inspect_task_block(aegis_engine_t *eng, uint8_t task_idx, uint8_t block_id,
                                       bool use_secded, bool *had_single_bit_fix) {
     aegis_ecc_word_t words[AEGIS_BLOCK_WORDS];
@@ -291,14 +333,14 @@ static aegis_err_t inspect_task_block(aegis_engine_t *eng, uint8_t task_idx, uin
     uint32_t stored_crc = 0U;
     *had_single_bit_fix = false;
 
-    aegis_err_t err = aegis_hal_read_block(ENGINE_HAL(eng), block_id, words, &stored_crc);
+    aegis_err_t err = eng->storage.ops->read_block(eng->storage.ctx, block_id, words, &stored_crc);
     if (err != AEGIS_OK) {
         return err;
     }
 
     if (use_secded) {
         for (uint8_t w = 0U; w < AEGIS_BLOCK_WORDS; ++w) {
-            ENGINE_HAL(eng)->sim_time_us += AEGIS_TIMING_SECDED_WORD_US;
+            storage_add_time_us(eng, 2U);
             aegis_ecc_status_t st = aegis_hamming7264_decode(&words[w].data, &words[w].ecc);
             if (st == ECC_CORRECTED_SINGLE) {
                 eng->metrics.secded_single_corrections++;
@@ -315,16 +357,16 @@ static aegis_err_t inspect_task_block(aegis_engine_t *eng, uint8_t task_idx, uin
         }
     }
 
-    ENGINE_HAL(eng)->sim_time_us += AEGIS_TIMING_CRC32C_BLOCK_US;
+    storage_add_time_us(eng, 25U);
     uint32_t calc_crc = compute_words_crc32c(plain, AEGIS_BLOCK_WORDS);
-    if (calc_crc != eng->map.tasks[task_idx].expected_crc32c || stored_crc != eng->map.tasks[task_idx].expected_crc32c) {
+    if (calc_crc != eng->map.tasks[task_idx].expected_crc32c ||
+        stored_crc != eng->map.tasks[task_idx].expected_crc32c) {
         eng->metrics.crc_mismatches++;
         return AEGIS_ERR_CRC_MISMATCH;
     }
     return AEGIS_OK;
 }
 
-/* Persist degradation for non-critical tasks; only critical loss bricks the node. */
 static aegis_err_t handle_unrecoverable_task(aegis_engine_t *eng, uint8_t task_idx,
                                               aegis_err_t cause) {
     aegis_reloc_entry_t *task = &eng->map.tasks[task_idx];
@@ -334,7 +376,7 @@ static aegis_err_t handle_unrecoverable_task(aegis_engine_t *eng, uint8_t task_i
         if (eng->map.sys_state == SYS_NORMAL) {
             eng->map.sys_state = SYS_DEGRADED;
         }
-        aegis_err_t jerr = aegis_journal_commit(ENGINE_HAL(eng), &eng->map);
+        aegis_err_t jerr = aegis_journal_commit_storage(&eng->storage, &eng->map);
         if (jerr == AEGIS_ERR_POWER_CUT) {
             eng->metrics.power_cuts_survived++;
         }
@@ -363,7 +405,6 @@ static aegis_err_t relocate_task_aegismem(aegis_engine_t *eng, uint8_t task_idx)
     while (true) {
         int spare = find_best_free_spare(eng);
         if (spare < 0) {
-            /* No free spare: try shedding lower-priority task if this task is higher priority */
             if (task->priority == TASK_PRIO_CRITICAL) {
                 int reclaimed = shed_lowest_priority_task(eng, task->priority);
                 if (reclaimed >= 0) {
@@ -373,14 +414,13 @@ static aegis_err_t relocate_task_aegismem(aegis_engine_t *eng, uint8_t task_idx)
         }
 
         if (spare < 0) {
-            /* Still no spare available */
             if (task->priority > TASK_PRIO_CRITICAL) {
                 task->mode = TASK_SHED;
                 eng->metrics.tasks_shed++;
                 if (eng->map.sys_state == SYS_NORMAL) {
                     eng->map.sys_state = SYS_DEGRADED;
                 }
-                aegis_err_t jerr = aegis_journal_commit(ENGINE_HAL(eng), &eng->map);
+                aegis_err_t jerr = aegis_journal_commit_storage(&eng->storage, &eng->map);
                 if (jerr == AEGIS_ERR_POWER_CUT) {
                     eng->metrics.power_cuts_survived++;
                 }
@@ -390,14 +430,13 @@ static aegis_err_t relocate_task_aegismem(aegis_engine_t *eng, uint8_t task_idx)
                 eng->metrics.journal_commits++;
                 return AEGIS_OK;
             }
-            /* Critical task has no healthy block anywhere -> Deterministic Golden-Core Safe Mode */
             task->mode = TASK_GOLDEN_FALLBACK;
             task->active_block = AEGIS_GOLDEN_BLOCK_ID;
             if (eng->map.sys_state != SYS_GOLDEN_CORE_SAFE_MODE) {
                 eng->map.sys_state = SYS_GOLDEN_CORE_SAFE_MODE;
                 eng->metrics.golden_core_entries++;
             }
-            aegis_err_t jerr = aegis_journal_commit(ENGINE_HAL(eng), &eng->map);
+            aegis_err_t jerr = aegis_journal_commit_storage(&eng->storage, &eng->map);
             if (jerr == AEGIS_ERR_POWER_CUT) {
                 eng->metrics.power_cuts_survived++;
             }
@@ -409,19 +448,17 @@ static aegis_err_t relocate_task_aegismem(aegis_engine_t *eng, uint8_t task_idx)
         }
 
         uint8_t cand = (uint8_t)spare;
-        /* Atomic Write -> Verify -> Switch: never switch active_block until candidate is 100% verified */
         aegis_err_t werr = write_and_verify_block(eng, cand, recovery_image, recovery_crc);
         if (werr == AEGIS_ERR_POWER_CUT) {
             eng->metrics.power_cuts_survived++;
             return AEGIS_ERR_POWER_CUT;
         }
         if (werr != AEGIS_OK) {
-            /* Candidate spare is secretly dead or worn out! Isolate it and try next spare */
             eng->map.block_state[cand] = BLOCK_DEAD;
             saturate_inc_u8(&eng->map.fail_count[cand]);
             eng->metrics.permanent_blocks_isolated++;
             eng->metrics.relocations_failed_bad_spare++;
-            aegis_err_t jerr = aegis_journal_commit(ENGINE_HAL(eng), &eng->map);
+            aegis_err_t jerr = aegis_journal_commit_storage(&eng->storage, &eng->map);
             if (jerr == AEGIS_ERR_POWER_CUT) {
                 eng->metrics.power_cuts_survived++;
             }
@@ -432,11 +469,10 @@ static aegis_err_t relocate_task_aegismem(aegis_engine_t *eng, uint8_t task_idx)
             continue;
         }
 
-        /* Verification passed! Atomically switch active_block and commit TMR journal */
         task->active_block = cand;
         task->mode = TASK_RELOCATED;
         task->version++;
-        aegis_err_t jerr = aegis_journal_commit(ENGINE_HAL(eng), &eng->map);
+        aegis_err_t jerr = aegis_journal_commit_storage(&eng->storage, &eng->map);
         if (jerr == AEGIS_ERR_POWER_CUT) {
             eng->metrics.power_cuts_survived++;
         }
@@ -449,29 +485,57 @@ static aegis_err_t relocate_task_aegismem(aegis_engine_t *eng, uint8_t task_idx)
     }
 }
 
-aegis_err_t aegis_engine_cold_boot(aegis_engine_t *eng, aegis_engine_mode_t mode,
-                                   aegis_sim_hal_t *persistent_hal) {
-    if (eng == NULL || persistent_hal == NULL || persistent_hal == &eng->hal ||
-        !valid_engine_mode(mode)) {
+static aegis_err_t verify_golden_block_storage(const aegis_storage_t *storage, uint32_t expected_crc) {
+    aegis_ecc_word_t words[AEGIS_BLOCK_WORDS];
+    uint64_t plain[AEGIS_BLOCK_WORDS];
+    uint32_t stored_crc = 0U;
+    aegis_err_t err = storage->ops->read_block(storage->ctx, AEGIS_GOLDEN_BLOCK_ID,
+                                                words, &stored_crc);
+    if (err != AEGIS_OK) {
+        return err;
+    }
+    for (uint8_t i = 0U; i < AEGIS_BLOCK_WORDS; ++i) {
+        aegis_ecc_status_t status = aegis_hamming7264_decode(&words[i].data, &words[i].ecc);
+        if (status == ECC_UNCORRECTABLE_DOUBLE) {
+            return AEGIS_ERR_ECC_DOUBLE_BIT;
+        }
+        plain[i] = words[i].data;
+    }
+    if (stored_crc != expected_crc ||
+        compute_words_crc32c(plain, AEGIS_BLOCK_WORDS) != expected_crc) {
+        return AEGIS_ERR_CRC_MISMATCH;
+    }
+    return AEGIS_OK;
+}
+
+aegis_err_t aegis_engine_cold_boot_storage(aegis_engine_t *eng, aegis_engine_mode_t mode,
+                                           const aegis_storage_t *storage, uint32_t golden_ref_crc) {
+    if (eng == NULL || storage == NULL || storage->ops == NULL || !valid_engine_mode(mode)) {
         return AEGIS_ERR_INVALID_ARG;
     }
 
-    /* Model loss of controller SRAM and HAL runtime state while preserving NVM arrays. */
     memset(eng, 0, sizeof(*eng));
-    persistent_hal->power_cut_countdown = -1;
-    persistent_hal->power_cuts_triggered = 0U;
-    persistent_hal->sim_time_us = 0U;
     eng->mode = mode;
-    eng->hal_ref = persistent_hal;
-    generate_deterministic_image(0x1000U, eng->golden_ref_image);
-    eng->golden_ref_crc = compute_words_crc32c(eng->golden_ref_image, AEGIS_BLOCK_WORDS);
+    eng->storage = *storage;
+    eng->golden_ref_crc = golden_ref_crc;
+
+    if (eng->storage.ops->reset_runtime != NULL) {
+        eng->storage.ops->reset_runtime(eng->storage.ctx);
+    }
 
     aegis_err_t err = aegis_engine_boot_recover(eng);
     if (err != AEGIS_OK || mode != AEGIS_MODE_AEGISMEM) {
         return err;
     }
 
-    /* Resume any transaction interrupted after the old active block was quarantined. */
+    /* Verify the reserved golden data block before accepting normal operation. */
+    err = verify_golden_block_storage(&eng->storage, golden_ref_crc);
+    if (err != AEGIS_OK) {
+        eng->map.sys_state = SYS_CRASHED;
+        eng->metrics.brick_events++;
+        return err;
+    }
+
     for (uint8_t t = 0U; t < AEGIS_MAX_TASKS; ++t) {
         aegis_reloc_entry_t *task = &eng->map.tasks[t];
         if (task->mode == TASK_SHED || task->mode == TASK_GOLDEN_FALLBACK ||
@@ -499,12 +563,11 @@ aegis_err_t aegis_engine_cold_boot(aegis_engine_t *eng, aegis_engine_mode_t mode
             continue;
         }
 
-        /* Quarantine is a one-time durable transition; retries must be idempotent. */
         if (!already_quarantined) {
             eng->map.block_state[failed_block] = BLOCK_DEAD;
             saturate_inc_u8(&eng->map.fail_count[failed_block]);
             eng->metrics.permanent_blocks_isolated++;
-            err = aegis_journal_commit(ENGINE_HAL(eng), &eng->map);
+            err = aegis_journal_commit_storage(&eng->storage, &eng->map);
             if (err != AEGIS_OK) {
                 return err;
             }
@@ -519,8 +582,26 @@ aegis_err_t aegis_engine_cold_boot(aegis_engine_t *eng, aegis_engine_mode_t mode
     return AEGIS_OK;
 }
 
+#ifndef AEGIS_TARGET_NO_SIM
+aegis_err_t aegis_engine_cold_boot(aegis_engine_t *eng, aegis_engine_mode_t mode,
+                                   aegis_sim_hal_t *persistent_hal) {
+    uint64_t gimg[AEGIS_BLOCK_WORDS];
+    aegis_storage_t st;
+    if (eng == NULL || persistent_hal == NULL || persistent_hal == &eng->hal ||
+        !valid_engine_mode(mode)) {
+        return AEGIS_ERR_INVALID_ARG;
+    }
+    generate_deterministic_image(0x1000U, gimg);
+    aegis_sim_hal_bind_storage(persistent_hal, &st);
+    aegis_err_t err = aegis_engine_cold_boot_storage(eng, mode, &st, compute_words_crc32c(gimg, AEGIS_BLOCK_WORDS));
+    eng->hal_ref = persistent_hal;
+    memcpy(eng->golden_ref_image, gimg, sizeof(gimg));
+    return err;
+}
+#endif
+
 aegis_err_t aegis_engine_tick(aegis_engine_t *eng, aegis_telemetry_pkt_t *out_pkt) {
-    if (eng == NULL) {
+    if (eng == NULL || eng->storage.ops == NULL) {
         return AEGIS_ERR_INVALID_ARG;
     }
     eng->metrics.total_ticks++;
@@ -533,17 +614,17 @@ aegis_err_t aegis_engine_tick(aegis_engine_t *eng, aegis_telemetry_pkt_t *out_pk
             continue;
         }
 
-        uint64_t t_start = ENGINE_HAL(eng)->sim_time_us;
+        uint64_t t_start = storage_time_us(eng);
         bool had_secded_fix = false;
         bool use_secded = (eng->mode == AEGIS_MODE_AEGISMEM);
 
         aegis_err_t ierr = inspect_task_block(eng, t, task->active_block, use_secded, &had_secded_fix);
 
         if (ierr == AEGIS_OK && !had_secded_fix) {
-            continue; /* Healthy */
+            continue;
         }
 
-        uint64_t t_detected = ENGINE_HAL(eng)->sim_time_us;
+        uint64_t t_detected = storage_time_us(eng);
         uint64_t detect_us = t_detected - t_start;
         eng->metrics.last_detect_time_us = detect_us;
         eng->metrics.total_detect_time_us += detect_us;
@@ -551,7 +632,6 @@ aegis_err_t aegis_engine_tick(aegis_engine_t *eng, aegis_telemetry_pkt_t *out_pk
         eng->last_fault_block = task->active_block;
 
         if (eng->mode == AEGIS_MODE_WATCHDOG) {
-            /* Standard Watchdog: reboots straight back into the same broken block! */
             eng->metrics.crash_loops++;
             eng->last_fault_type = FAULT_PERMANENT_STUCK_AT;
             if (task->priority == TASK_PRIO_CRITICAL) {
@@ -561,7 +641,6 @@ aegis_err_t aegis_engine_tick(aegis_engine_t *eng, aegis_telemetry_pkt_t *out_pk
         }
 
         if (eng->mode == AEGIS_MODE_DUAL_BANK) {
-            /* Static Dual-Bank A/B: can only fail over once to static backup_block */
             if (task->active_block != task->backup_block) {
                 bool dummy = false;
                 aegis_err_t berr = inspect_task_block(eng, t, task->backup_block, false, &dummy);
@@ -569,14 +648,13 @@ aegis_err_t aegis_engine_tick(aegis_engine_t *eng, aegis_telemetry_pkt_t *out_pk
                     task->active_block = task->backup_block;
                     task->mode = TASK_RELOCATED;
                     eng->metrics.relocations_succeeded++;
-                    uint64_t rec_us = ENGINE_HAL(eng)->sim_time_us - t_detected;
+                    uint64_t rec_us = storage_time_us(eng) - t_detected;
                     eng->metrics.last_recover_time_us = rec_us;
                     eng->metrics.total_recover_time_us += rec_us;
                     eng->metrics.recover_events++;
                     continue;
                 }
             }
-            /* Backup already used or also dead -> crash */
             task->mode = TASK_CRASHED;
             eng->metrics.crash_loops++;
             if (task->priority == TASK_PRIO_CRITICAL) {
@@ -585,13 +663,6 @@ aegis_err_t aegis_engine_tick(aegis_engine_t *eng, aegis_telemetry_pkt_t *out_pk
             continue;
         }
 
-        /*
-         * Recovery is deliberately non-destructive: do not probe the live block
-         * with checkerboard writes and do not rewrite it in place. Verify the
-         * persistent backup, quarantine the suspect block, then relocate from
-         * that verified NVM copy. This trades extra wear for a recoverable
-         * source across interruption during diagnosis and repair.
-         */
         uint64_t verified_backup[AEGIS_BLOCK_WORDS];
         aegis_err_t backup_err = read_verified_task_backup(eng, t, verified_backup);
         if (backup_err != AEGIS_OK) {
@@ -607,7 +678,7 @@ aegis_err_t aegis_engine_tick(aegis_engine_t *eng, aegis_telemetry_pkt_t *out_pk
         saturate_inc_u8(&eng->map.fail_count[task->active_block]);
         eng->metrics.permanent_blocks_isolated++;
 
-        aegis_err_t jerr = aegis_journal_commit(ENGINE_HAL(eng), &eng->map);
+        aegis_err_t jerr = aegis_journal_commit_storage(&eng->storage, &eng->map);
         if (jerr == AEGIS_ERR_POWER_CUT) {
             eng->metrics.power_cuts_survived++;
         }
@@ -624,7 +695,7 @@ aegis_err_t aegis_engine_tick(aegis_engine_t *eng, aegis_telemetry_pkt_t *out_pk
             continue;
         }
 
-        uint64_t rec_us = ENGINE_HAL(eng)->sim_time_us - t_detected;
+        uint64_t rec_us = storage_time_us(eng) - t_detected;
         eng->metrics.last_recover_time_us = rec_us;
         eng->metrics.total_recover_time_us += rec_us;
         eng->metrics.recover_events++;
@@ -633,32 +704,30 @@ aegis_err_t aegis_engine_tick(aegis_engine_t *eng, aegis_telemetry_pkt_t *out_pk
     if (critical_crashed) {
         eng->map.sys_state = SYS_CRASHED;
     } else if (eng->mode == AEGIS_MODE_AEGISMEM && eng->map.sys_state == SYS_GOLDEN_CORE_SAFE_MODE) {
-        /* Actively verify & SECDED-scrub Golden Core (Block 0); never fake telemetry if Block 0 itself fails */
         aegis_ecc_word_t gwords[AEGIS_BLOCK_WORDS];
         uint64_t gplain[AEGIS_BLOCK_WORDS];
         uint32_t gstored_crc = 0U;
-        bool g_had_fix = false;
         bool g_corrupt = false;
 
-        aegis_err_t gerr = aegis_hal_read_block(ENGINE_HAL(eng), AEGIS_GOLDEN_BLOCK_ID, gwords, &gstored_crc);
+        aegis_err_t gerr = eng->storage.ops->read_block(eng->storage.ctx, AEGIS_GOLDEN_BLOCK_ID,
+                                                        gwords, &gstored_crc);
         if (gerr != AEGIS_OK) {
             g_corrupt = true;
         } else {
             for (uint8_t w = 0U; w < AEGIS_BLOCK_WORDS; ++w) {
-                ENGINE_HAL(eng)->sim_time_us += AEGIS_TIMING_SECDED_WORD_US;
+                storage_add_time_us(eng, 2U);
                 aegis_ecc_status_t st = aegis_hamming7264_decode(&gwords[w].data, &gwords[w].ecc);
-                if (st == ECC_CORRECTED_SINGLE) {
-                    eng->metrics.secded_single_corrections++;
-                    g_had_fix = true;
-                } else if (st == ECC_UNCORRECTABLE_DOUBLE) {
+                if (st == ECC_UNCORRECTABLE_DOUBLE) {
                     eng->metrics.secded_double_detections++;
                     g_corrupt = true;
                     break;
+                } else if (st == ECC_CORRECTED_SINGLE) {
+                    eng->metrics.secded_single_corrections++;
                 }
                 gplain[w] = gwords[w].data;
             }
             if (!g_corrupt) {
-                ENGINE_HAL(eng)->sim_time_us += AEGIS_TIMING_CRC32C_BLOCK_US;
+                storage_add_time_us(eng, 25U);
                 uint32_t gcalc = compute_words_crc32c(gplain, AEGIS_BLOCK_WORDS);
                 if (gcalc != eng->golden_ref_crc || gstored_crc != eng->golden_ref_crc) {
                     eng->metrics.crc_mismatches++;
@@ -666,14 +735,6 @@ aegis_err_t aegis_engine_tick(aegis_engine_t *eng, aegis_telemetry_pkt_t *out_pk
                 }
             }
         }
-
-        /*
-         * Golden Core is a read-only execution/recovery anchor. SECDED corrects
-         * a single-bit error in the read buffer; never erase/program the anchor
-         * from volatile RAM as an attempted scrub.
-         */
-        (void)g_had_fix;
-
         if (g_corrupt) {
             eng->map.sys_state = SYS_CRASHED;
         }
@@ -710,7 +771,7 @@ bool aegis_is_telemetry_alive(const aegis_engine_t *eng) {
         return false;
     }
     if (eng->map.sys_state == SYS_GOLDEN_CORE_SAFE_MODE) {
-        return true; /* Golden Core keeps compact emergency telemetry alive */
+        return true;
     }
     return (eng->map.tasks[0].mode == TASK_NORMAL ||
             eng->map.tasks[0].mode == TASK_RELOCATED ||

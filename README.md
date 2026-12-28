@@ -1,149 +1,125 @@
-# AegisMem — self-healing embedded memory prototype
+# AegisMem
 
-AegisMem is an open-source engineering prototype for **EC-02: Self-Healing Embedded Systems When Memory Hardware Fails Permanently**.
+**Self-healing embedded memory prototype**
+EC-02 ? Detect memory faults, preserve a trusted copy, relocate affected tasks, and retain critical telemetry where recovery resources permit.
 
-The goal is simple: when a memory block becomes unreliable, the system should detect it, preserve a trusted copy, move the task to a verified spare, remember what happened across reset, and keep critical telemetry/control alive when non-critical work must be shed.
+AegisMem combines a portable C99 recovery engine, a physical-storage abstraction, an STM32L432KC firmware target, a four-layer KiCad Rev A board, and reproducible host-side fault experiments.
 
-> **Important:** The current implementation is a tested host-side C99/Python simulation. It is not yet target firmware, a PCB, or physical proof of the EC-02 power and reliability requirements.
+> **Project status:** Target firmware cross-builds and host/integration tests exist. The board has not been fabricated or physically validated. This is not yet a production-ready self-healing controller.
 
-## What is implemented
+## Project map
 
-- C99 recovery engine with fixed-size memory and no heap allocation.
-- Hamming(72,64) SECDED per 64-bit word plus CRC32C per block.
-- Persistent backup-first recovery; live data is not overwritten by a checkerboard probe.
-- Three FRAM journal replicas with two alternating slots per replica and exact 2-of-3 quorum.
-- Transaction order: **verify backup → quarantine old block → write/verify spare → commit new mapping**.
-- Cold-boot reconstruction over a caller-owned simulated NVM image.
-- Priority-aware degradation: optional and important tasks can be shed without killing critical telemetry.
-- Golden-Core safe-mode behavior when no normal spare remains.
-- Deterministic stuck-at, transient, wear, torn-write, journal-corruption, and power-cut injection.
-- Independent Python NOR/FRAM crash-consistency model.
-- Reproducible experiment harness with retained raw CSV, JSON, logs, and plots.
-
-## Start here
-
-| Read | Purpose |
+| Area | Location |
 |---|---|
-| [EC-02 acceptance report](docs/ec02-acceptance-report.md) | Requirement traceability, audit findings, acceptance boundary, and limitations |
-| [Architecture](docs/architecture.md) | Recovery state machine and trust boundaries |
-| [Known issues](docs/known-issues.md) | Open defects and evidence ledger |
-| [Verification matrix](docs/verification-matrix.md) | Test and acceptance gates |
-| [Hardware concept](hardware/hardware-architecture.md) | Proposed COTS architecture and unverified hardware plan |
-| [Image sources](docs/hardware-images/SOURCES.md) | Attribution for reference component photographs |
+| Recovery engine, ECC and journal | [c_core/](c_core/) |
+| MCU drivers, STM32L432 startup and linker | [firmware/](firmware/) |
+| Editable KiCad schematic and PCB | [hardware/kicad/aegismem-rev-a/](hardware/kicad/aegismem-rev-a/) |
+| Host model and teaching simulator | [challenge_model/](challenge_model/) and [simulator/](simulator/) |
+| Tests and verification runner | [tests/](tests/) and [scripts/run_all_tests.py](scripts/run_all_tests.py) |
+| Physical HIL procedure and runner | [tools/hil/](tools/hil/) |
+| Experiment source, raw data and plots | [experiments/](experiments/) and [results/](results/) |
+| Architecture | [docs/architecture.md](docs/architecture.md) |
+| Hardware porting | [docs/board-portability.md](docs/board-portability.md) |
+| First-boot provisioning | [docs/first-boot-provisioning.md](docs/first-boot-provisioning.md) |
+| Release gates | [docs/release-readiness.md](docs/release-readiness.md) |
+| Datasheet verification | [docs/hardware/datasheet-verification.md](docs/hardware/datasheet-verification.md) |
 
-## How recovery works
+## Architecture
 
-```text
-active task block
-       |
-       v
-SECDED / CRC / read-failure detection
-       |
-       v
-verify persistent backup
-   | invalid                         | valid
-   v                                 v
-shed optional task or           persist quarantine
-fail closed for critical              |
-                                      v
-                             erase/program spare
-                                      |
-                                      v
-                              read back and verify
-                                      |
-                                      v
-                            commit new active mapping
-                                      |
-                                      v
-                             continue or degrade safely
-```
+~~~text
+Application tasks
+      |
+      v
+C99 recovery engine
+  | ECC / CRC validation
+  | fault classification and quarantine
+  | backup verification
+  | spare selection and relocation
+  | priority-aware degradation
+      |
+      v
+Storage operations interface
+      |                         |
+      v                         v
+Host NOR/FRAM model       Physical storage adapter
+                                  |
+                    +-------------+-------------+
+                    |                           |
+                    v                           v
+              SPI NOR Flash                SPI FRAM journal
+              task blocks                  persistent metadata
 
-The recovery engine never treats controller RAM as the only recovery authority. The simulated journal is the durable authority in the host model. CRC32C and SHA-256 are integrity/content mechanisms; they are **not** authentication.
+STM32L432 board HAL: SPI, GPIO, SysTick, UART and watchdog supervisor
+~~~
 
-## Verified local results
+The engine is separated from MCU registers. The current physical backend is specifically for W25Q16JV-compatible SPI NOR and MB85RS64V SPI FRAM. Porting to another MCU requires a new board HAL, startup/linker setup and peripheral validation.
 
-These results were executed locally on the `challenge` branch and retained in `results/logs/`.
+## Recovery sequence
 
-| Gate | Result |
-|---|---:|
-| Strict C99 build with `-Wall -Wextra -Werror -pedantic -Wshadow -Wconversion` | Passed |
-| C unit/integration tests | **21 passed, 0 failed** |
-| C AddressSanitizer + UndefinedBehaviorSanitizer | **21 passed, 0 failed** |
-| Python reference model and simulator tests | **42 passed, 0 failed** |
-| Compiled C experiment harness | Completed successfully |
-| C line coverage from `build.sh` | 89.85% of 877 lines |
-| `sizeof(aegis_engine_t)` | 20,032 bytes in host build |
-| Fault-map size | 112 bytes |
-| Telemetry packet | 20 bytes |
-| Physical hardware validation | Not performed |
-| Named MCU target firmware | Not built |
+1. Read the active task block.
+2. Check SECDED ECC and CRC32C.
+3. If a fault is detected, verify the persistent backup.
+4. Persist the quarantine decision in the FRAM journal.
+5. Erase and program a spare NOR sector.
+6. Read back and verify the relocated record.
+7. Commit the new mapping.
+8. Continue critical tasks or enter a documented degraded/safe state.
 
-Run the same gates:
+CRC32C and SHA-256 detect accidental corruption or identify content; they do not authenticate data or protect against malicious modification.
 
-```bash
-./build.sh
-python3 -m unittest discover -s tests -v
-make analyze
-python3 experiments/run_experiments.py
-```
+## Rev A hardware
 
-### Simulated evidence, not physical evidence
+The Rev A design is an 80 mm ? 60 mm four-layer PCB built around:
 
-The latest deterministic experiment run contains 3,600 cascading-fault trials, 300 power-cut trials, 400 journal-corruption trials, and 50 wear-out trials. The results are useful for comparing algorithms and finding regressions, but they do **not** prove real power consumption, SPI timing, flash endurance, brownout behavior, radiation tolerance, or field reliability.
+- STM32L432KC MCU.
+- W25Q16JV-compatible 2-MiB SPI NOR.
+- MB85RS64V 8-KiB SPI FRAM.
+- TPS3823 reset/watchdog supervisor.
+- UART, SWD, status LEDs, chip-select isolation links and test points.
 
-![Simulated survival comparison](results/plots/survival_vs_faults.png)
+The current firmware maps 16 dedicated 4-KiB NOR sectors to 16 logical blocks. Each record stores 256 bytes of payload plus 32 bytes of SECDED data and a 4-byte CRC32C. Six 128-byte journal slots consume 768 bytes of FRAM. This is a deliberately small demonstrator layout, not a general flash translation layer.
 
-![Simulated power-loss integrity](results/plots/power_loss_integrity.png)
+**Power warning:** Rev A J3 accepts regulated 3.3 V only. It is an unkeyed input and has no onboard regulator, reverse-polarity protection or input TVS. Use a current-limited supply and verify polarity. Do not apply 5 V.
 
-The raw inputs and generated summaries are available in [results/SUMMARY.md](results/SUMMARY.md), [results/data](results/data), and [results/logs/experiment_run.log](results/logs/experiment_run.log).
+Open the project in KiCad from hardware/kicad/aegismem-rev-a/aegismem-rev-a.kicad_pro.
 
-## Proposed hardware architecture
+Download the focused editable KiCad source package: [AegisMem Rev A KiCad ZIP](releases/aegismem-rev-a-kicad-source.zip).
 
-The proposed COTS design uses an STM32L432KC-class MCU, external SPI NOR for task storage, MB85RS64V SPI FRAM for journal metadata, and a TPS3823 supervisor/watchdog. These are design references, not purchased or validated hardware.
+## Build and test
 
-### Reference component images
+Host tests:
 
-| Component | Role | Reference image | Authoritative source |
-|---|---|---|---|
-| STM32L432KC / NUCLEO-L432KC | MCU and bench platform | ![NUCLEO-L432KC](docs/hardware-images/nucleo-l432kc.jpg) | [ST product page](https://www.st.com/en/microcontrollers-microprocessors/stm32l432kc.html) |
-| Winbond W25Q16JV | External SPI NOR task storage | ![W25Q16JV](docs/hardware-images/w25q16jv.jpg) | [Winbond QSPI NOR family](https://www.winbond.com/hq/product/code-storage-flash-memory/serial-nor-flash/?__locale=en) |
-| Fujitsu MB85RS64V | Persistent journal metadata | ![MB85RS64V](docs/hardware-images/mb85rs64v.jpg) | [MB85RS64V datasheet reference](https://www.fujitsu.com/uk/Images/MB85RS64V.pdf) |
-| Texas Instruments TPS3823 | Reset and watchdog supervision | ![TPS3823](docs/hardware-images/tps3823.jpg) | [TI TPS3823 product page](https://www.ti.com/product/TPS3823) |
+~~~powershell
+python scripts\run_all_tests.py --json-out results\data\local-verification.json
+~~~
 
-The images are reference photographs from distributor/product listings. They do not prove stock, electrical compatibility, assembly, or testing. The exact part suffix, package, voltage, pinout, and datasheet revision must be checked before procurement or PCB release.
+Include KiCad checks when KiCad 10 CLI is installed:
 
-The manufacturer sources currently document that the STM32L432 family provides an 80 MHz Cortex-M4, up to 256 KB Flash, 64 KB SRAM, MPU, BOR, and low-power modes; TI documents the TPS3823 as a 1.6-second watchdog/reset supervisor. The NOR and FRAM geometry and timing must still be implemented and verified in the C HAL before software results are mapped to silicon behavior.
+~~~powershell
+python scripts\run_all_tests.py --with-kicad --json-out results\data\verification-with-kicad.json
+~~~
 
-## Open engineering work
+ARM firmware build uses xPack GNU Arm Embedded GCC and Ninja. See firmware/ and docs/first-boot-provisioning.md for runtime and one-time factory images.
 
-The highest-value next steps are:
+## Evidence
 
-1. Replace the logical C storage HAL with a geometry-accurate W25Q-compatible model: 4 KiB erase sectors, 256-byte page programs, 1-to-0 programming, erase-before-program, busy/status timing, and operation-level power cuts.
-2. Add seeded C/Python differential testing using identical fault traces and compare every state transition.
-3. Add a named STM32 target build, linker/startup layout, protected recovery region, real SPI drivers, watchdog/BOR integration, and a target telemetry path.
-4. Create an editable KiCad project and verify every connection against pinned datasheets.
-5. Build a hardware-in-the-loop test fixture for power interruption, reset, current, SPI timing, and recovery latency.
-6. Add persistent soft-error counters and a target-specific policy for distinguishing transient correction from permanent isolation. The current host engine is intentionally conservative and may quarantine a block after a corrected single-bit event.
-7. Add authenticated update/state provenance if hostile modification or rollback is in scope. CRC32C and SHA-256 alone are insufficient.
+The repository contains deterministic C and Python tests, differential and physical-geometry model tests, seeded fault experiments with raw CSV/JSON and plots, ARM ELF/linker/static stack analysis generated locally, and the editable KiCad schematic/PCB/BOM/pin map.
 
-## Honest acceptance boundary
+All simulation and host-model measurements must be labelled as such. They are not MCU timing, physical power, flash endurance or hardware reliability measurements.
 
-| Capability | Current status |
-|---|---|
-| Permanent-fault relocation in host simulation | Implemented and tested |
-| Cold boot after simulated interrupted relocation | Implemented and tested |
-| Priority-aware degraded operation | Implemented and tested |
-| TMR journal quorum behavior | Implemented and tested in host model |
-| W25Q16JV electrical behavior | Not implemented in C HAL |
-| STM32 firmware | Not implemented |
-| Renode/QEMU execution | Not established |
-| Editable KiCad design | Not available |
-| Measured <=2 W node power | Not measured |
-| Physical power-cut recovery | Not tested |
-| Long-term endurance/reliability | Not demonstrated |
+## Current limitations
 
-No claim of 100% reliability or physical self-healing is made.
+- Physical PCB assembly, power-up, SWD flash and HIL have not been performed.
+- The STM32L432 target is the only implemented MCU target; other boards need ports.
+- The internal .golden_core section is an 80-byte integrity anchor, not an executable recovery bootloader. The current recovery data block is separately stored in reserved NOR sector 0 and protected by a firmware-level write guard, not hardware write protection.
+- First-boot provisioning is explicit and destructive; the normal runtime image fails closed on blank/corrupt media.
+- Exact orderable component suffixes and PCB fabrication capability require confirmation.
+- KiCad reports contain configured exclusions; zero reported violations do not equal complete design sign-off.
 
-## Branch and contribution discipline
+See docs/release-readiness.md for the evidence boundary and remaining release gates.
 
-All current engineering work is on `challenge`. The `main` branch is not modified by this work. Every result should be reproducible from a clean checkout, tied to a commit, and labeled as analytical, simulated, target-built, or physically measured.
+## Repository
+
+[GitHub ? Self-Healing-Embedded-System](https://github.com/harie01/Self-Healing-Embedded-System/tree/challenge)
+
+Work is maintained on challenge. Do not treat a target build or a zero-violation CAD report as physical validation.
