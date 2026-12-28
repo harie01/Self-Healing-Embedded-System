@@ -17,7 +17,7 @@ It combines a portable C99 recovery engine, STM32L432KC firmware and storage dri
 | External NOR | W25Q16RVCNJM, 16 Mbit (2 MiB) |
 | Journal FRAM | MB85RS64T, 64 Kbit (8 KiB) |
 | Supervisor | TPS3828-33 |
-| Carrier PCB | Rev B2-I, 2 layers, 62 × 48 mm |
+| Carrier PCB | Rev B2-J, 2 layers, 62.1 × 48.1 mm |
 | CAD | KiCad 10 |
 | Verification | Host tests, virtual SPI HIL, seeded campaigns, ARM build, KiCad ERC/DRC |
 | Physical status | Not assembled or physically validated |
@@ -73,33 +73,27 @@ Application / managed data
 
 The 80-byte Golden Core is an integrity anchor, not an executable bootloader. The project does not claim to repair arbitrary internal MCU flash.
 
-## Hardware — Rev B2-I
+## Hardware — Rev B2-J
 
 The current carrier is intended to plug into a NUCLEO-L432KC. The NUCLEO supplies the MCU, ST-LINK/debug interface and USB connectivity; the carrier adds external memory and supervision.
 
-**Board:** 62 × 48 mm · 2 copper layers · 31 footprints
+**Board:** 62.1 × 48.1 mm · 2 copper layers · 31 footprints
 
-### PCB renders
+### PCB design files and 3D model
 
-**Top side**
-
-![Rev B2-I top](hardware/kicad/aegismem-nucleo-carrier-rev-b2i/aegismem-rev-b2i-top.png)
-
-**Bottom side**
-
-![Rev B2-I bottom](hardware/kicad/aegismem-nucleo-carrier-rev-b2i/aegismem-rev-b2i-bottom.png)
+The current editable design is Rev B2-J. The release directory contains the STEP assembly, board-layer PDF, Gerbers, drill files, placement data and verification reports.
 
 ### KiCad sources and evidence
 
-- [KiCad project](hardware/kicad/aegismem-nucleo-carrier-rev-b2i/aegismem-nucleo-carrier.kicad_pro)
-- [PCB layout](hardware/kicad/aegismem-nucleo-carrier-rev-b2i/aegismem-nucleo-carrier.kicad_pcb)
-- [Schematic](hardware/kicad/aegismem-nucleo-carrier-rev-b2i/aegismem-nucleo-carrier.kicad_sch)
-- [BOM](hardware/kicad/aegismem-nucleo-carrier-rev-b2i/bom.csv)
-- [Hardware design notes](hardware/kicad/aegismem-nucleo-carrier-rev-b2i/README.md)
-- [ERC report](hardware/kicad/aegismem-nucleo-carrier-rev-b2i/carrier-erc-rev-b2i-2026-12-28.rpt)
-- [DRC report](hardware/kicad/aegismem-nucleo-carrier-rev-b2i/carrier-drc-rev-b2i-2026-12-28.rpt)
-- [Full virtual assembly STEP](hardware/kicad/aegismem-nucleo-carrier-rev-b2i/aegismem-rev-b2i-virtual-assembly.step)
-- [Board-only STEP](hardware/kicad/aegismem-nucleo-carrier-rev-b2i/aegismem-rev-b2i-board-only.step)
+- [KiCad project](hardware/kicad/aegismem-nucleo-carrier-rev-b2j/aegismem-nucleo-carrier.kicad_pro)
+- [PCB layout](hardware/kicad/aegismem-nucleo-carrier-rev-b2j/aegismem-nucleo-carrier.kicad_pcb)
+- [Schematic](hardware/kicad/aegismem-nucleo-carrier-rev-b2j/aegismem-nucleo-carrier.kicad_sch)
+- [BOM](hardware/kicad/aegismem-nucleo-carrier-rev-b2j/bom.csv)
+- [Hardware design notes](hardware/kicad/aegismem-nucleo-carrier-rev-b2j/README.md)
+- [ERC report](hardware/kicad/aegismem-nucleo-carrier-rev-b2j/release/final-erc.rpt)
+- [DRC report](hardware/kicad/aegismem-nucleo-carrier-rev-b2j/release/final-drc.rpt)
+- [Full virtual assembly STEP](hardware/kicad/aegismem-nucleo-carrier-rev-b2j/release/assembly.step)
+- [Board-only STEP](hardware/kicad/aegismem-nucleo-carrier-rev-b2j/release/board-layers.pdf)
 
 STEP exports are CAD representations, not proof of physical mating, assembly tolerances or electrical operation. Verify the exact NUCLEO revision and solder-bridge configuration before fabrication or connection.
 
@@ -111,7 +105,7 @@ STEP exports are CAD representations, not proof of physical mating, assembly tol
 | TPS3828-33 | Reset/watchdog supervision |
 | J1/J2 carrier sockets | NUCLEO connection |
 
-NOR and FRAM share SPI signals and use separate chip-select signals. Rev A and Rev B directories are historical iterations; Rev B2-I is the current carrier reference. Do not mix older BOMs, renders or reports with this revision.
+NOR and FRAM share SPI signals and use separate chip-select signals. Rev A, Rev B2-I and earlier directories are retained as historical revisions. Rev B2-J is the current carrier reference. Do not mix older BOMs, renders or reports with this revision.
 
 ## Firmware and repository layout
 
@@ -138,8 +132,8 @@ Recorded local results, not physical board qualification:
 | Strict C99 core tests | 30/30 passed | Core logic regression |
 | Model-driven virtual SPI HIL | 28/28 passed | Actual drivers/adapter exercised against stateful software device models |
 | ARM firmware build | Passed | STM32L432KC / Cortex-M4 cross-compilation |
-| Rev B2-I ERC | 0 errors, 0 warnings | Schematic rule check |
-| Rev B2-I DRC | 0 violations, 0 unconnected pads, 0 footprint errors | PCB rule check under recorded configuration |
+| Rev B2-J ERC | 0 errors, 0 warnings | Schematic rule check |
+| Rev B2-J DRC | 0 violations, 0 unconnected pads, 0 footprint errors | PCB rule check under recorded configuration |
 | M3 sequential campaign | 4,800 trials / 48 groups | Seeded software campaign, not physical reliability testing |
 | M3 summary/CSV reconciliation | 0 mismatches | Reporting consistency |
 | M3 silent corruption | 0 observed | Within tested campaign only |
@@ -180,8 +174,8 @@ See [stack analysis](results/stack-analysis/README.md) and [stack function CSV](
 
 - [Virtual validation result](results/data/virtual-validation-2026-12-28.json)
 - [Virtual validation suite result](results/data/virtual-validation-suite-2026-12-28.json)
-- [Rev B2-I verification report](docs/final-verification-report-rev-b2i.md)
-- [Rev B2-I hardware readiness](docs/final-hardware-readiness-rev-b2i.md)
+- [Historical Rev B2-I verification report](docs/final-verification-report-rev-b2i.md)
+- [Historical Rev B2-I hardware readiness record](docs/final-hardware-readiness-rev-b2i.md)
 - [Virtual validation addendum](docs/audit/virtual-validation-addendum-2026-12-28.md)
 - [Engineering handover](docs/audit/final-engineering-handover.md)
 
@@ -195,7 +189,7 @@ python scripts\run_all_tests.py --json-out results\data\local-verification.json
 
 The runner builds temporary test executables and executes C/Python and virtual HIL checks. The ARM CMake project targets STM32L432KC; use the ARM GNU toolchain and Ninja setup documented under firmware/. A successful cross-build proves compilation/linking, not target behaviour.
 
-Open the Rev B2-I project using its .kicad_pro file. Dated ERC/DRC reports are stored with the project. Re-run checks after any schematic, footprint, net, track, zone or board-outline change. The runner's optional KiCad switch historically targets the legacy Rev A project; use the Rev B2-I-specific workflow for the current carrier.
+Open the Rev B2-J project using its `.kicad_pro` file. Its release directory contains the current ERC/DRC reports and manufacturing exports. Re-run checks after any schematic, footprint, net, track, zone or board-outline change. The runner's optional KiCad switch historically targets the legacy Rev A project; use the Rev B2-J project-specific workflow for the current carrier.
 
 ## Engineering documents
 
