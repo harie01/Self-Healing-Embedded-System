@@ -103,7 +103,7 @@ def find_kicad_cli() -> Optional[Path]:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Run all AegisMem automated checks.")
-    parser.add_argument("--with-kicad", action="store_true", help="Also run KiCad ERC and DRC on Rev A")
+    parser.add_argument("--with-kicad", action="store_true", help="Also run KiCad ERC and DRC on the current Rev B2-I carrier")
     parser.add_argument("--json-out", type=Path, default=None, help="Optional path to write JSON summary")
     args = parser.parse_args()
 
@@ -224,18 +224,18 @@ def main() -> int:
         if args.with_kicad:
             cli = find_kicad_cli()
             if cli:
-                hw_dir = REPO_ROOT / "hardware" / "kicad" / "aegismem-rev-a"
-                erc_out = tmp_path / "erc-rev-a.rpt"
-                drc_out = tmp_path / "drc-rev-a.rpt"
+                hw_dir = REPO_ROOT / "hardware" / "kicad" / "aegismem-nucleo-carrier-rev-b2i"
+                erc_out = tmp_path / "erc-rev-b2i.rpt"
+                drc_out = tmp_path / "drc-rev-b2i.rpt"
                 results.append(
                     run_step(
-                        "KiCad ERC (Rev A)",
-                        [str(cli), "sch", "erc", "--output", str(erc_out), "--severity-all", str(hw_dir / "aegismem-rev-a.kicad_sch")],
+                        "KiCad ERC (Rev B2-I)",
+                        [str(cli), "sch", "erc", "--output", str(erc_out), "--severity-all", str(hw_dir / "aegismem-nucleo-carrier.kicad_sch")],
                     )
                 )
                 results.append(
                     run_step(
-                        "KiCad DRC (Rev A)",
+                        "KiCad DRC (Rev B2-I)",
                         [
                             str(cli),
                             "pcb",
@@ -246,7 +246,7 @@ def main() -> int:
                             "--units",
                             "mm",
                             "--all-track-errors",
-                            str(hw_dir / "aegismem-rev-a.kicad_pcb"),
+                            str(hw_dir / "aegismem-nucleo-carrier.kicad_pcb"),
                         ],
                     )
                 )
