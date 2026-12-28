@@ -42,7 +42,7 @@ uint32_t aegis_journal_compute_crc(const aegis_fault_map_t *map) {
 
 static bool journal_map_fields_valid(const aegis_fault_map_t *map) {
     if (map == NULL || map->magic != AEGIS_FAULT_MAP_MAGIC || map->phase != 1U ||
-        map->sys_state > SYS_CRASHED || map->block_state[AEGIS_GOLDEN_BLOCK_ID] != BLOCK_GOLDEN) {
+        map->sys_state > SYS_FAIL_CLOSED || map->block_state[AEGIS_GOLDEN_BLOCK_ID] != BLOCK_GOLDEN) {
         return false;
     }
     for (uint8_t b = 1U; b < AEGIS_NUM_BLOCKS; ++b) {
@@ -56,14 +56,11 @@ static bool journal_map_fields_valid(const aegis_fault_map_t *map) {
             task->priority > TASK_PRIO_OPTIONAL || task->active_block >= AEGIS_NUM_BLOCKS ||
             task->backup_block == AEGIS_GOLDEN_BLOCK_ID ||
             task->backup_block >= AEGIS_NUM_BLOCKS ||
-            task->active_block == task->backup_block || task->mode > TASK_CRASHED) {
+            task->active_block == task->backup_block || task->mode > TASK_FAILED_CLOSED) {
             return false;
         }
-        if (task->mode == TASK_GOLDEN_FALLBACK) {
-            if (task->active_block != AEGIS_GOLDEN_BLOCK_ID) {
-                return false;
-            }
-        } else if (task->active_block == AEGIS_GOLDEN_BLOCK_ID) {
+        /* Golden Core is trusted recovery/control storage only; no application task may map to it. */
+        if (task->mode == TASK_GOLDEN_FALLBACK || task->active_block == AEGIS_GOLDEN_BLOCK_ID) {
             return false;
         }
 

@@ -93,6 +93,48 @@ uint32_t aegis_ffi_get_telemetry_pkt_size(void) {
     return (uint32_t)AEGIS_TELEMETRY_PKT_SIZE;
 }
 
+
+/* Host experiment hooks: verify logical task contents against the factory image. */
+int aegis_ffi_verify_task_block(uint8_t task_id, uint8_t block_id) {
+    aegis_ecc_word_t words[AEGIS_BLOCK_WORDS];
+    uint32_t stored_crc = 0U;
+    if (task_id >= AEGIS_MAX_TASKS || block_id >= AEGIS_NUM_BLOCKS ||
+        g_engine.storage.ops == NULL || g_engine.storage.ops->read_block == NULL) {
+        return 0;
+    }
+    if (g_engine.storage.ops->read_block(g_engine.storage.ctx, block_id, words, &stored_crc) != AEGIS_OK ||
+        stored_crc != g_engine.task_ref_crc[task_id]) {
+        return 0;
+    }
+    for (uint8_t w = 0U; w < AEGIS_BLOCK_WORDS; ++w) {
+        /* Compare raw payload bytes: the benchmark must not let its verifier
+         * silently ECC-correct a baseline that does not use SECDED. */
+        if (words[w].data != g_engine.task_ref_images[task_id][w] ||
+            words[w].ecc != aegis_hamming7264_encode(g_engine.task_ref_images[task_id][w])) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
+uint64_t aegis_ffi_get_task_reference_word(uint8_t task_id, uint8_t word_idx) {
+    if (task_id >= AEGIS_MAX_TASKS || word_idx >= AEGIS_BLOCK_WORDS) {
+        return 0ULL;
+    }
+    return g_engine.task_ref_images[task_id][word_idx];
+}
+
+uint32_t aegis_ffi_get_block_erase_count(uint8_t block_id) {
+    if (block_id >= AEGIS_NUM_BLOCKS || g_engine.hal_ref == NULL) {
+        return 0U;
+    }
+    return g_engine.hal_ref->blocks[block_id].erase_count;
+}
+
+uint64_t aegis_ffi_get_sim_time_us(void) {
+    return (g_engine.hal_ref != NULL) ? g_engine.hal_ref->sim_time_us : 0ULL;
+}
+
 #ifdef AEGIS_BUILD_CLI
 int main(void) {
     aegis_telemetry_pkt_t pkt;

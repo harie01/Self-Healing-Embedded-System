@@ -1,4 +1,4 @@
-﻿# Datasheet Verification — AegisMem Rev A
+# Datasheet Verification — AegisMem Rev A
 
 Status: PARTIAL. This is not fabrication sign-off. Facts below are limited to manufacturer material that has been inspected; unresolved suffix/revision details remain open.
 
@@ -41,22 +41,29 @@ Manufacturer sources:
 - https://www.winbond.com/hq/support/documentation/?__locale=en&category=%2F.categories%2Fresources%2Fdatasheet%2F&family=%2Fproduct%2Fcode-storage-flash%2Fqspi-nor%2Findex.html&line=%2Fproduct%2Fcode-storage-flash%2Findex.html&pno=W25Q16JVSSIQ
 - https://www.winbond.com/pdf-c9/w25q16jvssiq.pdf
 
-## U3 — MB85RS64V
+## U3 - MB85RS64V (legacy Rev A) / MB85RS64T (preferred Nucleo prototype)
 
-Source: Fujitsu Semiconductor DS501-00015-5v0-E, dated June 2015.
+The optional Rev A schematic still contains MB85RS64V. The Nucleo prototype BOM selects the active MB85RS64T, orderable SOP-8 part MB85RS64TPNF-G-AME2. RAMXEED currently lists MB85RS64V as NRND and MB85RS64T as an active product.
+
+Sources: RAMXEED MB85RS64T DS501-00051-3v2-E and Fujitsu/RAMXEED MB85RS64V DS501-00015-5v0-E.
 
 Verified:
-- 64 Kbit = 8192 x 8 bits = 8 KiB.
-- SPI modes 0 and 3; maximum SPI frequency 20 MHz; supply 3.0–5.5 V.
-- Pins: 1 CS, 2 SO, 3 WP, 4 GND, 5 SI, 6 SCK, 7 HOLD, 8 VDD.
-- Status register includes WPEN, BP1/BP0 and WEL.
-- WEL is set by WREN and reset after power-on, WRDI, and rising CS after WRSR or WRITE.
+- Both parts are 64 Kbit = 8192 × 8 bits = 8 KiB and use the same SPI command/address model.
+- Both support SPI modes 0 and 3 and use RDID opcode 0x9F.
+- MB85RS64V: 3.0–5.5 V, up to 20 MHz, 10^12 read/write cycles; RDID 04 7F 03 02.
+- MB85RS64T: 1.8–3.6 V, up to 10 MHz, 10^13 read/write cycles; RDID 04 7F 23 03.
+- Both SOP-8 pin assignments: 1 CS, 2 SO, 3 WP, 4 GND, 5 SI, 6 SCK, 7 HOLD, 8 VDD.
+- Firmware now accepts only these two documented 64-Kbit IDs and rejects unknown product IDs.
 
 Open:
-- Verify exact SOP-8 footprint, full status-register protection behavior and RDID bytes against the driver.
+- Confirm the purchased MB85RS64T marking and RDID on physical hardware.
+- Review status-register protection and write-protect pin behavior on the exact device.
+- The optional Rev A schematic/BOM still uses the legacy V variant and must be migrated before any Rev A fabrication review.
 - Confirm six journal slots and serialized record size fit within 8192 bytes.
 
-Manufacturer source:
+Manufacturer sources:
+- https://www.ramxeed.com/assets/images/products/datasheet/FeRAM/s3/MB85RS64T-DS3v2-E.pdf
+- https://www.ramxeed.com/products/feram/feram-products.html
 - https://www.fujitsu.com/uk/Images/MB85RS64V.pdf
 
 ## U4 — TPS3823-33DBVR
@@ -96,10 +103,18 @@ Manufacturer sources:
 |---|---|---|
 | U1 | STM32L432KCU6 | Package pinout and family resources checked; register-level review pending |
 | U2 | W25Q16JV | Family behavior partly checked; exact MPN/revision and protection details open |
-| U3 | MB85RS64V | Datasheet located; exact RDID driver mapping and protection review open |
-| U4 | TPS3823-33DBVR | WDI policy provisionally decided from TI Rev O; timing limits and board reset path need sign-off |
+| U3 | MB85RS64V (Rev A) / MB85RS64T (Nucleo) | Firmware accepts both documented IDs; Nucleo uses active T variant; physical ID/protection verification pending |
+| U4 | TPS3823-33DBVR (Rev A) | Push-pull RESET is isolated from the Nucleo reset button in the custom schematic; Rev A reset-path review remains open |
+| U4-Nucleo | TPS3828-33DBVR | Open-drain RESET selected for shared Nucleo NRST; physical pull-up, reset timing and watchdog margin still require measurement |
 | R14 | Shunt | Not measurable by MCU on Rev A |
 | D1–D3/SW1 | LED/switch | Exact orderable MPNs unspecified |
 | PCB | Rev A | Prototype-only; not approved for fabrication or production |
 
 No hardware fabrication approval is granted.
+
+
+## NUCLEO-L432KC prototype supervisor selection
+
+Use **TPS3828-33DBVR** for the Nucleo prototype. TI specifies an active-low open-drain RESET output, 3.3-V variant, 200-ms reset delay and 1.6-s watchdog timeout. The open-drain output can share the Nucleo NRST line with its on-board reset button, provided the reset line has a valid pull-up. The 5-pin SOT-23 pinout is RESET=1, GND=2, MR=3, WDI=4, VDD=5. TI Rev O section 7.3.4 states that WDI high-impedance generates internal pulses to prevent watchdog reset; add 1 kOhm from WDI to GND when timeout monitoring must remain active through MCU reset/boot. The first firmware service edge must be falling. TI permits MR to be left unconnected or tied to VDD when unused. The open-drain RESET output requires a pull-up; the Nucleo prototype guide specifies a 10 kOhm starting value subject to physical reset-rise and sink-current verification. See [TI TPS3828-33DBVR](https://www.ti.com/product/TPS3828/part-details/TPS3828-33DBVR) and the [TPS382x datasheet](https://www.ti.com/lit/ds/symlink/tps3828.pdf).
+
+Do **not** substitute TPS3823-33DBVR on the Nucleo shared NRST line: TI specifies its RESET output as active-low push-pull, which is not suitable for directly sharing a line that the Nucleo reset button also drives low. The optional custom Rev A schematic currently uses TPS3823-33DBVR differently: its SW1 button drives the supervisor's MR input, while the supervisor RESET output alone drives MCU NRST. That Rev A arrangement is separate from the Nucleo wiring and still requires its own design review.

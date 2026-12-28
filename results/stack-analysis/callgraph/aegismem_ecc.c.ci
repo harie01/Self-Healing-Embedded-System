@@ -1,0 +1,5 @@
+graph: { title: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/c_core/src/aegismem_ecc.c"
+node: { title: "aegis_crc32c" label: "aegis_crc32c\nD:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/c_core/src/aegismem_ecc.c:3:10\n4 bytes (static)" }
+node: { title: "aegis_hamming7264_encode" label: "aegis_hamming7264_encode\nD:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/c_core/src/aegismem_ecc.c:81:9\n16 bytes (static)" }
+node: { title: "aegis_hamming7264_decode" label: "aegis_hamming7264_decode\nD:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/c_core/src/aegismem_ecc.c:97:20\n32 bytes (static)" }
+}

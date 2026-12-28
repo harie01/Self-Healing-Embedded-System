@@ -1,0 +1,16 @@
+graph: { title: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/aegismem_boot.c"
+node: { title: "aegis_boot_meta_init" label: "aegis_boot_meta_init\nD:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/aegismem_boot.c:25:6\n0 bytes (static)" }
+node: { title: "aegis_boot_encode_wire" label: "aegis_boot_encode_wire\nD:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/aegismem_boot.c:41:6\n24 bytes (static)" }
+node: { title: "memset" label: "__builtin_memset\n<built-in>" shape : ellipse }
+edge: { sourcename: "aegis_boot_encode_wire" targetname: "memset" }
+node: { title: "aegis_crc32c" label: "aegis_crc32c\nD:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/c_core/include/aegismem_ecc.h:7:10" shape : ellipse }
+edge: { sourcename: "aegis_boot_encode_wire" targetname: "aegis_crc32c" label: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/aegismem_boot.c:62:11" }
+node: { title: "aegis_boot_decode_wire" label: "aegis_boot_decode_wire\nD:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/aegismem_boot.c:67:6\n16 bytes (static)" }
+edge: { sourcename: "aegis_boot_decode_wire" targetname: "aegis_crc32c" label: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/aegismem_boot.c:73:9" }
+node: { title: "aegis_boot_select_newest" label: "aegis_boot_select_newest\nD:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/aegismem_boot.c:97:6\n88 bytes (static)" }
+edge: { sourcename: "aegis_boot_select_newest" targetname: "aegis_boot_decode_wire" label: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/aegismem_boot.c:101:15" }
+edge: { sourcename: "aegis_boot_select_newest" targetname: "aegis_boot_decode_wire" label: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/aegismem_boot.c:102:15" }
+node: { title: "aegis_boot_stage_update" label: "aegis_boot_stage_update\nD:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/aegismem_boot.c:118:6\n4 bytes (static)" }
+node: { title: "aegis_boot_step" label: "aegis_boot_step\nD:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/aegismem_boot.c:144:23\n0 bytes (static)" }
+node: { title: "aegis_boot_confirm" label: "aegis_boot_confirm\nD:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/aegismem_boot.c:167:6\n0 bytes (static)" }
+}

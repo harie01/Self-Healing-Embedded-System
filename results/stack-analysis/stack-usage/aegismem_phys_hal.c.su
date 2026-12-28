@@ -1,0 +1,12 @@
+D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/aegismem_phys_hal.c:191:20:phys_journal_read_op	8	static
+D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/aegismem_phys_hal.c:182:20:phys_erase_block_op	8	static
+D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/aegismem_phys_hal.c:59:6:aegis_phys_hal_init	0	static
+D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/aegismem_phys_hal.c:68:13:aegis_phys_hal_read_block	328	static
+D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/aegismem_phys_hal.c:177:20:phys_read_block_op	0	static
+D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/aegismem_phys_hal.c:85:13:aegis_phys_hal_erase_block	8	static
+D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/aegismem_phys_hal.c:99:13:aegis_phys_hal_write_block	632	static
+D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/aegismem_phys_hal.c:186:20:phys_write_block_op	0	static
+D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/aegismem_phys_hal.c:143:13:aegis_phys_hal_journal_read	8	static
+D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/aegismem_phys_hal.c:155:13:aegis_phys_hal_journal_write	152	static
+D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/aegismem_phys_hal.c:195:20:phys_journal_write_op	0	static
+D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/aegismem_phys_hal.c:212:6:aegis_phys_hal_bind_storage	0	static

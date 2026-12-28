@@ -1,0 +1,25 @@
+graph: { title: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/mb85rs64v.c"
+node: { title: "mb85rs64v_init" label: "mb85rs64v_init\nD:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/mb85rs64v.c:11:13\n8 bytes (static)" }
+node: { title: "__indirect_call" label: "Indirect Call Placeholder" shape : ellipse }
+edge: { sourcename: "mb85rs64v_init" targetname: "__indirect_call" label: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/mb85rs64v.c:8:5" }
+node: { title: "mb85rs64v_read_id" label: "mb85rs64v_read_id\nD:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/mb85rs64v.c:22:13\n40 bytes (static)" }
+edge: { sourcename: "mb85rs64v_read_id" targetname: "__indirect_call" label: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/mb85rs64v.c:4:5" }
+edge: { sourcename: "mb85rs64v_read_id" targetname: "__indirect_call" label: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/mb85rs64v.c:30:10" }
+edge: { sourcename: "mb85rs64v_read_id" targetname: "__indirect_call" label: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/mb85rs64v.c:8:5" }
+node: { title: "mb85rs64v_is_supported_id" label: "mb85rs64v_is_supported_id\nD:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/mb85rs64v.c:42:6\n0 bytes (static)" }
+node: { title: "mb85rs64v_write_enable" label: "mb85rs64v_write_enable\nD:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/mb85rs64v.c:50:13\n24 bytes (static)" }
+edge: { sourcename: "mb85rs64v_write_enable" targetname: "__indirect_call" label: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/mb85rs64v.c:4:5" }
+edge: { sourcename: "mb85rs64v_write_enable" targetname: "__indirect_call" label: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/mb85rs64v.c:57:10" }
+edge: { sourcename: "mb85rs64v_write_enable" targetname: "__indirect_call" label: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/mb85rs64v.c:8:5" }
+node: { title: "mb85rs64v_read" label: "mb85rs64v_read\nD:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/mb85rs64v.c:62:13\n32 bytes (static)" }
+edge: { sourcename: "mb85rs64v_read" targetname: "__indirect_call" label: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/mb85rs64v.c:4:5" }
+edge: { sourcename: "mb85rs64v_read" targetname: "__indirect_call" label: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/mb85rs64v.c:76:10" }
+edge: { sourcename: "mb85rs64v_read" targetname: "__indirect_call" label: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/mb85rs64v.c:78:14" }
+edge: { sourcename: "mb85rs64v_read" targetname: "__indirect_call" label: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/mb85rs64v.c:8:5" }
+node: { title: "mb85rs64v_write" label: "mb85rs64v_write\nD:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/mb85rs64v.c:84:13\n32 bytes (static)" }
+edge: { sourcename: "mb85rs64v_write" targetname: "mb85rs64v_write_enable" label: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/mb85rs64v.c:93:10" }
+edge: { sourcename: "mb85rs64v_write" targetname: "__indirect_call" label: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/mb85rs64v.c:4:5" }
+edge: { sourcename: "mb85rs64v_write" targetname: "__indirect_call" label: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/mb85rs64v.c:102:10" }
+edge: { sourcename: "mb85rs64v_write" targetname: "__indirect_call" label: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/mb85rs64v.c:104:14" }
+edge: { sourcename: "mb85rs64v_write" targetname: "__indirect_call" label: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/mb85rs64v.c:8:5" }
+}

@@ -393,6 +393,17 @@ static aegis_err_t handle_unrecoverable_task(aegis_engine_t *eng, uint8_t task_i
     return cause;
 }
 
+/* Fail-closed transition for critical application data with no verified spare left.
+ * The task stops serving data. Its persistent metadata (backup mapping, expected CRC, version)
+ * and its last known location are preserved for diagnosis. It is never remapped to Golden Core.
+ * The state is sticky: only fresh provisioning or cold re-initialisation may clear it. */
+static void fail_closed_task(aegis_engine_t *eng, uint8_t task_idx) {
+    eng->map.tasks[task_idx].mode = TASK_FAILED_CLOSED;
+    if (eng->map.sys_state != SYS_CRASHED) {
+        eng->map.sys_state = SYS_FAIL_CLOSED;
+    }
+}
+
 static aegis_err_t relocate_task_aegismem(aegis_engine_t *eng, uint8_t task_idx) {
     aegis_reloc_entry_t *task = &eng->map.tasks[task_idx];
     uint64_t recovery_image[AEGIS_BLOCK_WORDS];
@@ -430,12 +441,10 @@ static aegis_err_t relocate_task_aegismem(aegis_engine_t *eng, uint8_t task_idx)
                 eng->metrics.journal_commits++;
                 return AEGIS_OK;
             }
-            task->mode = TASK_GOLDEN_FALLBACK;
-            task->active_block = AEGIS_GOLDEN_BLOCK_ID;
-            if (eng->map.sys_state != SYS_GOLDEN_CORE_SAFE_MODE) {
-                eng->map.sys_state = SYS_GOLDEN_CORE_SAFE_MODE;
-                eng->metrics.golden_core_entries++;
-            }
+            /* No verified spare remains for critical application data: fail closed explicitly.
+             * Golden Core is never used as application data. The failure is persisted, so a
+             * restart cannot silently undo it. */
+            fail_closed_task(eng, task_idx);
             aegis_err_t jerr = aegis_journal_commit_storage(&eng->storage, &eng->map);
             if (jerr == AEGIS_ERR_POWER_CUT) {
                 eng->metrics.power_cuts_survived++;
@@ -444,7 +453,7 @@ static aegis_err_t relocate_task_aegismem(aegis_engine_t *eng, uint8_t task_idx)
                 return jerr;
             }
             eng->metrics.journal_commits++;
-            return AEGIS_OK;
+            return AEGIS_ERR_NO_SPARE;
         }
 
         uint8_t cand = (uint8_t)spare;
@@ -536,10 +545,12 @@ aegis_err_t aegis_engine_cold_boot_storage(aegis_engine_t *eng, aegis_engine_mod
         return err;
     }
 
+    aegis_err_t boot_err = AEGIS_OK; /* explicit NO_SPARE is reported after every task is checked */
     for (uint8_t t = 0U; t < AEGIS_MAX_TASKS; ++t) {
         aegis_reloc_entry_t *task = &eng->map.tasks[t];
         if (task->mode == TASK_SHED || task->mode == TASK_GOLDEN_FALLBACK ||
-            task->mode == TASK_CRASHED) {
+            task->mode == TASK_CRASHED ||
+            task->mode == TASK_FAILED_CLOSED) {
             continue;
         }
         if (task->active_block == AEGIS_GOLDEN_BLOCK_ID ||
@@ -575,11 +586,17 @@ aegis_err_t aegis_engine_cold_boot_storage(aegis_engine_t *eng, aegis_engine_mod
         }
 
         err = relocate_task_aegismem(eng, t);
+        if (err == AEGIS_ERR_NO_SPARE) {
+            if (boot_err == AEGIS_OK) {
+                boot_err = err;
+            }
+            continue;
+        }
         if (err != AEGIS_OK) {
             return err;
         }
     }
-    return AEGIS_OK;
+    return boot_err;
 }
 
 #ifndef AEGIS_TARGET_NO_SIM
@@ -607,10 +624,11 @@ aegis_err_t aegis_engine_tick(aegis_engine_t *eng, aegis_telemetry_pkt_t *out_pk
     eng->metrics.total_ticks++;
 
     bool critical_crashed = false;
+    aegis_err_t tick_err = AEGIS_OK;
 
     for (uint8_t t = 0U; t < AEGIS_MAX_TASKS; ++t) {
         aegis_reloc_entry_t *task = &eng->map.tasks[t];
-        if (task->mode == TASK_SHED || task->mode == TASK_GOLDEN_FALLBACK) {
+        if (task->mode == TASK_SHED || task->mode == TASK_FAILED_CLOSED || task->mode == TASK_GOLDEN_FALLBACK) {
             continue;
         }
 
@@ -688,6 +706,13 @@ aegis_err_t aegis_engine_tick(aegis_engine_t *eng, aegis_telemetry_pkt_t *out_pk
         eng->metrics.journal_commits++;
 
         aegis_err_t rel_err = relocate_task_aegismem(eng, t);
+        if (rel_err == AEGIS_ERR_NO_SPARE) {
+            /* Explicit recovery failure: keep serving other tasks and report it after telemetry. */
+            if (tick_err == AEGIS_OK) {
+                tick_err = rel_err;
+            }
+            continue;
+        }
         if (rel_err != AEGIS_OK) {
             return rel_err;
         }
@@ -703,7 +728,8 @@ aegis_err_t aegis_engine_tick(aegis_engine_t *eng, aegis_telemetry_pkt_t *out_pk
 
     if (critical_crashed) {
         eng->map.sys_state = SYS_CRASHED;
-    } else if (eng->mode == AEGIS_MODE_AEGISMEM && eng->map.sys_state == SYS_GOLDEN_CORE_SAFE_MODE) {
+    } else if (eng->mode == AEGIS_MODE_AEGISMEM &&
+               (eng->map.sys_state == SYS_GOLDEN_CORE_SAFE_MODE || eng->map.sys_state == SYS_FAIL_CLOSED)) {
         aegis_ecc_word_t gwords[AEGIS_BLOCK_WORDS];
         uint64_t gplain[AEGIS_BLOCK_WORDS];
         uint32_t gstored_crc = 0U;
@@ -747,7 +773,12 @@ aegis_err_t aegis_engine_tick(aegis_engine_t *eng, aegis_telemetry_pkt_t *out_pk
         }
     }
 
-    return AEGIS_OK;
+    /* While critical data is fail-closed every tick reports it explicitly, so the failure can
+     * never be mistaken for a successful recovery by a caller that only checks the return code. */
+    if (eng->map.sys_state == SYS_FAIL_CLOSED && tick_err == AEGIS_OK) {
+        tick_err = AEGIS_ERR_NO_SPARE;
+    }
+    return tick_err;
 }
 
 uint8_t aegis_count_blocks_in_state(const aegis_engine_t *eng, aegis_block_state_t state) {
@@ -770,12 +801,12 @@ bool aegis_is_telemetry_alive(const aegis_engine_t *eng) {
     if (eng->map.sys_state == SYS_CRASHED) {
         return false;
     }
-    if (eng->map.sys_state == SYS_GOLDEN_CORE_SAFE_MODE) {
+    if (eng->map.sys_state == SYS_GOLDEN_CORE_SAFE_MODE || eng->map.sys_state == SYS_FAIL_CLOSED) {
+        /* Diagnostics stay up with an explicit state. Data validity is reported separately. */
         return true;
     }
     return (eng->map.tasks[0].mode == TASK_NORMAL ||
-            eng->map.tasks[0].mode == TASK_RELOCATED ||
-            eng->map.tasks[0].mode == TASK_GOLDEN_FALLBACK);
+            eng->map.tasks[0].mode == TASK_RELOCATED);
 }
 
 aegis_err_t aegis_encode_telemetry(aegis_engine_t *eng, aegis_telemetry_pkt_t *out_pkt) {

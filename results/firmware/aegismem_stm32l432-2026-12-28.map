@@ -1,0 +1,895 @@
+Archive member included to satisfy reference by file (symbol)
+
+D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-atexit.o)
+                              D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard/crt0.o (atexit)
+D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-exit.o)
+                              D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard/crt0.o (exit)
+D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-findfp.o)
+                              D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-exit.o) (__stdio_exit_handler)
+D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-fwalk.o)
+                              D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-findfp.o) (_fwalk_sglue)
+D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-stdio.o)
+                              D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-findfp.o) (__sread)
+D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-memcmp.o)
+                              CMakeFiles/aegismem_stm32l432.elf.dir/src/aegismem_phys_hal.c.obj (memcmp)
+D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-memset.o)
+                              D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard/crt0.o (memset)
+D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-closer.o)
+                              D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-stdio.o) (_close_r)
+D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-reent.o)
+                              D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-closer.o) (errno)
+D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-impure.o)
+                              D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-reent.o) (_impure_ptr)
+D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-lseekr.o)
+                              D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-stdio.o) (_lseek_r)
+D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-readr.o)
+                              D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-stdio.o) (_read_r)
+D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-writer.o)
+                              D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-stdio.o) (_write_r)
+D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-init.o)
+                              D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard/crt0.o (__libc_init_array)
+D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-fini.o)
+                              D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard/crt0.o (__libc_fini_array)
+D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-lock.o)
+                              D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-findfp.o) (__retarget_lock_init_recursive)
+D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-memcpy-stub.o)
+                              CMakeFiles/aegismem_stm32l432.elf.dir/src/startup_stm32l432kc.c.obj (memcpy)
+D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-strlen.o)
+                              CMakeFiles/aegismem_stm32l432.elf.dir/src/uart_diag.c.obj (strlen)
+D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-__atexit.o)
+                              D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-atexit.o) (__register_exitproc)
+D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-__call_atexit.o)
+                              D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-__atexit.o) (__call_exitprocs)
+D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-freer.o)
+                              D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-reent.o) (_free_r)
+D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-mallocr.o)
+                              D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-findfp.o) (_malloc_r)
+D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-mlock.o)
+                              D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-freer.o) (__malloc_lock)
+D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-fflush.o)
+                              D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-findfp.o) (_fflush_r)
+D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-sbrkr.o)
+                              D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-mallocr.o) (_sbrk_r)
+
+Discarded input sections
+
+ .text          0x00000000        0x0 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/thumb/v7e-m+fp/hard/crti.o
+ .data          0x00000000        0x0 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/thumb/v7e-m+fp/hard/crti.o
+ .bss           0x00000000        0x0 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/thumb/v7e-m+fp/hard/crti.o
+ .text          0x00000000        0x0 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/thumb/v7e-m+fp/hard/crtbegin.o
+ .data          0x00000000        0x0 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/thumb/v7e-m+fp/hard/crtbegin.o
+ .bss           0x00000000        0x0 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/thumb/v7e-m+fp/hard/crtbegin.o
+ .rodata.all_implied_fbits
+                0x00000000       0x24 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/thumb/v7e-m+fp/hard/crtbegin.o
+ .init_array    0x00000000        0x4 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/thumb/v7e-m+fp/hard/crtbegin.o
+ .fini_array    0x00000000        0x4 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/thumb/v7e-m+fp/hard/crtbegin.o
+ .eh_frame      0x00000000        0x0 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/thumb/v7e-m+fp/hard/crtbegin.o
+ .data.__dso_handle
+                0x00000000        0x4 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/thumb/v7e-m+fp/hard/crtbegin.o
+ .text.__do_global_dtors_aux
+                0x00000000       0x28 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/thumb/v7e-m+fp/hard/crtbegin.o
+ .text.frame_dummy
+                0x00000000       0x1c D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/thumb/v7e-m+fp/hard/crtbegin.o
+ .bss.completed.1
+                0x00000000        0x1 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/thumb/v7e-m+fp/hard/crtbegin.o
+ .bss.object.0  0x00000000       0x18 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/thumb/v7e-m+fp/hard/crtbegin.o
+ .comment       0x00000000       0x3a D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/thumb/v7e-m+fp/hard/crtbegin.o
+ .ARM.attributes
+                0x00000000       0x34 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/thumb/v7e-m+fp/hard/crtbegin.o
+ .text          0x00000000       0x70 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard/crt0.o
+ .data          0x00000000        0x0 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard/crt0.o
+ .bss           0x00000000        0x0 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard/crt0.o
+ .ARM.extab     0x00000000        0x0 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard/crt0.o
+ .ARM.exidx     0x00000000       0x10 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard/crt0.o
+ .ARM.attributes
+                0x00000000       0x20 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard/crt0.o
+ .text          0x00000000        0x0 CMakeFiles/aegismem_stm32l432.elf.dir/src/startup_stm32l432kc.c.obj
+ .data          0x00000000        0x0 CMakeFiles/aegismem_stm32l432.elf.dir/src/startup_stm32l432kc.c.obj
+ .bss           0x00000000        0x0 CMakeFiles/aegismem_stm32l432.elf.dir/src/startup_stm32l432kc.c.obj
+ .text          0x00000000        0x0 CMakeFiles/aegismem_stm32l432.elf.dir/src/main.c.obj
+ .data          0x00000000        0x0 CMakeFiles/aegismem_stm32l432.elf.dir/src/main.c.obj
+ .bss           0x00000000        0x0 CMakeFiles/aegismem_stm32l432.elf.dir/src/main.c.obj
+ .text          0x00000000        0x0 CMakeFiles/aegismem_stm32l432.elf.dir/src/w25q16jv.c.obj
+ .data          0x00000000        0x0 CMakeFiles/aegismem_stm32l432.elf.dir/src/w25q16jv.c.obj
+ .bss           0x00000000        0x0 CMakeFiles/aegismem_stm32l432.elf.dir/src/w25q16jv.c.obj
+ .text          0x00000000        0x0 CMakeFiles/aegismem_stm32l432.elf.dir/src/mb85rs64v.c.obj
+ .data          0x00000000        0x0 CMakeFiles/aegismem_stm32l432.elf.dir/src/mb85rs64v.c.obj
+ .bss           0x00000000        0x0 CMakeFiles/aegismem_stm32l432.elf.dir/src/mb85rs64v.c.obj
+ .text          0x00000000        0x0 CMakeFiles/aegismem_stm32l432.elf.dir/src/watchdog.c.obj
+ .data          0x00000000        0x0 CMakeFiles/aegismem_stm32l432.elf.dir/src/watchdog.c.obj
+ .bss           0x00000000        0x0 CMakeFiles/aegismem_stm32l432.elf.dir/src/watchdog.c.obj
+ .text          0x00000000        0x0 CMakeFiles/aegismem_stm32l432.elf.dir/src/uart_diag.c.obj
+ .data          0x00000000        0x0 CMakeFiles/aegismem_stm32l432.elf.dir/src/uart_diag.c.obj
+ .bss           0x00000000        0x0 CMakeFiles/aegismem_stm32l432.elf.dir/src/uart_diag.c.obj
+ .text          0x00000000        0x0 CMakeFiles/aegismem_stm32l432.elf.dir/src/env_monitor.c.obj
+ .data          0x00000000        0x0 CMakeFiles/aegismem_stm32l432.elf.dir/src/env_monitor.c.obj
+ .bss           0x00000000        0x0 CMakeFiles/aegismem_stm32l432.elf.dir/src/env_monitor.c.obj
+ .text          0x00000000        0x0 CMakeFiles/aegismem_stm32l432.elf.dir/src/aegismem_phys_hal.c.obj
+ .data          0x00000000        0x0 CMakeFiles/aegismem_stm32l432.elf.dir/src/aegismem_phys_hal.c.obj
+ .bss           0x00000000        0x0 CMakeFiles/aegismem_stm32l432.elf.dir/src/aegismem_phys_hal.c.obj
+ .text.aegis_phys_hal_erase_block
+                0x00000000       0x40 CMakeFiles/aegismem_stm32l432.elf.dir/src/aegismem_phys_hal.c.obj
+ .text.aegis_phys_hal_journal_read
+                0x00000000       0x38 CMakeFiles/aegismem_stm32l432.elf.dir/src/aegismem_phys_hal.c.obj
+ .text          0x00000000        0x0 CMakeFiles/aegismem_stm32l432.elf.dir/src/system_stm32l432.c.obj
+ .data          0x00000000        0x0 CMakeFiles/aegismem_stm32l432.elf.dir/src/system_stm32l432.c.obj
+ .bss           0x00000000        0x0 CMakeFiles/aegismem_stm32l432.elf.dir/src/system_stm32l432.c.obj
+ .text.stm32l432_get_sysclk_hz
+                0x00000000        0x8 CMakeFiles/aegismem_stm32l432.elf.dir/src/system_stm32l432.c.obj
+ .text          0x00000000        0x0 CMakeFiles/aegismem_stm32l432.elf.dir/src/golden_core_image.c.obj
+ .data          0x00000000        0x0 CMakeFiles/aegismem_stm32l432.elf.dir/src/golden_core_image.c.obj
+ .bss           0x00000000        0x0 CMakeFiles/aegismem_stm32l432.elf.dir/src/golden_core_image.c.obj
+ .text.aegis_golden_core_compute_crc
+                0x00000000        0xc CMakeFiles/aegismem_stm32l432.elf.dir/src/golden_core_image.c.obj
+ .text          0x00000000        0x0 CMakeFiles/aegismem_stm32l432.elf.dir/src/aegismem_boot.c.obj
+ .data          0x00000000        0x0 CMakeFiles/aegismem_stm32l432.elf.dir/src/aegismem_boot.c.obj
+ .bss           0x00000000        0x0 CMakeFiles/aegismem_stm32l432.elf.dir/src/aegismem_boot.c.obj
+ .text.aegis_boot_meta_init
+                0x00000000       0x2c CMakeFiles/aegismem_stm32l432.elf.dir/src/aegismem_boot.c.obj
+ .text.aegis_boot_encode_wire
+                0x00000000       0xbc CMakeFiles/aegismem_stm32l432.elf.dir/src/aegismem_boot.c.obj
+ .text.aegis_boot_decode_wire
+                0x00000000       0x8c CMakeFiles/aegismem_stm32l432.elf.dir/src/aegismem_boot.c.obj
+ .text.aegis_boot_select_newest
+                0x00000000       0x54 CMakeFiles/aegismem_stm32l432.elf.dir/src/aegismem_boot.c.obj
+ .text.aegis_boot_stage_update
+                0x00000000       0x48 CMakeFiles/aegismem_stm32l432.elf.dir/src/aegismem_boot.c.obj
+ .text.aegis_boot_step
+                0x00000000       0x4c CMakeFiles/aegismem_stm32l432.elf.dir/src/aegismem_boot.c.obj
+ .text.aegis_boot_confirm
+                0x00000000       0x14 CMakeFiles/aegismem_stm32l432.elf.dir/src/aegismem_boot.c.obj
+ .comment       0x00000000       0x3a CMakeFiles/aegismem_stm32l432.elf.dir/src/aegismem_boot.c.obj
+ .ARM.attributes
+                0x00000000       0x34 CMakeFiles/aegismem_stm32l432.elf.dir/src/aegismem_boot.c.obj
+ .text          0x00000000        0x0 CMakeFiles/aegismem_stm32l432.elf.dir/src/aegismem_stack_watermark.c.obj
+ .data          0x00000000        0x0 CMakeFiles/aegismem_stm32l432.elf.dir/src/aegismem_stack_watermark.c.obj
+ .bss           0x00000000        0x0 CMakeFiles/aegismem_stm32l432.elf.dir/src/aegismem_stack_watermark.c.obj
+ .text.aegis_stack_watermark_within_budget
+                0x00000000       0x30 CMakeFiles/aegismem_stm32l432.elf.dir/src/aegismem_stack_watermark.c.obj
+ .text          0x00000000        0x0 CMakeFiles/aegismem_stm32l432.elf.dir/D_/Development/AegisMem-KiCad/Self-Healing-Embedded-System/c_core/src/aegismem_ecc.c.obj
+ .data          0x00000000        0x0 CMakeFiles/aegismem_stm32l432.elf.dir/D_/Development/AegisMem-KiCad/Self-Healing-Embedded-System/c_core/src/aegismem_ecc.c.obj
+ .bss           0x00000000        0x0 CMakeFiles/aegismem_stm32l432.elf.dir/D_/Development/AegisMem-KiCad/Self-Healing-Embedded-System/c_core/src/aegismem_ecc.c.obj
+ .text          0x00000000        0x0 CMakeFiles/aegismem_stm32l432.elf.dir/D_/Development/AegisMem-KiCad/Self-Healing-Embedded-System/c_core/src/aegismem_journal.c.obj
+ .data          0x00000000        0x0 CMakeFiles/aegismem_stm32l432.elf.dir/D_/Development/AegisMem-KiCad/Self-Healing-Embedded-System/c_core/src/aegismem_journal.c.obj
+ .bss           0x00000000        0x0 CMakeFiles/aegismem_stm32l432.elf.dir/D_/Development/AegisMem-KiCad/Self-Healing-Embedded-System/c_core/src/aegismem_journal.c.obj
+ .text.aegis_journal_compute_crc
+                0x00000000        0xc CMakeFiles/aegismem_stm32l432.elf.dir/D_/Development/AegisMem-KiCad/Self-Healing-Embedded-System/c_core/src/aegismem_journal.c.obj
+ .text.aegis_journal_is_valid
+                0x00000000       0x24 CMakeFiles/aegismem_stm32l432.elf.dir/D_/Development/AegisMem-KiCad/Self-Healing-Embedded-System/c_core/src/aegismem_journal.c.obj
+ .text          0x00000000        0x0 CMakeFiles/aegismem_stm32l432.elf.dir/D_/Development/AegisMem-KiCad/Self-Healing-Embedded-System/c_core/src/aegismem_engine.c.obj
+ .data          0x00000000        0x0 CMakeFiles/aegismem_stm32l432.elf.dir/D_/Development/AegisMem-KiCad/Self-Healing-Embedded-System/c_core/src/aegismem_engine.c.obj
+ .bss           0x00000000        0x0 CMakeFiles/aegismem_stm32l432.elf.dir/D_/Development/AegisMem-KiCad/Self-Healing-Embedded-System/c_core/src/aegismem_engine.c.obj
+ .text.engine_provision_on_storage
+                0x00000000      0x1c8 CMakeFiles/aegismem_stm32l432.elf.dir/D_/Development/AegisMem-KiCad/Self-Healing-Embedded-System/c_core/src/aegismem_engine.c.obj
+ .text.aegis_engine_factory_init_storage
+                0x00000000       0x3c CMakeFiles/aegismem_stm32l432.elf.dir/D_/Development/AegisMem-KiCad/Self-Healing-Embedded-System/c_core/src/aegismem_engine.c.obj
+ .text.aegis_count_blocks_in_state
+                0x00000000       0x24 CMakeFiles/aegismem_stm32l432.elf.dir/D_/Development/AegisMem-KiCad/Self-Healing-Embedded-System/c_core/src/aegismem_engine.c.obj
+ .text.aegis_is_telemetry_alive
+                0x00000000       0x28 CMakeFiles/aegismem_stm32l432.elf.dir/D_/Development/AegisMem-KiCad/Self-Healing-Embedded-System/c_core/src/aegismem_engine.c.obj
+ .text.aegis_verify_telemetry
+                0x00000000       0x2c CMakeFiles/aegismem_stm32l432.elf.dir/D_/Development/AegisMem-KiCad/Self-Healing-Embedded-System/c_core/src/aegismem_engine.c.obj
+ .text          0x00000000        0x0 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-atexit.o)
+ .data          0x00000000        0x0 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-atexit.o)
+ .bss           0x00000000        0x0 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-atexit.o)
+ .text.atexit   0x00000000        0xc D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-atexit.o)
+ .comment       0x00000000       0x3a D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-atexit.o)
+ .ARM.attributes
+                0x00000000       0x34 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-atexit.o)
+ .text          0x00000000        0x0 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-exit.o)
+ .data          0x00000000        0x0 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-exit.o)
+ .bss           0x00000000        0x0 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-exit.o)
+ .text.exit     0x00000000       0x24 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-exit.o)
+ .comment       0x00000000       0x3a D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-exit.o)
+ .ARM.attributes
+                0x00000000       0x34 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-exit.o)
+ .text          0x00000000        0x0 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-findfp.o)
+ .data          0x00000000        0x0 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-findfp.o)
+ .bss           0x00000000        0x0 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-findfp.o)
+ .text.std      0x00000000       0x6c D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-findfp.o)
+ .text.stdio_exit_handler
+                0x00000000       0x18 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-findfp.o)
+ .text.cleanup_stdio
+                0x00000000       0x40 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-findfp.o)
+ .text.__fp_lock
+                0x00000000       0x18 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-findfp.o)
+ .text.__fp_unlock
+                0x00000000       0x18 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-findfp.o)
+ .text.global_stdio_init.part.0
+                0x00000000       0x40 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-findfp.o)
+ .text.__sfp_lock_acquire
+                0x00000000        0xc D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-findfp.o)
+ .text.__sfp_lock_release
+                0x00000000        0xc D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-findfp.o)
+ .text.__sfp    0x00000000       0xa4 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-findfp.o)
+ .text.__sinit  0x00000000       0x30 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-findfp.o)
+ .text.__fp_lock_all
+                0x00000000       0x1c D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-findfp.o)
+ .text.__fp_unlock_all
+                0x00000000       0x1c D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-findfp.o)
+ .data.__sglue  0x00000000        0xc D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-findfp.o)
+ .bss.__sf      0x00000000      0x138 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-findfp.o)
+ .bss.__stdio_exit_handler
+                0x00000000        0x4 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-findfp.o)
+ .comment       0x00000000       0x3a D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-findfp.o)
+ .ARM.attributes
+                0x00000000       0x34 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-findfp.o)
+ .text          0x00000000        0x0 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-fwalk.o)
+ .data          0x00000000        0x0 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-fwalk.o)
+ .bss           0x00000000        0x0 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-fwalk.o)
+ .text._fwalk_sglue
+                0x00000000       0x3a D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-fwalk.o)
+ .comment       0x00000000       0x3a D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-fwalk.o)
+ .ARM.attributes
+                0x00000000       0x34 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-fwalk.o)
+ .text          0x00000000        0x0 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-stdio.o)
+ .data          0x00000000        0x0 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-stdio.o)
+ .bss           0x00000000        0x0 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-stdio.o)
+ .text.__sread  0x00000000       0x22 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-stdio.o)
+ .text.__seofread
+                0x00000000        0x4 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-stdio.o)
+ .text.__swrite
+                0x00000000       0x38 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-stdio.o)
+ .text.__sseek  0x00000000       0x26 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-stdio.o)
+ .text.__sclose
+                0x00000000        0x8 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-stdio.o)
+ .comment       0x00000000       0x3a D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-stdio.o)
+ .ARM.attributes
+                0x00000000       0x34 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-stdio.o)
+ .text          0x00000000        0x0 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-memcmp.o)
+ .data          0x00000000        0x0 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-memcmp.o)
+ .bss           0x00000000        0x0 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-memcmp.o)
+ .text          0x00000000        0x0 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-memset.o)
+ .data          0x00000000        0x0 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-memset.o)
+ .bss           0x00000000        0x0 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-memset.o)
+ .text          0x00000000        0x0 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-closer.o)
+ .data          0x00000000        0x0 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-closer.o)
+ .bss           0x00000000        0x0 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-closer.o)
+ .text._close_r
+                0x00000000       0x20 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-closer.o)
+ .comment       0x00000000       0x3a D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-closer.o)
+ .ARM.attributes
+                0x00000000       0x34 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-closer.o)
+ .text          0x00000000        0x0 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-reent.o)
+ .data          0x00000000        0x0 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-reent.o)
+ .bss           0x00000000        0x0 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-reent.o)
+ .text._reclaim_reent
+                0x00000000       0xbc D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-reent.o)
+ .bss.errno     0x00000000        0x4 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-reent.o)
+ .comment       0x00000000       0x3a D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-reent.o)
+ .ARM.attributes
+                0x00000000       0x34 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-reent.o)
+ .text          0x00000000        0x0 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-impure.o)
+ .data          0x00000000        0x0 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-impure.o)
+ .bss           0x00000000        0x0 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-impure.o)
+ .data._impure_ptr
+                0x00000000        0x4 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-impure.o)
+ .data._impure_data
+                0x00000000       0x4c D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-impure.o)
+ .comment       0x00000000       0x3a D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-impure.o)
+ .ARM.attributes
+                0x00000000       0x34 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-impure.o)
+ .text          0x00000000        0x0 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-lseekr.o)
+ .data          0x00000000        0x0 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-lseekr.o)
+ .bss           0x00000000        0x0 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-lseekr.o)
+ .text._lseek_r
+                0x00000000       0x24 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-lseekr.o)
+ .comment       0x00000000       0x3a D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-lseekr.o)
+ .ARM.attributes
+                0x00000000       0x34 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-lseekr.o)
+ .text          0x00000000        0x0 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-readr.o)
+ .data          0x00000000        0x0 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-readr.o)
+ .bss           0x00000000        0x0 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-readr.o)
+ .text._read_r  0x00000000       0x24 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-readr.o)
+ .comment       0x00000000       0x3a D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-readr.o)
+ .ARM.attributes
+                0x00000000       0x34 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-readr.o)
+ .text          0x00000000        0x0 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-writer.o)
+ .data          0x00000000        0x0 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-writer.o)
+ .bss           0x00000000        0x0 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-writer.o)
+ .text._write_r
+                0x00000000       0x24 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-writer.o)
+ .comment       0x00000000       0x3a D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-writer.o)
+ .ARM.attributes
+                0x00000000       0x34 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-writer.o)
+ .text          0x00000000        0x0 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-init.o)
+ .data          0x00000000        0x0 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-init.o)
+ .bss           0x00000000        0x0 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-init.o)
+ .text.__libc_init_array
+                0x00000000       0x48 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-init.o)
+ .comment       0x00000000       0x3a D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-init.o)
+ .ARM.attributes
+                0x00000000       0x34 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-init.o)
+ .text          0x00000000        0x0 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-fini.o)
+ .data          0x00000000        0x0 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-fini.o)
+ .bss           0x00000000        0x0 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-fini.o)
+ .text.__libc_fini_array
+                0x00000000       0x28 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-fini.o)
+ .comment       0x00000000       0x3a D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-fini.o)
+ .ARM.attributes
+                0x00000000       0x34 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-fini.o)
+ .text          0x00000000        0x0 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-lock.o)
+ .data          0x00000000        0x0 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-lock.o)
+ .bss           0x00000000        0x0 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-lock.o)
+ .text.__retarget_lock_init
+                0x00000000        0x2 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-lock.o)
+ .text.__retarget_lock_init_recursive
+                0x00000000        0x2 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-lock.o)
+ .text.__retarget_lock_close
+                0x00000000        0x2 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-lock.o)
+ .text.__retarget_lock_close_recursive
+                0x00000000        0x2 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-lock.o)
+ .text.__retarget_lock_acquire
+                0x00000000        0x2 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-lock.o)
+ .text.__retarget_lock_acquire_recursive
+                0x00000000        0x2 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-lock.o)
+ .text.__retarget_lock_try_acquire
+                0x00000000        0x4 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-lock.o)
+ .text.__retarget_lock_try_acquire_recursive
+                0x00000000        0x4 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-lock.o)
+ .text.__retarget_lock_release
+                0x00000000        0x2 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-lock.o)
+ .text.__retarget_lock_release_recursive
+                0x00000000        0x2 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-lock.o)
+ .bss.__lock___arc4random_mutex
+                0x00000000        0x1 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-lock.o)
+ .bss.__lock___dd_hash_mutex
+                0x00000000        0x1 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-lock.o)
+ .bss.__lock___tz_mutex
+                0x00000000        0x1 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-lock.o)
+ .bss.__lock___env_recursive_mutex
+                0x00000000        0x1 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-lock.o)
+ .bss.__lock___malloc_recursive_mutex
+                0x00000000        0x1 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-lock.o)
+ .bss.__lock___at_quick_exit_mutex
+                0x00000000        0x1 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-lock.o)
+ .bss.__lock___atexit_recursive_mutex
+                0x00000000        0x1 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-lock.o)
+ .bss.__lock___sfp_recursive_mutex
+                0x00000000        0x1 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-lock.o)
+ .comment       0x00000000       0x3a D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-lock.o)
+ .ARM.attributes
+                0x00000000       0x34 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-lock.o)
+ .text          0x00000000        0x0 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-memcpy-stub.o)
+ .data          0x00000000        0x0 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-memcpy-stub.o)
+ .bss           0x00000000        0x0 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-memcpy-stub.o)
+ .data          0x00000000        0x0 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-strlen.o)
+ .bss           0x00000000        0x0 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-strlen.o)
+ .ARM.extab     0x00000000        0x0 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-strlen.o)
+ .text          0x00000000        0x0 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-__atexit.o)
+ .data          0x00000000        0x0 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-__atexit.o)
+ .bss           0x00000000        0x0 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-__atexit.o)
+ .text.__register_exitproc
+                0x00000000       0xb4 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-__atexit.o)
+ .bss.__atexit0
+                0x00000000       0x8c D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-__atexit.o)
+ .data.__atexit_dummy
+                0x00000000        0x4 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-__atexit.o)
+ .comment       0x00000000       0x3a D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-__atexit.o)
+ .ARM.attributes
+                0x00000000       0x34 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-__atexit.o)
+ .text          0x00000000        0x0 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-__call_atexit.o)
+ .data          0x00000000        0x0 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-__call_atexit.o)
+ .bss           0x00000000        0x0 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-__call_atexit.o)
+ .text.__call_exitprocs
+                0x00000000       0xd4 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-__call_atexit.o)
+ .bss.__atexit  0x00000000        0x4 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-__call_atexit.o)
+ .data.__atexit_recursive_mutex
+                0x00000000        0x4 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-__call_atexit.o)
+ .comment       0x00000000       0x3a D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-__call_atexit.o)
+ .ARM.attributes
+                0x00000000       0x34 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-__call_atexit.o)
+ .text          0x00000000        0x0 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-freer.o)
+ .data          0x00000000        0x0 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-freer.o)
+ .bss           0x00000000        0x0 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-freer.o)
+ .text._free_r  0x00000000       0x98 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-freer.o)
+ .comment       0x00000000       0x3a D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-freer.o)
+ .ARM.attributes
+                0x00000000       0x34 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-freer.o)
+ .text          0x00000000        0x0 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-mallocr.o)
+ .data          0x00000000        0x0 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-mallocr.o)
+ .bss           0x00000000        0x0 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-mallocr.o)
+ .text.sbrk_aligned
+                0x00000000       0x44 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-mallocr.o)
+ .text._malloc_r
+                0x00000000       0xf8 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-mallocr.o)
+ .bss.__malloc_sbrk_start
+                0x00000000        0x4 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-mallocr.o)
+ .bss.__malloc_free_list
+                0x00000000        0x4 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-mallocr.o)
+ .comment       0x00000000       0x3a D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-mallocr.o)
+ .ARM.attributes
+                0x00000000       0x34 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-mallocr.o)
+ .text          0x00000000        0x0 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-mlock.o)
+ .data          0x00000000        0x0 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-mlock.o)
+ .bss           0x00000000        0x0 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-mlock.o)
+ .text.__malloc_lock
+                0x00000000        0xc D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-mlock.o)
+ .text.__malloc_unlock
+                0x00000000        0xc D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-mlock.o)
+ .comment       0x00000000       0x3a D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-mlock.o)
+ .ARM.attributes
+                0x00000000       0x34 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-mlock.o)
+ .text          0x00000000        0x0 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-fflush.o)
+ .data          0x00000000        0x0 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-fflush.o)
+ .bss           0x00000000        0x0 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-fflush.o)
+ .text.__sflush_r
+                0x00000000      0x100 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-fflush.o)
+ .text._fflush_r
+                0x00000000       0x50 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-fflush.o)
+ .text.fflush   0x00000000       0x28 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-fflush.o)
+ .comment       0x00000000       0x3a D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-fflush.o)
+ .ARM.attributes
+                0x00000000       0x34 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-fflush.o)
+ .text          0x00000000        0x0 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-sbrkr.o)
+ .data          0x00000000        0x0 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-sbrkr.o)
+ .bss           0x00000000        0x0 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-sbrkr.o)
+ .text._sbrk_r  0x00000000       0x20 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-sbrkr.o)
+ .comment       0x00000000       0x3a D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-sbrkr.o)
+ .ARM.attributes
+                0x00000000       0x34 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-sbrkr.o)
+ .text          0x00000000        0x0 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/thumb/v7e-m+fp/hard/crtend.o
+ .data          0x00000000        0x0 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/thumb/v7e-m+fp/hard/crtend.o
+ .bss           0x00000000        0x0 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/thumb/v7e-m+fp/hard/crtend.o
+ .rodata.all_implied_fbits
+                0x00000000       0x24 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/thumb/v7e-m+fp/hard/crtend.o
+ .eh_frame      0x00000000        0x4 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/thumb/v7e-m+fp/hard/crtend.o
+ .comment       0x00000000       0x3a D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/thumb/v7e-m+fp/hard/crtend.o
+ .ARM.attributes
+                0x00000000       0x34 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/thumb/v7e-m+fp/hard/crtend.o
+ .text          0x00000000        0x0 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/thumb/v7e-m+fp/hard/crtn.o
+ .data          0x00000000        0x0 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/thumb/v7e-m+fp/hard/crtn.o
+ .bss           0x00000000        0x0 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/thumb/v7e-m+fp/hard/crtn.o
+ .init          0x00000000        0x8 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/thumb/v7e-m+fp/hard/crtn.o
+ .fini          0x00000000        0x8 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/thumb/v7e-m+fp/hard/crtn.o
+ .ARM.attributes
+                0x00000000       0x22 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/thumb/v7e-m+fp/hard/crtn.o
+
+Memory Configuration
+
+Name             Origin             Length             Attributes
+FLASH            0x08000000         0x0003c000         xr
+GOLDEN_CORE      0x0803c000         0x00004000         r
+RAM              0x20000000         0x00010000         xrw
+*default*        0x00000000         0xffffffff
+
+Linker script and memory map
+
+LOAD D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/thumb/v7e-m+fp/hard/crti.o
+LOAD D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/thumb/v7e-m+fp/hard/crtbegin.o
+LOAD D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard/crt0.o
+LOAD CMakeFiles/aegismem_stm32l432.elf.dir/src/startup_stm32l432kc.c.obj
+LOAD CMakeFiles/aegismem_stm32l432.elf.dir/src/main.c.obj
+LOAD CMakeFiles/aegismem_stm32l432.elf.dir/src/w25q16jv.c.obj
+LOAD CMakeFiles/aegismem_stm32l432.elf.dir/src/mb85rs64v.c.obj
+LOAD CMakeFiles/aegismem_stm32l432.elf.dir/src/watchdog.c.obj
+LOAD CMakeFiles/aegismem_stm32l432.elf.dir/src/uart_diag.c.obj
+LOAD CMakeFiles/aegismem_stm32l432.elf.dir/src/env_monitor.c.obj
+LOAD CMakeFiles/aegismem_stm32l432.elf.dir/src/aegismem_phys_hal.c.obj
+LOAD CMakeFiles/aegismem_stm32l432.elf.dir/src/system_stm32l432.c.obj
+LOAD CMakeFiles/aegismem_stm32l432.elf.dir/src/golden_core_image.c.obj
+LOAD CMakeFiles/aegismem_stm32l432.elf.dir/src/aegismem_boot.c.obj
+LOAD CMakeFiles/aegismem_stm32l432.elf.dir/src/aegismem_stack_watermark.c.obj
+LOAD CMakeFiles/aegismem_stm32l432.elf.dir/D_/Development/AegisMem-KiCad/Self-Healing-Embedded-System/c_core/src/aegismem_ecc.c.obj
+LOAD CMakeFiles/aegismem_stm32l432.elf.dir/D_/Development/AegisMem-KiCad/Self-Healing-Embedded-System/c_core/src/aegismem_journal.c.obj
+LOAD CMakeFiles/aegismem_stm32l432.elf.dir/D_/Development/AegisMem-KiCad/Self-Healing-Embedded-System/c_core/src/aegismem_engine.c.obj
+START GROUP
+LOAD D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/thumb/v7e-m+fp/hard\libgcc.a
+LOAD D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a
+END GROUP
+START GROUP
+LOAD D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/thumb/v7e-m+fp/hard\libgcc.a
+LOAD D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a
+END GROUP
+LOAD D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/thumb/v7e-m+fp/hard/crtend.o
+LOAD D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/thumb/v7e-m+fp/hard/crtn.o
+                0x20010000                        _estack = (ORIGIN (RAM) + LENGTH (RAM))
+                0x00002000                        _Min_Stack_Size = 0x2000
+                0x2000e000                        _sstack = (_estack - _Min_Stack_Size)
+
+.isr_vector     0x08000000       0x40
+                0x08000000                        . = ALIGN (0x4)
+ *(.isr_vector)
+ .isr_vector    0x08000000       0x40 CMakeFiles/aegismem_stm32l432.elf.dir/src/startup_stm32l432kc.c.obj
+                0x08000000                g_pfnVectors
+                0x08000040                        . = ALIGN (0x4)
+
+.text           0x08000040     0x2e60
+                0x08000040                        . = ALIGN (0x4)
+ *(.text)
+ .text          0x08000040       0x10 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-strlen.o)
+                0x08000040                strlen
+ *(.text*)
+ .text.Default_Handler
+                0x08000050        0x4 CMakeFiles/aegismem_stm32l432.elf.dir/src/startup_stm32l432kc.c.obj
+                0x08000050                Default_Handler
+ .text.Reset_Handler
+                0x08000054       0x54 CMakeFiles/aegismem_stm32l432.elf.dir/src/startup_stm32l432kc.c.obj
+                0x08000054                Reset_Handler
+ .text.startup.main
+                0x080000a8      0x1a0 CMakeFiles/aegismem_stm32l432.elf.dir/src/main.c.obj
+                0x080000a8                main
+ .text.w25q16_init
+                0x08000248       0x44 CMakeFiles/aegismem_stm32l432.elf.dir/src/w25q16jv.c.obj
+                0x08000248                w25q16_init
+ .text.w25q16_is_approved_jedec_id
+                0x0800028c       0x20 CMakeFiles/aegismem_stm32l432.elf.dir/src/w25q16jv.c.obj
+                0x0800028c                w25q16_is_approved_jedec_id
+ .text.w25q16_read_jedec_id
+                0x080002ac       0x5c CMakeFiles/aegismem_stm32l432.elf.dir/src/w25q16jv.c.obj
+                0x080002ac                w25q16_read_jedec_id
+ .text.w25q16_read_sr1
+                0x08000308       0x58 CMakeFiles/aegismem_stm32l432.elf.dir/src/w25q16jv.c.obj
+                0x08000308                w25q16_read_sr1
+ .text.w25q16_wait_ready
+                0x08000360       0x54 CMakeFiles/aegismem_stm32l432.elf.dir/src/w25q16jv.c.obj
+                0x08000360                w25q16_wait_ready
+ .text.w25q16_write_enable
+                0x080003b4       0x78 CMakeFiles/aegismem_stm32l432.elf.dir/src/w25q16jv.c.obj
+                0x080003b4                w25q16_write_enable
+ .text.w25q16_read
+                0x0800042c       0x84 CMakeFiles/aegismem_stm32l432.elf.dir/src/w25q16jv.c.obj
+                0x0800042c                w25q16_read
+ .text.w25q16_page_program
+                0x080004b0       0xd4 CMakeFiles/aegismem_stm32l432.elf.dir/src/w25q16jv.c.obj
+                0x080004b0                w25q16_page_program
+ .text.w25q16_sector_erase
+                0x08000584       0x80 CMakeFiles/aegismem_stm32l432.elf.dir/src/w25q16jv.c.obj
+                0x08000584                w25q16_sector_erase
+ .text.mb85rs64v_init
+                0x08000604       0x34 CMakeFiles/aegismem_stm32l432.elf.dir/src/mb85rs64v.c.obj
+                0x08000604                mb85rs64v_init
+ .text.mb85rs64v_read_id
+                0x08000638       0x5c CMakeFiles/aegismem_stm32l432.elf.dir/src/mb85rs64v.c.obj
+                0x08000638                mb85rs64v_read_id
+ .text.mb85rs64v_is_supported_id
+                0x08000694       0x38 CMakeFiles/aegismem_stm32l432.elf.dir/src/mb85rs64v.c.obj
+                0x08000694                mb85rs64v_is_supported_id
+ .text.mb85rs64v_write_enable
+                0x080006cc       0x48 CMakeFiles/aegismem_stm32l432.elf.dir/src/mb85rs64v.c.obj
+                0x080006cc                mb85rs64v_write_enable
+ .text.mb85rs64v_read
+                0x08000714       0x84 CMakeFiles/aegismem_stm32l432.elf.dir/src/mb85rs64v.c.obj
+                0x08000714                mb85rs64v_read
+ .text.mb85rs64v_write
+                0x08000798       0x98 CMakeFiles/aegismem_stm32l432.elf.dir/src/mb85rs64v.c.obj
+                0x08000798                mb85rs64v_write
+ .text.aegis_watchdog_init
+                0x08000830       0x48 CMakeFiles/aegismem_stm32l432.elf.dir/src/watchdog.c.obj
+                0x08000830                aegis_watchdog_init
+ .text.aegis_watchdog_enable_output
+                0x08000878       0x48 CMakeFiles/aegismem_stm32l432.elf.dir/src/watchdog.c.obj
+                0x08000878                aegis_watchdog_enable_output
+ .text.aegis_watchdog_kick
+                0x080008c0       0x48 CMakeFiles/aegismem_stm32l432.elf.dir/src/watchdog.c.obj
+                0x080008c0                aegis_watchdog_kick
+ .text.uart_diag_print
+                0x08000908       0x38 CMakeFiles/aegismem_stm32l432.elf.dir/src/uart_diag.c.obj
+                0x08000908                uart_diag_print
+ .text.uart_diag_print_hex32
+                0x08000940       0x84 CMakeFiles/aegismem_stm32l432.elf.dir/src/uart_diag.c.obj
+                0x08000940                uart_diag_print_hex32
+ .text.uart_diag_send_telemetry
+                0x080009c4       0x50 CMakeFiles/aegismem_stm32l432.elf.dir/src/uart_diag.c.obj
+                0x080009c4                uart_diag_send_telemetry
+ .text.uart_diag_print_status_banner
+                0x08000a14       0xec CMakeFiles/aegismem_stm32l432.elf.dir/src/uart_diag.c.obj
+                0x08000a14                uart_diag_print_status_banner
+ .text.env_monitor_sample
+                0x08000b00       0xb4 CMakeFiles/aegismem_stm32l432.elf.dir/src/env_monitor.c.obj
+                0x08000b00                env_monitor_sample
+ .text.phys_journal_read_op
+                0x08000bb4       0x38 CMakeFiles/aegismem_stm32l432.elf.dir/src/aegismem_phys_hal.c.obj
+ .text.phys_erase_block_op
+                0x08000bec       0x40 CMakeFiles/aegismem_stm32l432.elf.dir/src/aegismem_phys_hal.c.obj
+ .text.aegis_phys_hal_init
+                0x08000c2c        0xc CMakeFiles/aegismem_stm32l432.elf.dir/src/aegismem_phys_hal.c.obj
+                0x08000c2c                aegis_phys_hal_init
+ .text.aegis_phys_hal_read_block
+                0x08000c38       0xe0 CMakeFiles/aegismem_stm32l432.elf.dir/src/aegismem_phys_hal.c.obj
+                0x08000c38                aegis_phys_hal_read_block
+ .text.phys_read_block_op
+                0x08000d18        0x4 CMakeFiles/aegismem_stm32l432.elf.dir/src/aegismem_phys_hal.c.obj
+ .text.aegis_phys_hal_write_block
+                0x08000d1c      0x11c CMakeFiles/aegismem_stm32l432.elf.dir/src/aegismem_phys_hal.c.obj
+                0x08000d1c                aegis_phys_hal_write_block
+ .text.phys_write_block_op
+                0x08000e38        0x4 CMakeFiles/aegismem_stm32l432.elf.dir/src/aegismem_phys_hal.c.obj
+ .text.aegis_phys_hal_journal_write
+                0x08000e3c       0x80 CMakeFiles/aegismem_stm32l432.elf.dir/src/aegismem_phys_hal.c.obj
+                0x08000e3c                aegis_phys_hal_journal_write
+ .text.phys_journal_write_op
+                0x08000ebc        0x4 CMakeFiles/aegismem_stm32l432.elf.dir/src/aegismem_phys_hal.c.obj
+ .text.aegis_phys_hal_bind_storage
+                0x08000ec0       0x10 CMakeFiles/aegismem_stm32l432.elf.dir/src/aegismem_phys_hal.c.obj
+                0x08000ec0                aegis_phys_hal_bind_storage
+ .text.hw_get_tick_ms
+                0x08000ed0        0xc CMakeFiles/aegismem_stm32l432.elf.dir/src/system_stm32l432.c.obj
+ .text.hw_delay_ms
+                0x08000edc       0x14 CMakeFiles/aegismem_stm32l432.elf.dir/src/system_stm32l432.c.obj
+ .text.hw_gpio_write
+                0x08000ef0       0x1c CMakeFiles/aegismem_stm32l432.elf.dir/src/system_stm32l432.c.obj
+ .text.hw_gpio_read
+                0x08000f0c       0x1c CMakeFiles/aegismem_stm32l432.elf.dir/src/system_stm32l432.c.obj
+ .text.hw_gpio_set_output
+                0x08000f28       0x30 CMakeFiles/aegismem_stm32l432.elf.dir/src/system_stm32l432.c.obj
+ .text.hw_spi_transfer
+                0x08000f58       0x90 CMakeFiles/aegismem_stm32l432.elf.dir/src/system_stm32l432.c.obj
+ .text.hw_uart_write
+                0x08000fe8       0x60 CMakeFiles/aegismem_stm32l432.elf.dir/src/system_stm32l432.c.obj
+ .text.hw_uart_read_byte
+                0x08001048       0x1c CMakeFiles/aegismem_stm32l432.elf.dir/src/system_stm32l432.c.obj
+ .text.hw_adc_unimpl
+                0x08001064        0x8 CMakeFiles/aegismem_stm32l432.elf.dir/src/system_stm32l432.c.obj
+ .text.hw_shunt_unsupported
+                0x0800106c        0x8 CMakeFiles/aegismem_stm32l432.elf.dir/src/system_stm32l432.c.obj
+ .text.stm32l432_get_reset_cause
+                0x08001074        0xc CMakeFiles/aegismem_stm32l432.elf.dir/src/system_stm32l432.c.obj
+                0x08001074                stm32l432_get_reset_cause
+ .text.SysTick_Handler
+                0x08001080       0x10 CMakeFiles/aegismem_stm32l432.elf.dir/src/system_stm32l432.c.obj
+                0x08001080                SysTick_Handler
+ .text.stm32l432_board_init
+                0x08001090      0x154 CMakeFiles/aegismem_stm32l432.elf.dir/src/system_stm32l432.c.obj
+                0x08001090                stm32l432_board_init
+ .text.aegis_golden_core_header_valid
+                0x080011e4        0x4 CMakeFiles/aegismem_stm32l432.elf.dir/src/golden_core_image.c.obj
+                0x080011e4                aegis_golden_core_header_valid
+ .text.aegis_golden_core_verify_crc
+                0x080011e8       0x20 CMakeFiles/aegismem_stm32l432.elf.dir/src/golden_core_image.c.obj
+                0x080011e8                aegis_golden_core_verify_crc
+ .text.aegis_stack_watermark_init
+                0x08001208       0x74 CMakeFiles/aegismem_stm32l432.elf.dir/src/aegismem_stack_watermark.c.obj
+                0x08001208                aegis_stack_watermark_init
+ .text.aegis_stack_watermark_sample
+                0x0800127c       0x74 CMakeFiles/aegismem_stm32l432.elf.dir/src/aegismem_stack_watermark.c.obj
+                0x0800127c                aegis_stack_watermark_sample
+ .text.aegis_crc32c
+                0x080012f0       0xbc CMakeFiles/aegismem_stm32l432.elf.dir/D_/Development/AegisMem-KiCad/Self-Healing-Embedded-System/c_core/src/aegismem_ecc.c.obj
+                0x080012f0                aegis_crc32c
+ .text.aegis_hamming7264_encode
+                0x080013ac       0xdc CMakeFiles/aegismem_stm32l432.elf.dir/D_/Development/AegisMem-KiCad/Self-Healing-Embedded-System/c_core/src/aegismem_ecc.c.obj
+                0x080013ac                aegis_hamming7264_encode
+ .text.aegis_hamming7264_decode
+                0x08001488      0x180 CMakeFiles/aegismem_stm32l432.elf.dir/D_/Development/AegisMem-KiCad/Self-Healing-Embedded-System/c_core/src/aegismem_ecc.c.obj
+                0x08001488                aegis_hamming7264_decode
+ .text.maps_equal
+                0x08001608       0xc0 CMakeFiles/aegismem_stm32l432.elf.dir/D_/Development/AegisMem-KiCad/Self-Healing-Embedded-System/c_core/src/aegismem_journal.c.obj
+ .text.journal_map_fields_valid
+                0x080016c8      0x114 CMakeFiles/aegismem_stm32l432.elf.dir/D_/Development/AegisMem-KiCad/Self-Healing-Embedded-System/c_core/src/aegismem_journal.c.obj
+ .text.aegis_journal_encode_wire
+                0x080017dc       0xf8 CMakeFiles/aegismem_stm32l432.elf.dir/D_/Development/AegisMem-KiCad/Self-Healing-Embedded-System/c_core/src/aegismem_journal.c.obj
+                0x080017dc                aegis_journal_encode_wire
+ .text.aegis_journal_decode_wire
+                0x080018d4       0xf4 CMakeFiles/aegismem_stm32l432.elf.dir/D_/Development/AegisMem-KiCad/Self-Healing-Embedded-System/c_core/src/aegismem_journal.c.obj
+                0x080018d4                aegis_journal_decode_wire
+ .text.read_replica
+                0x080019c8       0xd0 CMakeFiles/aegismem_stm32l432.elf.dir/D_/Development/AegisMem-KiCad/Self-Healing-Embedded-System/c_core/src/aegismem_journal.c.obj
+ .text.aegis_journal_load_storage.part.0
+                0x08001a98       0xbc CMakeFiles/aegismem_stm32l432.elf.dir/D_/Development/AegisMem-KiCad/Self-Healing-Embedded-System/c_core/src/aegismem_journal.c.obj
+ .text.aegis_journal_load_storage
+                0x08001b54       0x18 CMakeFiles/aegismem_stm32l432.elf.dir/D_/Development/AegisMem-KiCad/Self-Healing-Embedded-System/c_core/src/aegismem_journal.c.obj
+                0x08001b54                aegis_journal_load_storage
+ .text.aegis_journal_commit_storage
+                0x08001b6c      0x19c CMakeFiles/aegismem_stm32l432.elf.dir/D_/Development/AegisMem-KiCad/Self-Healing-Embedded-System/c_core/src/aegismem_journal.c.obj
+                0x08001b6c                aegis_journal_commit_storage
+ .text.write_and_verify_block
+                0x08001d08       0xbc CMakeFiles/aegismem_stm32l432.elf.dir/D_/Development/AegisMem-KiCad/Self-Healing-Embedded-System/c_core/src/aegismem_engine.c.obj
+ .text.handle_unrecoverable_task
+                0x08001dc4       0x74 CMakeFiles/aegismem_stm32l432.elf.dir/D_/Development/AegisMem-KiCad/Self-Healing-Embedded-System/c_core/src/aegismem_engine.c.obj
+ .text.compute_words_crc32c.constprop.0
+                0x08001e38       0x50 CMakeFiles/aegismem_stm32l432.elf.dir/D_/Development/AegisMem-KiCad/Self-Healing-Embedded-System/c_core/src/aegismem_engine.c.obj
+ .text.read_verified_task_backup
+                0x08001e88       0xac CMakeFiles/aegismem_stm32l432.elf.dir/D_/Development/AegisMem-KiCad/Self-Healing-Embedded-System/c_core/src/aegismem_engine.c.obj
+ .text.relocate_task_aegismem
+                0x08001f34      0x21c CMakeFiles/aegismem_stm32l432.elf.dir/D_/Development/AegisMem-KiCad/Self-Healing-Embedded-System/c_core/src/aegismem_engine.c.obj
+ .text.verify_golden_block_storage.isra.0
+                0x08002150       0x68 CMakeFiles/aegismem_stm32l432.elf.dir/D_/Development/AegisMem-KiCad/Self-Healing-Embedded-System/c_core/src/aegismem_engine.c.obj
+ .text.inspect_task_block
+                0x080021b8       0xf0 CMakeFiles/aegismem_stm32l432.elf.dir/D_/Development/AegisMem-KiCad/Self-Healing-Embedded-System/c_core/src/aegismem_engine.c.obj
+ .text.aegis_engine_default_golden_crc
+                0x080022a8       0x6c CMakeFiles/aegismem_stm32l432.elf.dir/D_/Development/AegisMem-KiCad/Self-Healing-Embedded-System/c_core/src/aegismem_engine.c.obj
+                0x080022a8                aegis_engine_default_golden_crc
+ .text.aegis_engine_boot_recover
+                0x08002314       0x48 CMakeFiles/aegismem_stm32l432.elf.dir/D_/Development/AegisMem-KiCad/Self-Healing-Embedded-System/c_core/src/aegismem_engine.c.obj
+                0x08002314                aegis_engine_boot_recover
+ .text.aegis_engine_cold_boot_storage
+                0x0800235c      0x158 CMakeFiles/aegismem_stm32l432.elf.dir/D_/Development/AegisMem-KiCad/Self-Healing-Embedded-System/c_core/src/aegismem_engine.c.obj
+                0x0800235c                aegis_engine_cold_boot_storage
+ .text.aegis_encode_telemetry
+                0x080024b4       0xe4 CMakeFiles/aegismem_stm32l432.elf.dir/D_/Development/AegisMem-KiCad/Self-Healing-Embedded-System/c_core/src/aegismem_engine.c.obj
+                0x080024b4                aegis_encode_telemetry
+ .text.aegis_engine_tick
+                0x08002598      0x388 CMakeFiles/aegismem_stm32l432.elf.dir/D_/Development/AegisMem-KiCad/Self-Healing-Embedded-System/c_core/src/aegismem_engine.c.obj
+                0x08002598                aegis_engine_tick
+ .text.memcmp   0x08002920       0x20 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-memcmp.o)
+                0x08002920                memcmp
+ .text.memset   0x08002940       0x10 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-memset.o)
+                0x08002940                memset
+ .text.memcpy   0x08002950       0x1c D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-memcpy-stub.o)
+                0x08002950                memcpy
+ *(.rodata)
+ .rodata        0x0800296c      0x400 CMakeFiles/aegismem_stm32l432.elf.dir/D_/Development/AegisMem-KiCad/Self-Healing-Embedded-System/c_core/src/aegismem_ecc.c.obj
+ *(.rodata*)
+ .rodata.main.str1.4
+                0x08002d6c       0xf7 CMakeFiles/aegismem_stm32l432.elf.dir/src/main.c.obj
+                                 0x28 (size before relaxing)
+ .rodata.uart_diag_print_status_banner.str1.4
+                0x08002e63        0x0 CMakeFiles/aegismem_stm32l432.elf.dir/src/uart_diag.c.obj
+                                 0xcf (size before relaxing)
+ *fill*         0x08002e63        0x1 
+ .rodata.CSWTCH.9
+                0x08002e64        0x4 CMakeFiles/aegismem_stm32l432.elf.dir/src/aegismem_phys_hal.c.obj
+ .rodata.g_phys_storage_ops
+                0x08002e68       0x28 CMakeFiles/aegismem_stm32l432.elf.dir/src/aegismem_phys_hal.c.obj
+ *(.init)
+ .init          0x08002e90        0x4 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/thumb/v7e-m+fp/hard/crti.o
+                0x08002e90                _init
+ *(.fini)
+ .fini          0x08002e94        0x4 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/thumb/v7e-m+fp/hard/crti.o
+                0x08002e94                _fini
+ *(.preinit_array*)
+ *(.init_array*)
+ *(.fini_array*)
+ *(.ARM.extab*)
+ *(.ARM.exidx*)
+ .ARM.exidx     0x08002e98        0x8 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-strlen.o)
+                0x08002ea0                        . = ALIGN (0x4)
+                0x08002ea0                        _etext = .
+
+.glue_7         0x08002ea0        0x0
+ .glue_7        0x08002ea0        0x0 linker stubs
+
+.glue_7t        0x08002ea0        0x0
+ .glue_7t       0x08002ea0        0x0 linker stubs
+
+.vfp11_veneer   0x08002ea0        0x0
+ .vfp11_veneer  0x08002ea0        0x0 linker stubs
+
+.v4_bx          0x08002ea0        0x0
+ .v4_bx         0x08002ea0        0x0 linker stubs
+
+.iplt           0x08002ea0        0x0
+ .iplt          0x08002ea0        0x0 CMakeFiles/aegismem_stm32l432.elf.dir/src/startup_stm32l432kc.c.obj
+
+.golden_core    0x0803c000       0x50
+                0x0803c000                        . = ALIGN (0x4)
+                0x0803c000                        _sgolden = .
+ *(.golden_core)
+ .golden_core   0x0803c000       0x50 CMakeFiles/aegismem_stm32l432.elf.dir/src/golden_core_image.c.obj
+                0x0803c000                g_aegis_golden_core
+                0x0803c050                        . = ALIGN (0x4)
+                0x0803c050                        _egolden = .
+                0x08002ea0                        _sidata = LOADADDR (.data)
+
+.rel.dyn        0x0803c050        0x0
+ .rel.iplt      0x0803c050        0x0 CMakeFiles/aegismem_stm32l432.elf.dir/src/startup_stm32l432kc.c.obj
+
+.data           0x20000000        0x0 load address 0x08002ea0
+                0x20000000                        . = ALIGN (0x4)
+                0x20000000                        _sdata = .
+ *(.data)
+ *(.data*)
+                0x20000000                        . = ALIGN (0x4)
+                0x20000000                        _edata = .
+
+.igot.plt       0x20000000        0x0 load address 0x08002ea0
+ .igot.plt      0x20000000        0x0 CMakeFiles/aegismem_stm32l432.elf.dir/src/startup_stm32l432kc.c.obj
+
+.bss            0x20000000       0x1c load address 0x08002ea0
+                0x20000000                        . = ALIGN (0x4)
+                0x20000000                        _sbss = .
+ *(.bss)
+ *(.bss*)
+ .bss.s_tick_ms
+                0x20000000        0x4 CMakeFiles/aegismem_stm32l432.elf.dir/src/system_stm32l432.c.obj
+ .bss.s_reset_cause
+                0x20000004        0x4 CMakeFiles/aegismem_stm32l432.elf.dir/src/system_stm32l432.c.obj
+ .bss.g_stack_high
+                0x20000008        0x4 CMakeFiles/aegismem_stm32l432.elf.dir/src/aegismem_stack_watermark.c.obj
+ .bss.g_stack_low
+                0x2000000c        0x4 CMakeFiles/aegismem_stm32l432.elf.dir/src/aegismem_stack_watermark.c.obj
+ .bss.aegis_stack_watermark_overflow_detected
+                0x20000010        0x4 CMakeFiles/aegismem_stm32l432.elf.dir/src/aegismem_stack_watermark.c.obj
+                0x20000010                aegis_stack_watermark_overflow_detected
+ .bss.aegis_stack_watermark_initialized
+                0x20000014        0x4 CMakeFiles/aegismem_stm32l432.elf.dir/src/aegismem_stack_watermark.c.obj
+                0x20000014                aegis_stack_watermark_initialized
+ .bss.aegis_stack_watermark_peak_used_bytes
+                0x20000018        0x4 CMakeFiles/aegismem_stm32l432.elf.dir/src/aegismem_stack_watermark.c.obj
+                0x20000018                aegis_stack_watermark_peak_used_bytes
+ *(COMMON)
+                0x2000001c                        . = ALIGN (0x4)
+                0x2000001c                        _ebss = .
+                0x00000001                        ASSERT ((_etext <= (ORIGIN (FLASH) + LENGTH (FLASH))), Application exceeds 240 KiB Flash region)
+                0x00000001                        ASSERT (((_sidata + (_edata - _sdata)) <= (ORIGIN (FLASH) + LENGTH (FLASH))), Initialized .data load image exceeds 240 KiB Flash region)
+                0x00000001                        ASSERT ((_sgolden >= ORIGIN (GOLDEN_CORE)), Golden Core starts below reserved Flash region)
+                0x00000001                        ASSERT ((_egolden > _sgolden), Golden Core section is empty)
+                0x00000001                        ASSERT ((_egolden <= (ORIGIN (GOLDEN_CORE) + LENGTH (GOLDEN_CORE))), Golden Core exceeds reserved 16 KiB Flash region)
+                0x00000001                        ASSERT (((_sdata >= ORIGIN (RAM)) && (_edata >= _sdata)), Invalid .data RAM range)
+                0x00000001                        ASSERT (((_sbss >= _edata) && (_ebss >= _sbss)), .data and .bss overlap in RAM)
+                0x00000001                        ASSERT ((_ebss <= _sstack), Static RAM overlaps reserved 8 KiB stack region)
+                0x00000001                        ASSERT ((_Min_Stack_Size >= 0x2000), Minimum stack reservation must be at least 8 KiB)
+                0x00000001                        ASSERT (((((_edata - _sdata) + (_ebss - _sbss)) + _Min_Stack_Size) <= LENGTH (RAM)), RAM + reserved stack exceeds 64 KiB)
+OUTPUT(aegismem_stm32l432.elf elf32-littlearm)
+LOAD linker stubs
+
+.ARM.attributes
+                0x00000000       0x30
+ .ARM.attributes
+                0x00000000       0x22 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/thumb/v7e-m+fp/hard/crti.o
+ .ARM.attributes
+                0x00000022       0x34 CMakeFiles/aegismem_stm32l432.elf.dir/src/startup_stm32l432kc.c.obj
+ .ARM.attributes
+                0x00000056       0x34 CMakeFiles/aegismem_stm32l432.elf.dir/src/main.c.obj
+ .ARM.attributes
+                0x0000008a       0x34 CMakeFiles/aegismem_stm32l432.elf.dir/src/w25q16jv.c.obj
+ .ARM.attributes
+                0x000000be       0x34 CMakeFiles/aegismem_stm32l432.elf.dir/src/mb85rs64v.c.obj
+ .ARM.attributes
+                0x000000f2       0x34 CMakeFiles/aegismem_stm32l432.elf.dir/src/watchdog.c.obj
+ .ARM.attributes
+                0x00000126       0x34 CMakeFiles/aegismem_stm32l432.elf.dir/src/uart_diag.c.obj
+ .ARM.attributes
+                0x0000015a       0x34 CMakeFiles/aegismem_stm32l432.elf.dir/src/env_monitor.c.obj
+ .ARM.attributes
+                0x0000018e       0x34 CMakeFiles/aegismem_stm32l432.elf.dir/src/aegismem_phys_hal.c.obj
+ .ARM.attributes
+                0x000001c2       0x34 CMakeFiles/aegismem_stm32l432.elf.dir/src/system_stm32l432.c.obj
+ .ARM.attributes
+                0x000001f6       0x34 CMakeFiles/aegismem_stm32l432.elf.dir/src/golden_core_image.c.obj
+ .ARM.attributes
+                0x0000022a       0x34 CMakeFiles/aegismem_stm32l432.elf.dir/src/aegismem_stack_watermark.c.obj
+ .ARM.attributes
+                0x0000025e       0x34 CMakeFiles/aegismem_stm32l432.elf.dir/D_/Development/AegisMem-KiCad/Self-Healing-Embedded-System/c_core/src/aegismem_ecc.c.obj
+ .ARM.attributes
+                0x00000292       0x34 CMakeFiles/aegismem_stm32l432.elf.dir/D_/Development/AegisMem-KiCad/Self-Healing-Embedded-System/c_core/src/aegismem_journal.c.obj
+ .ARM.attributes
+                0x000002c6       0x34 CMakeFiles/aegismem_stm32l432.elf.dir/D_/Development/AegisMem-KiCad/Self-Healing-Embedded-System/c_core/src/aegismem_engine.c.obj
+ .ARM.attributes
+                0x000002fa       0x34 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-memcmp.o)
+ .ARM.attributes
+                0x0000032e       0x34 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-memset.o)
+ .ARM.attributes
+                0x00000362       0x34 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-memcpy-stub.o)
+ .ARM.attributes
+                0x00000396       0x17 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-strlen.o)
+
+.comment        0x00000000       0x39
+ .comment       0x00000000       0x39 CMakeFiles/aegismem_stm32l432.elf.dir/src/startup_stm32l432kc.c.obj
+                                 0x3a (size before relaxing)
+ .comment       0x00000039        0x0 CMakeFiles/aegismem_stm32l432.elf.dir/src/main.c.obj
+                                 0x3a (size before relaxing)
+ .comment       0x00000039        0x0 CMakeFiles/aegismem_stm32l432.elf.dir/src/w25q16jv.c.obj
+                                 0x3a (size before relaxing)
+ .comment       0x00000039        0x0 CMakeFiles/aegismem_stm32l432.elf.dir/src/mb85rs64v.c.obj
+                                 0x3a (size before relaxing)
+ .comment       0x00000039        0x0 CMakeFiles/aegismem_stm32l432.elf.dir/src/watchdog.c.obj
+                                 0x3a (size before relaxing)
+ .comment       0x00000039        0x0 CMakeFiles/aegismem_stm32l432.elf.dir/src/uart_diag.c.obj
+                                 0x3a (size before relaxing)
+ .comment       0x00000039        0x0 CMakeFiles/aegismem_stm32l432.elf.dir/src/env_monitor.c.obj
+                                 0x3a (size before relaxing)
+ .comment       0x00000039        0x0 CMakeFiles/aegismem_stm32l432.elf.dir/src/aegismem_phys_hal.c.obj
+                                 0x3a (size before relaxing)
+ .comment       0x00000039        0x0 CMakeFiles/aegismem_stm32l432.elf.dir/src/system_stm32l432.c.obj
+                                 0x3a (size before relaxing)
+ .comment       0x00000039        0x0 CMakeFiles/aegismem_stm32l432.elf.dir/src/golden_core_image.c.obj
+                                 0x3a (size before relaxing)
+ .comment       0x00000039        0x0 CMakeFiles/aegismem_stm32l432.elf.dir/src/aegismem_stack_watermark.c.obj
+                                 0x3a (size before relaxing)
+ .comment       0x00000039        0x0 CMakeFiles/aegismem_stm32l432.elf.dir/D_/Development/AegisMem-KiCad/Self-Healing-Embedded-System/c_core/src/aegismem_ecc.c.obj
+                                 0x3a (size before relaxing)
+ .comment       0x00000039        0x0 CMakeFiles/aegismem_stm32l432.elf.dir/D_/Development/AegisMem-KiCad/Self-Healing-Embedded-System/c_core/src/aegismem_journal.c.obj
+                                 0x3a (size before relaxing)
+ .comment       0x00000039        0x0 CMakeFiles/aegismem_stm32l432.elf.dir/D_/Development/AegisMem-KiCad/Self-Healing-Embedded-System/c_core/src/aegismem_engine.c.obj
+                                 0x3a (size before relaxing)
+ .comment       0x00000039        0x0 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-memcmp.o)
+                                 0x3a (size before relaxing)
+ .comment       0x00000039        0x0 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-memset.o)
+                                 0x3a (size before relaxing)
+ .comment       0x00000039        0x0 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-memcpy-stub.o)
+                                 0x3a (size before relaxing)
+
+.debug_frame    0x00000000       0x20
+ .debug_frame   0x00000000       0x20 D:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/bin/../lib/gcc/arm-none-eabi/15.2.1/../../../../arm-none-eabi/lib/thumb/v7e-m+fp/hard\libc_nano.a(libc_a-strlen.o)

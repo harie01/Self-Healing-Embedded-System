@@ -119,9 +119,9 @@ static void mock_gpio_write(void *ctx, uint8_t port, uint8_t pin_bit, bool level
         m->cs_fram_low = !level;
     } else if (port == BOARD_PIN_WDI_PORT && pin_bit == BOARD_PIN_WDI_BIT) {
         if (m->wdi_is_output && level != m->wdi_level) {
-            m->wdi_level = level;
             m->wdi_toggles++;
         }
+        m->wdi_level = level;
     }
 }
 
@@ -271,6 +271,22 @@ static aegis_hw_ops_t make_mock_ops(mock_ctx_t *m) {
     return ops;
 }
 
+#if defined(AEGIS_BOARD_NUCLEO_L432KC)
+static void test_nucleo_vcp_pin_profile(void) {
+    TEST_CHECK(BOARD_UART_INSTANCE == 2U, "Nucleo profile selects USART2");
+    TEST_CHECK(BOARD_PIN_UART_TX_PORT == BOARD_PORT_A && BOARD_PIN_UART_TX_BIT == 2U && BOARD_NUCLEO_UART_TX_NUM == 8U,
+               "Nucleo VCP TX uses PA2");
+    TEST_CHECK(BOARD_PIN_UART_RX_PORT == BOARD_PORT_A && BOARD_PIN_UART_RX_BIT == 15U && BOARD_NUCLEO_UART_RX_NUM == 26U,
+               "Nucleo VCP RX uses PA15");
+    TEST_CHECK(BOARD_PIN_SPI_SCK_PORT == BOARD_PORT_A && BOARD_PIN_SPI_SCK_BIT == 5U,
+               "SPI1 SCK remains PA5");
+    TEST_CHECK(BOARD_PIN_SPI_MISO_PORT == BOARD_PORT_A && BOARD_PIN_SPI_MISO_BIT == 6U,
+               "SPI1 MISO remains PA6");
+    TEST_CHECK(BOARD_PIN_SPI_MOSI_PORT == BOARD_PORT_A && BOARD_PIN_SPI_MOSI_BIT == 7U,
+               "SPI1 MOSI remains PA7");
+}
+#endif
+
 static void test_w25q16_wel_and_timeout(void) {
     mock_ctx_t m;
     aegis_hw_ops_t hw;
@@ -303,7 +319,7 @@ static void test_w25q16_wel_and_timeout(void) {
     TEST_CHECK(m.wdi_toggles == 0U, "driver must NOT feed watchdog");
 }
 
-static void test_watchdog_hiz_until_enabled(void) {
+static void test_watchdog_first_health_kick_is_falling_edge(void) {
     mock_ctx_t m;
     aegis_hw_ops_t hw;
     aegis_watchdog_t wd;
@@ -311,14 +327,16 @@ static void test_watchdog_hiz_until_enabled(void) {
     mock_reset(&m);
     hw = make_mock_ops(&m);
     aegis_watchdog_init(&wd, &hw, BOARD_PIN_WDI_PORT, BOARD_PIN_WDI_BIT, false);
-    TEST_CHECK(!m.wdi_is_output, "PB1/WDI must stay Hi-Z during early startup");
+    TEST_CHECK(!m.wdi_is_output, "MCU PB1/WDI pin stays Hi-Z during early startup");
     aegis_watchdog_kick(&wd);
-    TEST_CHECK(m.wdi_toggles == 0U, "kick ignored while Hi-Z");
+    TEST_CHECK(m.wdi_toggles == 0U, "kick ignored while MCU pin is Hi-Z");
 
     aegis_watchdog_enable_output(&wd);
     TEST_CHECK(m.wdi_is_output, "PB1/WDI enabled");
+    TEST_CHECK(m.wdi_level, "WDI output starts high so first service edge is falling");
     aegis_watchdog_kick(&wd);
-    TEST_CHECK(m.wdi_toggles == 1U, "kick toggles WDI");
+    TEST_CHECK(!m.wdi_level, "first successful health kick must pull WDI low");
+    TEST_CHECK(m.wdi_toggles == 1U, "first service must create one falling edge");
 }
 
 static void test_engine_over_physical_backend_end_to_end(void) {
@@ -367,6 +385,16 @@ static void test_engine_over_physical_backend_end_to_end(void) {
     /* Subsequent tick must succeed cleanly with valid telemetry */
     TEST_CHECK(aegis_engine_tick(&eng, &pkt) == AEGIS_OK, "healthy tick");
     TEST_CHECK(aegis_verify_telemetry(&pkt), "telemetry CRC32C valid");
+}
+
+static void test_fram_rdid_supports_legacy_v_and_active_t(void) {
+    const uint8_t legacy_v[4] = { 0x04U, 0x7FU, 0x03U, 0x02U };
+    const uint8_t active_t[4] = { 0x04U, 0x7FU, 0x23U, 0x03U };
+    const uint8_t wrong_density[4] = { 0x04U, 0x7FU, 0x22U, 0x03U };
+    TEST_CHECK(mb85rs64v_is_supported_id(legacy_v), "legacy MB85RS64V RDID accepted");
+    TEST_CHECK(mb85rs64v_is_supported_id(active_t), "active MB85RS64T RDID accepted");
+    TEST_CHECK(!mb85rs64v_is_supported_id(wrong_density), "unknown FRAM RDID rejected");
+    TEST_CHECK(!mb85rs64v_is_supported_id(NULL), "null FRAM RDID rejected");
 }
 
 static void test_uart_na_and_golden_core(void) {
@@ -421,9 +449,13 @@ static void test_journal_wire_rejects_bad_version_and_marker(void) {
 
 int main(void) {
     printf("=== AegisMem STM32L432 Target-Integration Host Tests (Packages A-G) ===\n");
+#if defined(AEGIS_BOARD_NUCLEO_L432KC)
+    RUN_TEST(test_nucleo_vcp_pin_profile);
+#endif
     RUN_TEST(test_w25q16_wel_and_timeout);
-    RUN_TEST(test_watchdog_hiz_until_enabled);
+    RUN_TEST(test_watchdog_first_health_kick_is_falling_edge);
     RUN_TEST(test_engine_over_physical_backend_end_to_end);
+    RUN_TEST(test_fram_rdid_supports_legacy_v_and_active_t);
     RUN_TEST(test_uart_na_and_golden_core);
     RUN_TEST(test_journal_wire_rejects_bad_version_and_marker);
     printf("Summary: %d passed, %d failed\n", g_passed, g_failed);

@@ -39,6 +39,14 @@ hw_status_t mb85rs64v_read_id(mb85rs64v_t *dev, uint8_t out_id[4]) {
     return HW_OK;
 }
 
+bool mb85rs64v_is_supported_id(const uint8_t id[4]) {
+    if (!id || id[0] != MB85RS64V_ID_BYTE0 || id[1] != MB85RS64V_ID_BYTE1) {
+        return false;
+    }
+    return ((id[2] == MB85RS64V_ID_BYTE2 && id[3] == MB85RS64V_ID_BYTE3) ||
+            (id[2] == MB85RS64T_ID_BYTE2 && id[3] == MB85RS64T_ID_BYTE3));
+}
+
 hw_status_t mb85rs64v_write_enable(mb85rs64v_t *dev) {
     uint8_t cmd = MB85RS64V_CMD_WREN;
     hw_status_t st;

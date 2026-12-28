@@ -6,11 +6,12 @@ Runs:
   1. Pin-map consistency checker (H-03) incl. firmware board_pins.h cross-check
   2. Strict C99 core unit & integration tests (c_core/)
   3. Physical memory geometry & power-cut tests (E-02 / S-03)
-  4. STM32L432 firmware driver host mock tests (F-01..F-07)
-  5. Python unit tests (challenge_model + teaching simulator)
-  6. C / Python differential tests (S-02)
+  4. STM32L432 Rev A firmware driver host mock tests (F-01..F-07)
+  5. NUCLEO-L432KC board-profile and VCP pin-map host tests
+  6. Python unit tests (challenge_model + teaching simulator)
   7. HIL runner mock self-test (S-06 / S-07)
-  8. Optional KiCad ERC/DRC check (--with-kicad)
+  8. Model-driven virtual SPI board HIL (actual firmware drivers against stateful device models)
+  9. Optional KiCad ERC/DRC check (--with-kicad)
 
 Never modifies source files; writes temporary executables to a build temp directory.
 """
@@ -172,9 +173,30 @@ def main() -> int:
         )
         results.append(r_fw)
         if r_fw["status"] == "PASS":
-            results.append(run_step("Run STM32L432 firmware driver host tests", [str(fw_bin)]))
+            results.append(run_step("Run STM32L432 Rev A firmware driver host tests", [str(fw_bin)]))
 
-        # 5. Python unit tests
+        # 5. NUCLEO-L432KC board-profile and VCP routing tests
+        fw_nucleo_bin = tmp_path / f"test_firmware_drivers_nucleo{ext}"
+        r_fw_nucleo = run_step(
+            "Build NUCLEO-L432KC firmware profile host tests",
+            [
+                gcc,
+                *CFLAGS,
+                "-DAEGIS_TARGET_NO_SIM",
+                "-DAEGIS_BOARD_NUCLEO_L432KC",
+                "-Ifirmware/include",
+                "-Ic_core/include",
+                "-o",
+                str(fw_nucleo_bin),
+                *FW_DRIVER_SRCS,
+                "firmware/tests/test_firmware_drivers.c",
+            ],
+        )
+        results.append(r_fw_nucleo)
+        if r_fw_nucleo["status"] == "PASS":
+            results.append(run_step("Run NUCLEO-L432KC profile host tests", [str(fw_nucleo_bin)]))
+
+        # 6. Python unit tests
         results.append(
             run_step(
                 "Python unit tests (challenge_model + simulator)",
@@ -182,7 +204,7 @@ def main() -> int:
             )
         )
 
-        # 6. HIL runner mock self-test
+        # 7. HIL runner mock self-test
         results.append(
             run_step(
                 "HIL runner mock self-test (S-06/S-07)",
@@ -190,7 +212,15 @@ def main() -> int:
             )
         )
 
-        # 7. Optional KiCad ERC/DRC
+        # 8. Model-driven virtual board: actual NOR/FRAM drivers + physical HAL over stateful SPI models
+        results.append(
+            run_step(
+                "Model-driven virtual SPI board HIL (NOR/FRAM/physical HAL/fault injection)",
+                [sys.executable, "tools/hil/run_virtual_board_hil.py"],
+            )
+        )
+
+        # 9. Optional KiCad ERC/DRC
         if args.with_kicad:
             cli = find_kicad_cli()
             if cli:

@@ -9,18 +9,22 @@ void aegis_watchdog_init(aegis_watchdog_t *wd, const aegis_hw_ops_t *hw,
     wd->hw = hw;
     wd->wdi_port = wdi_port;
     wd->wdi_bit = wdi_bit;
-    wd->wdi_level = false;
+    /* Enable-output drives this high; first healthy kick creates a falling edge. */
+    wd->wdi_level = true;
     wd->output_enabled = false;
     wd->iwdg_enabled = false;
     wd->last_kick_ms = 0U;
     wd->kick_count = 0U;
 
-    /* Leave PB1/WDI Hi-Z during early startup (TI TPS3823 floating-input policy). */
+    /* MCU pin remains Hi-Z during early startup. The required external 1k pulldown
+     * keeps TPS3828 WDI low and its watchdog active while the MCU is reset/booting.
+     * Start the output high so the first successful kick creates the required
+     * falling edge (TI Rev O specifies negative-edge watchdog triggering). */
     if (hw->gpio_set_output) {
         hw->gpio_set_output(hw->ctx, wd->wdi_port, wd->wdi_bit, false);
     }
     if (enable_iwdg && hw->iwdg_init) {
-        if (hw->iwdg_init(hw->ctx, BOARD_TPS3823_TIMEOUT_MS) == HW_OK) {
+        if (hw->iwdg_init(hw->ctx, BOARD_EXTERNAL_WATCHDOG_TIMEOUT_MS) == HW_OK) {
             wd->iwdg_enabled = true;
         }
     }

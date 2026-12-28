@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>AegisMem — Interactive Self-Healing Memory Demonstrator</title>
+<style>
+  :root {
+    --bg: #0f172a; --card: #1e293b; --border: #334155; --text: #f1f5f9;
+    --muted: #94a3b8; --ok: #22c55e; --warn: #f59e0b; --err: #ef4444; --gold: #eab308; --blue: #38bdf8;
+  }
+  * { box-sizing: border-box; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
+  body { margin: 0; padding: 20px; background: var(--bg); color: var(--text); }
+  .banner { background: #451a03; border: 1px solid var(--warn); color: #fde68a; padding: 10px 14px; border-radius: 8px; margin-bottom: 16px; font-size: 13px; }
+  header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 16px; }
+  h1 { margin: 0; font-size: 22px; }
+  .badge { padding: 5px 10px; border-radius: 999px; font-weight: 600; font-size: 12px; border: 1px solid var(--border); }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 14px; }
+  .card h2 { margin: 0 0 10px; font-size: 15px; color: var(--blue); }
+  .controls { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+  button { background: #0ea5e9; color: #fff; border: 0; padding: 8px 12px; border-radius: 6px; cursor: pointer; font-weight: 600; font-size: 13px; }
+  button.warn { background: var(--warn); color: #0f172a; }
+  button.err { background: var(--err); }
+  button.sec { background: #475569; }
+  .nor-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .blk { border: 1px solid var(--border); border-radius: 6px; padding: 8px; text-align: center; font-size: 12px; background: #0b1220; }
+  .blk.golden { border-color: var(--gold); color: var(--gold); }
+  .blk.healthy { border-color: #166534; }
+  .blk.active { border-color: var(--ok); background: #052e16; }
+  .blk.backup { border-color: var(--blue); background: #082f49; }
+  .blk.dead { border-color: var(--err); background: #450a0a; color: #fecaca; }
+  .fram-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .slot { border: 1px solid var(--border); border-radius: 6px; padding: 8px; font-size: 12px; background: #0b1220; }
+  .slot.valid { border-color: var(--ok); }
+  .slot.corrupt { border-color: var(--err); background: #450a0a; }
+  .log { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; background: #020617; padding: 10px; border-radius: 6px; height: 220px; overflow-y: auto; white-space: pre-wrap; }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  th, td { border-bottom: 1px solid var(--border); padding: 6px; text-align: left; }
+</style>
+</head>
+<body>
+  <div class="banner"><strong>SIMULATED HOST MODEL — NOT PHYSICAL HARDWARE.</strong> Interactive visualization of AegisMem's verified C99 recovery policy (16 × 4 KiB NOR sectors, 3-replica / 6-slot FRAM TMR journal, Golden Core isolation, and explicit <code>SYS_FAIL_CLOSED</code> behavior).</div>
+  <header>
+    <div>
+      <h1>AegisMem — Self-Healing Embedded Memory Demonstrator</h1>
+      <div style="color:var(--muted);font-size:13px">EC-02 • STM32L432KC + W25Q16JV NOR + MB85RS64T FRAM + TPS3828-33 Supervisor</div>
+    </div>
+    <div id="sysBadge" class="badge" style="background:#052e16;color:#86efac">SYS_NORMAL</div>
+  </header>
+
+  <div class="controls">
+    <button onclick="runNormalTick()">1. Normal Tick</button>
+    <button class="warn" onclick="injectTransient()">2. Single-Bit SEU</button>
+    <button class="err" onclick="injectPermanent()">3. Permanent Fault (Task 0)</button>
+    <button class="err" onclick="exhaustSpares()">4. Exhaust All Spares → Fail-Closed</button>
+    <button class="warn" onclick="simulatePowerLoss()">5. FRAM Power-Cut (1/3 Corrupt)</button>
+    <button class="sec" onclick="coldBoot()">6. Cold Restart</button>
+    <button class="sec" onclick="exportTrace()">7. Download Trace JSON</button>
+    <button class="sec" onclick="resetSim()">Reset</button>
+  </div>
+
+  <div class="grid">
+    <div class="card">
+      <h2>W25Q16JV SPI NOR Flash (16 × 4 KiB Sectors)</h2>
+      <div id="norGrid" class="nor-grid"></div>
+    </div>
+    <div class="card">
+      <h2>MB85RS64T SPI FRAM Journal (3 Replicas × 2 Slots = 768 B / 8 KiB)</h2>
+      <div id="framGrid" class="fram-grid"></div>
+      <h2 style="margin-top:14px">Task Mapping & Integrity</h2>
+      <table>
+        <thead><tr><th>Task</th><th>Priority</th><th>Active</th><th>Backup</th><th>Mode</th></tr></thead>
+        <tbody id="taskBody"></tbody>
+      </table>
+    </div>
+    <div class="card">
+      <h2>Telemetry & Event Log (Simulated)</h2>
+      <div id="log" class="log"></div>
+    </div>
+  </div>
+
+<script>
+const BLOCKS = 16;
+let state, trace = [];
+
+function resetSim() {
+  state = {
+    sysState: 'SYS_NORMAL',
+    seq: 1,
+    relocations: 0,
+    secdedFixes: 0,
+    blocks: Array.from({length: BLOCKS}, (_, i) => i === 0 ? 'GOLDEN' : 'HEALTHY'),
+    tasks: [
+      { id: 0, name: 'TELEMETRY_CORE', prio: 'CRITICAL', active: 1, backup: 5, mode: 'TASK_NORMAL' },
+      { id: 1, name: 'THERMAL_CTRL',   prio: 'CRITICAL', active: 2, backup: 6, mode: 'TASK_NORMAL' },
+      { id: 2, name: 'SENSOR_FUSION',  prio: 'IMPORTANT',active: 3, backup: 7, mode: 'TASK_NORMAL' },
+      { id: 3, name: 'DIAGNOSTICS',    prio: 'OPTIONAL', active: 4, backup: 8, mode: 'TASK_NORMAL' },
+    ],
+    fram: Array.from({length: 6}, (_, i) => ({ slot: i, rep: Math.floor(i/2), valid: true, seq: 1 }))
+  };
+  trace = [];
+  document.getElementById('log').textContent = '';
+  log('INIT: Factory layout provisioned. Golden Core isolated at Sector 0.');
+  render();
+}
+
+function log(msg) {
+  const line = `[seq=${state.seq} ${state.sysState}] ${msg}`;
+  trace.push({ seq: state.seq, sysState: state.sysState, msg });
+  const el = document.getElementById('log');
+  el.textContent += line + '\n';
+  el.scrollTop = el.scrollHeight;
+}
+
+function assignedSet() {
+  const s = new Set([0]);
+  state.tasks.forEach(t => { s.add(t.backup); if (t.mode === 'TASK_NORMAL' || t.mode === 'TASK_RELOCATED') s.add(t.active); });
+  return s;
+}
+
+function commitJournal(msg) {
+  state.seq++;
+  state.fram.forEach(f => { if (f.valid) f.seq = state.seq; });
+  log(`FRAM TMR commit (2-of-3 quorum): ${msg}`);
+}
+
+function runNormalTick() {
+  if (state.sysState === 'SYS_FAIL_CLOSED') {
+    log('TICK -> AEGIS_ERR_NO_SPARE (diagnostics alive, Task 0 remains TASK_FAILED_CLOSED)');
+  } else {
+    log('TICK -> AEGIS_OK (SECDED + CRC32C clean on all active blocks)');
+  }
+  render();
+}
+
+function injectTransient() {
+  state.secdedFixes++;
+  log('SEU injected: 1-bit flip corrected by Hamming(72,64) SECDED (count=' + state.secdedFixes + ')');
+  render();
+}
+
+function injectPermanent() {
+  const t0 = state.tasks[0];
+  if (t0.mode === 'TASK_FAILED_CLOSED') {
+    log('FAULT ignored for Task 0: already TASK_FAILED_CLOSED (never mapped to Golden Core!)');
+    return;
+  }
+  const bad = t0.active;
+  state.blocks[bad] = 'DEAD';
+  const used = assignedSet();
+  const spare = state.blocks.findIndex((st, idx) => idx > 0 && st === 'HEALTHY' && !used.has(idx));
+  if (spare === -1) {
+    t0.mode = 'TASK_FAILED_CLOSED';
+    state.sysState = 'SYS_FAIL_CLOSED';
+    commitJournal(`Task 0 quarantined sector ${bad}; NO SPARE -> TASK_FAILED_CLOSED / SYS_FAIL_CLOSED`);
+  } else {
+    t0.active = spare;
+    t0.mode = 'TASK_RELOCATED';
+    state.relocations++;
+    commitJournal(`Task 0 quarantined sector ${bad}, verified backup ${t0.backup}, relocated to spare ${spare}`);
+  }
+  render();
+}
+
+function exhaustSpares() {
+  for (let i = 0; i < 12 && state.tasks[0].mode !== 'TASK_FAILED_CLOSED'; i++) {
+    injectPermanent();
+  }
+}
+
+function simulatePowerLoss() {
+  state.fram[0].valid = false;
+  state.fram[1].valid = false;
+  log('POWER-CUT: Replica 0 corrupted (2/3 replicas remain valid -> quorum preserved!)');
+  render();
+}
+
+function coldBoot() {
+  const validReplicas = [0,1,2].filter(r => state.fram[r*2].valid || state.fram[r*2+1].valid).length;
+  if (validReplicas < 2) {
+    state.sysState = 'SYS_CRASHED';
+    log('COLD BOOT: <2/3 valid FRAM replicas -> fail-closed SYS_CRASHED');
+  } else {
+    log(`COLD BOOT: ${validReplicas}/3 FRAM replicas valid. Restored ${state.sysState}; Task 0 mode=${state.tasks[0].mode}.`);
+  }
+  render();
+}
+
+function exportTrace() {
+  const blob = new Blob([JSON.stringify({ simulated: true, state, trace }, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'aegismem_demo_trace.json';
+  a.click();
+}
+
+function render() {
+  const b = document.getElementById('sysBadge');
+  b.textContent = state.sysState;
+  b.style.background = state.sysState === 'SYS_NORMAL' ? '#052e16' : (state.sysState === 'SYS_FAIL_CLOSED' ? '#450a0a' : '#451a03');
+  b.style.color = state.sysState === 'SYS_NORMAL' ? '#86efac' : (state.sysState === 'SYS_FAIL_CLOSED' ? '#fca5a5' : '#fde68a');
+
+  const activeMap = new Map(), backupMap = new Map();
+  state.tasks.forEach(t => {
+    if (t.mode === 'TASK_NORMAL' || t.mode === 'TASK_RELOCATED') activeMap.set(t.active, t.id);
+    backupMap.set(t.backup, t.id);
+  });
+
+  document.getElementById('norGrid').innerHTML = state.blocks.map((st, i) => {
+    let cls = 'blk ' + st.toLowerCase();
+    let tag = st;
+    if (i === 0) { cls = 'blk golden'; tag = 'GOLDEN CORE'; }
+    else if (st === 'DEAD') { tag = 'QUARANTINED'; }
+    else if (activeMap.has(i)) { cls = 'blk active'; tag = `T${activeMap.get(i)} ACTIVE`; }
+    else if (backupMap.has(i)) { cls = 'blk backup'; tag = `T${backupMap.get(i)} BACKUP`; }
+    return `<div class="${cls}"><strong>S${i}</strong><br>${tag}</div>`;
+  }).join('');
+
+  document.getElementById('framGrid').innerHTML = state.fram.map(f =>
+    `<div class="slot ${f.valid ? 'valid' : 'corrupt'}"><strong>R${f.rep}.S${f.slot % 2}</strong><br>${f.valid ? 'VALID v' + f.seq : 'CORRUPT'}</div>`
+  ).join('');
+
+  document.getElementById('taskBody').innerHTML = state.tasks.map(t =>
+    `<tr><td>T${t.id} ${t.name}</td><td>${t.prio}</td><td>S${t.active}</td><td>S${t.backup}</td><td>${t.mode}</td></tr>`
+  ).join('');
+}
+
+resetSim();
+</script>
+</body>
+</html>

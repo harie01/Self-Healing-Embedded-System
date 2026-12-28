@@ -1,0 +1,3 @@
+D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/c_core/src/aegismem_ecc.c:3:10:aegis_crc32c	4	static
+D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/c_core/src/aegismem_ecc.c:81:9:aegis_hamming7264_encode	16	static
+D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/c_core/src/aegismem_ecc.c:97:20:aegis_hamming7264_decode	32	static

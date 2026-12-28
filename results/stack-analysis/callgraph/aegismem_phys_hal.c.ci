@@ -1,0 +1,36 @@
+graph: { title: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/aegismem_phys_hal.c"
+node: { title: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/aegismem_phys_hal.c:phys_journal_read_op" label: "phys_journal_read_op\nD:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/aegismem_phys_hal.c:191:20\n8 bytes (static)" }
+node: { title: "mb85rs64v_read" label: "mb85rs64v_read\nD:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/include/mb85rs64v.h:41:13" shape : ellipse }
+edge: { sourcename: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/aegismem_phys_hal.c:phys_journal_read_op" targetname: "mb85rs64v_read" label: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/aegismem_phys_hal.c:151:10" }
+node: { title: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/aegismem_phys_hal.c:phys_erase_block_op" label: "phys_erase_block_op\nD:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/aegismem_phys_hal.c:182:20\n8 bytes (static)" }
+node: { title: "w25q16_sector_erase" label: "w25q16_sector_erase\nD:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/include/w25q16jv.h:54:13" shape : ellipse }
+edge: { sourcename: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/aegismem_phys_hal.c:phys_erase_block_op" targetname: "w25q16_sector_erase" label: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/aegismem_phys_hal.c:95:10" }
+node: { title: "aegis_phys_hal_init" label: "aegis_phys_hal_init\nD:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/aegismem_phys_hal.c:59:6\n0 bytes (static)" }
+node: { title: "aegis_phys_hal_read_block" label: "aegis_phys_hal_read_block\nD:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/aegismem_phys_hal.c:68:13\n328 bytes (static)" }
+node: { title: "w25q16_read" label: "w25q16_read\nD:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/include/w25q16jv.h:52:13" shape : ellipse }
+edge: { sourcename: "aegis_phys_hal_read_block" targetname: "w25q16_read" label: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/aegismem_phys_hal.c:77:10" }
+node: { title: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/aegismem_phys_hal.c:phys_read_block_op" label: "phys_read_block_op\nD:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/aegismem_phys_hal.c:177:20\n0 bytes (static)" }
+edge: { sourcename: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/aegismem_phys_hal.c:phys_read_block_op" targetname: "aegis_phys_hal_read_block" label: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/aegismem_phys_hal.c:179:12" }
+node: { title: "aegis_phys_hal_erase_block" label: "aegis_phys_hal_erase_block\nD:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/aegismem_phys_hal.c:85:13\n8 bytes (static)" }
+edge: { sourcename: "aegis_phys_hal_erase_block" targetname: "w25q16_sector_erase" label: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/aegismem_phys_hal.c:95:10" }
+node: { title: "aegis_phys_hal_write_block" label: "aegis_phys_hal_write_block\nD:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/aegismem_phys_hal.c:99:13\n632 bytes (static)" }
+node: { title: "w25q16_page_program" label: "w25q16_page_program\nD:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/include/w25q16jv.h:53:13" shape : ellipse }
+edge: { sourcename: "aegis_phys_hal_write_block" targetname: "w25q16_page_program" label: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/aegismem_phys_hal.c:119:10" }
+edge: { sourcename: "aegis_phys_hal_write_block" targetname: "w25q16_page_program" label: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/aegismem_phys_hal.c:123:10" }
+edge: { sourcename: "aegis_phys_hal_write_block" targetname: "w25q16_page_program" label: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/aegismem_phys_hal.c:127:10" }
+edge: { sourcename: "aegis_phys_hal_write_block" targetname: "w25q16_read" label: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/aegismem_phys_hal.c:133:10" }
+node: { title: "memcmp" label: "__builtin_memcmp\n<built-in>" shape : ellipse }
+edge: { sourcename: "aegis_phys_hal_write_block" targetname: "memcmp" label: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/aegismem_phys_hal.c:137:9" }
+node: { title: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/aegismem_phys_hal.c:phys_write_block_op" label: "phys_write_block_op\nD:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/aegismem_phys_hal.c:186:20\n0 bytes (static)" }
+edge: { sourcename: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/aegismem_phys_hal.c:phys_write_block_op" targetname: "aegis_phys_hal_write_block" label: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/aegismem_phys_hal.c:188:12" }
+node: { title: "aegis_phys_hal_journal_read" label: "aegis_phys_hal_journal_read\nD:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/aegismem_phys_hal.c:143:13\n8 bytes (static)" }
+edge: { sourcename: "aegis_phys_hal_journal_read" targetname: "mb85rs64v_read" label: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/aegismem_phys_hal.c:151:10" }
+node: { title: "aegis_phys_hal_journal_write" label: "aegis_phys_hal_journal_write\nD:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/aegismem_phys_hal.c:155:13\n152 bytes (static)" }
+node: { title: "mb85rs64v_write" label: "mb85rs64v_write\nD:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/include/mb85rs64v.h:42:13" shape : ellipse }
+edge: { sourcename: "aegis_phys_hal_journal_write" targetname: "mb85rs64v_write" label: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/aegismem_phys_hal.c:164:10" }
+edge: { sourcename: "aegis_phys_hal_journal_write" targetname: "mb85rs64v_read" label: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/aegismem_phys_hal.c:168:10" }
+edge: { sourcename: "aegis_phys_hal_journal_write" targetname: "memcmp" label: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/aegismem_phys_hal.c:172:13" }
+node: { title: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/aegismem_phys_hal.c:phys_journal_write_op" label: "phys_journal_write_op\nD:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/aegismem_phys_hal.c:195:20\n0 bytes (static)" }
+edge: { sourcename: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/aegismem_phys_hal.c:phys_journal_write_op" targetname: "aegis_phys_hal_journal_write" label: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/aegismem_phys_hal.c:196:12" }
+node: { title: "aegis_phys_hal_bind_storage" label: "aegis_phys_hal_bind_storage\nD:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/aegismem_phys_hal.c:212:6\n0 bytes (static)" }
+}

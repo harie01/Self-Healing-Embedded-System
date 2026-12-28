@@ -32,6 +32,7 @@ uint32_t stm32l432_get_reset_cause(void) {
 
 #define RCC_BASE        0x40021000UL
 #define RCC_AHB2ENR     (*(volatile uint32_t *)(RCC_BASE + 0x4CUL))
+#define RCC_APB1ENR1    (*(volatile uint32_t *)(RCC_BASE + 0x58UL))
 #define RCC_APB2ENR     (*(volatile uint32_t *)(RCC_BASE + 0x60UL))
 #define RCC_CSR         (*(volatile uint32_t *)(RCC_BASE + 0x94UL))
 
@@ -50,12 +51,17 @@ uint32_t stm32l432_get_reset_cause(void) {
 #define SPI_SR          (*(volatile uint32_t *)(SPI1_BASE + 0x08UL))
 #define SPI_DR8         (*(volatile uint8_t  *)(SPI1_BASE + 0x0CUL))
 
-#define USART1_BASE     0x40013800UL
-#define USART_CR1       (*(volatile uint32_t *)(USART1_BASE + 0x00UL))
-#define USART_BRR       (*(volatile uint32_t *)(USART1_BASE + 0x0CUL))
-#define USART_ISR       (*(volatile uint32_t *)(USART1_BASE + 0x1CUL))
-#define USART_RDR       (*(volatile uint32_t *)(USART1_BASE + 0x24UL))
-#define USART_TDR       (*(volatile uint32_t *)(USART1_BASE + 0x28UL))
+#if defined(AEGIS_BOARD_NUCLEO_L432KC)
+/* NUCLEO-L432KC routes PA2/PA15 to the onboard ST-LINK VCP through SB2/SB3. */
+#define USART_BASE      0x40004400UL /* USART2 */
+#else
+#define USART_BASE      0x40013800UL /* USART1 on custom Rev A */
+#endif
+#define USART_CR1       (*(volatile uint32_t *)(USART_BASE + 0x00UL))
+#define USART_BRR       (*(volatile uint32_t *)(USART_BASE + 0x0CUL))
+#define USART_ISR       (*(volatile uint32_t *)(USART_BASE + 0x1CUL))
+#define USART_RDR       (*(volatile uint32_t *)(USART_BASE + 0x24UL))
+#define USART_TDR       (*(volatile uint32_t *)(USART_BASE + 0x28UL))
 
 #define SPI_BYTE_TIMEOUT_MS  10U
 
@@ -198,8 +204,13 @@ hw_status_t stm32l432_board_init(aegis_hw_ops_t *ops) {
 
     /* Enable GPIOA, GPIOB clocks */
     RCC_AHB2ENR |= (1UL << 0) | (1UL << 1);
-    /* Enable SPI1, USART1 clocks */
-    RCC_APB2ENR |= (1UL << 12) | (1UL << 14);
+    /* Enable SPI1 and the selected UART peripheral clock. */
+    RCC_APB2ENR |= (1UL << 12);
+#if defined(AEGIS_BOARD_NUCLEO_L432KC)
+    RCC_APB1ENR1 |= (1UL << 17); /* USART2EN */
+#else
+    RCC_APB2ENR |= (1UL << 14);  /* USART1EN */
+#endif
 
     /* Pre-load output latches HIGH (deassert active-low CS and LEDs) BEFORE enabling outputs */
     hw_gpio_write(NULL, BOARD_PORT_A, BOARD_PIN_NOR_CS_BIT, true);
@@ -207,7 +218,22 @@ hw_status_t stm32l432_board_init(aegis_hw_ops_t *ops) {
     hw_gpio_write(NULL, BOARD_PORT_A, BOARD_PIN_RECOVERED_LED_BIT, true);
     hw_gpio_write(NULL, BOARD_PORT_B, BOARD_PIN_FRAM_CS_BIT, true);
 
-    /* PA0/PA1/PA4 outputs; PA5/PA6/PA7 AF5 SPI1; PA9/PA10 AF7 USART1 */
+    /* PA0/PA1/PA4 outputs; PA5/PA6/PA7 AF5 SPI1. UART pins are board-profile specific. */
+#if defined(AEGIS_BOARD_NUCLEO_L432KC)
+    /* Nucleo VCP: PA2 AF7 USART2_TX, PA15 AF3 USART2_RX (SB2/SB3 must be ON). */
+    GPIO_MODER(GPIOA_BASE) &= ~((3UL << 0) | (3UL << 2) | (3UL << 8) |
+                                (3UL << 10) | (3UL << 12) | (3UL << 14) |
+                                (3UL << 4) | (3UL << 30));
+    GPIO_MODER(GPIOA_BASE) |=  (1UL << 0) | (1UL << 2) | (1UL << 8) |
+                               (2UL << 10) | (2UL << 12) | (2UL << 14) |
+                               (2UL << 4) | (2UL << 30);
+    GPIO_OSPEEDR(GPIOA_BASE) |= (2UL << 10) | (2UL << 12) | (2UL << 14);
+    GPIO_AFRL(GPIOA_BASE) &= ~((0xFUL << 20) | (0xFUL << 24) | (0xFUL << 28) | (0xFUL << 8));
+    GPIO_AFRL(GPIOA_BASE) |=  (5UL << 20) | (5UL << 24) | (5UL << 28) | (7UL << 8);
+    GPIO_AFRH(GPIOA_BASE) &= ~(0xFUL << 28);
+    GPIO_AFRH(GPIOA_BASE) |=  (3UL << 28);
+#else
+    /* Rev A: PA9/PA10 AF7 USART1 on the dedicated J2 UART header. */
     GPIO_MODER(GPIOA_BASE) &= ~((3UL << 0) | (3UL << 2) | (3UL << 8) |
                                 (3UL << 10) | (3UL << 12) | (3UL << 14) |
                                 (3UL << 18) | (3UL << 20));
@@ -219,6 +245,7 @@ hw_status_t stm32l432_board_init(aegis_hw_ops_t *ops) {
     GPIO_AFRL(GPIOA_BASE) |=  (5UL << 20) | (5UL << 24) | (5UL << 28);
     GPIO_AFRH(GPIOA_BASE) &= ~((0xFUL << 4) | (0xFUL << 8));
     GPIO_AFRH(GPIOA_BASE) |=  (7UL << 4) | (7UL << 8);
+#endif
 
     /* PB0 (FRAM_CS) output; PB1 (WDI) intentionally LEFT HIGH-IMPEDANCE (MODER = 00) */
     GPIO_MODER(GPIOB_BASE) &= ~((3UL << 0) | (3UL << 2));
@@ -228,7 +255,7 @@ hw_status_t stm32l432_board_init(aegis_hw_ops_t *ops) {
     SPI_CR2 = (7UL << 8) | (1UL << 12);
     SPI_CR1 = (1UL << 2) | (1UL << 8) | (1UL << 9) | (1UL << 3) | (1UL << 6);
 
-    /* USART1: 115200 baud @ 4 MHz MSI default */
+    /* Selected USART: 115200 baud @ 4 MHz MSI default. */
     USART_BRR = (s_sysclk_hz + 57600U) / 115200U;
     USART_CR1 = (1UL << 3) | (1UL << 2) | (1UL << 0);
 

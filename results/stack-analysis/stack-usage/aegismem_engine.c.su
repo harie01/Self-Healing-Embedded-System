@@ -1,0 +1,17 @@
+D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/c_core/src/aegismem_engine.c:89:20:write_and_verify_block	1064	static
+D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/c_core/src/aegismem_engine.c:370:20:handle_unrecoverable_task	16	static
+D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/c_core/src/aegismem_engine.c:31:17:compute_words_crc32c.constprop	272	static
+D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/c_core/src/aegismem_engine.c:127:20:read_verified_task_backup	560	static
+D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/c_core/src/aegismem_engine.c:407:20:relocate_task_aegismem	304	static
+D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/c_core/src/aegismem_engine.c:497:20:verify_golden_block_storage.isra	800	static
+D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/c_core/src/aegismem_engine.c:203:20:engine_provision_on_storage	312	static
+D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/c_core/src/aegismem_engine.c:329:20:inspect_task_block	808	static
+D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/c_core/src/aegismem_engine.c:68:10:aegis_engine_default_golden_crc	272	static
+D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/c_core/src/aegismem_engine.c:276:13:aegis_engine_factory_init_storage	16	static
+D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/c_core/src/aegismem_engine.c:314:13:aegis_engine_boot_recover	16	static
+D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/c_core/src/aegismem_engine.c:520:13:aegis_engine_cold_boot_storage	64	static
+D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/c_core/src/aegismem_engine.c:777:9:aegis_count_blocks_in_state	4	static
+D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/c_core/src/aegismem_engine.c:790:6:aegis_is_telemetry_alive	0	static
+D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/c_core/src/aegismem_engine.c:805:13:aegis_encode_telemetry	24	static
+D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/c_core/src/aegismem_engine.c:613:13:aegis_engine_tick	840	static
+D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/c_core/src/aegismem_engine.c:849:6:aegis_verify_telemetry	16	static

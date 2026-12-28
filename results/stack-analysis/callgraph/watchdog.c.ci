@@ -1,0 +1,13 @@
+graph: { title: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/watchdog.c"
+node: { title: "aegis_watchdog_init" label: "aegis_watchdog_init\nD:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/watchdog.c:4:6\n24 bytes (static)" }
+node: { title: "__indirect_call" label: "Indirect Call Placeholder" shape : ellipse }
+edge: { sourcename: "aegis_watchdog_init" targetname: "__indirect_call" label: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/watchdog.c:24:9" }
+edge: { sourcename: "aegis_watchdog_init" targetname: "__indirect_call" label: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/watchdog.c:27:13" }
+node: { title: "aegis_watchdog_enable_output" label: "aegis_watchdog_enable_output\nD:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/watchdog.c:33:6\n16 bytes (static)" }
+edge: { sourcename: "aegis_watchdog_enable_output" targetname: "__indirect_call" label: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/watchdog.c:38:9" }
+edge: { sourcename: "aegis_watchdog_enable_output" targetname: "__indirect_call" label: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/watchdog.c:41:9" }
+node: { title: "aegis_watchdog_kick" label: "aegis_watchdog_kick\nD:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/watchdog.c:46:6\n16 bytes (static)" }
+edge: { sourcename: "aegis_watchdog_kick" targetname: "__indirect_call" label: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/watchdog.c:52:9" }
+edge: { sourcename: "aegis_watchdog_kick" targetname: "__indirect_call" label: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/watchdog.c:55:9" }
+edge: { sourcename: "aegis_watchdog_kick" targetname: "__indirect_call" label: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/watchdog.c:58:28" }
+}

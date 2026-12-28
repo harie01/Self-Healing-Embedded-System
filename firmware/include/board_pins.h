@@ -46,19 +46,28 @@
 #define BOARD_PIN_FRAM_CS_PORT        BOARD_PORT_B
 #define BOARD_PIN_FRAM_CS_BIT         0U
 
-/* External supervisor U4 (TPS3823-33DBVR) watchdog input (1.6 s timeout) */
+/* External supervisor WDI input: TPS3823 on Rev A, TPS3828 on Nucleo. */
 #define BOARD_PIN_WDI_NUM             15U  /* U1 pin 15 = PB1, net WDI */
 #define BOARD_PIN_WDI_PORT            BOARD_PORT_B
 #define BOARD_PIN_WDI_BIT             1U
 
-/* USART1 telemetry console (J2 header) */
-#define BOARD_PIN_UART_TX_NUM         19U  /* U1 pin 19 = PA9,  USART1_TX */
+/* UART transport: Rev A header uses USART1; Nucleo profile uses onboard ST-LINK VCP. */
+/* Package pin numbers remain the Rev A schematic-parity reference. */
+#define BOARD_PIN_UART_TX_NUM         19U  /* Rev A U1 pin 19 = PA9 */
+#define BOARD_PIN_UART_RX_NUM         20U  /* Rev A U1 pin 20 = PA10 */
 #define BOARD_PIN_UART_TX_PORT        BOARD_PORT_A
-#define BOARD_PIN_UART_TX_BIT         9U
-
-#define BOARD_PIN_UART_RX_NUM         20U  /* U1 pin 20 = PA10, USART1_RX */
 #define BOARD_PIN_UART_RX_PORT        BOARD_PORT_A
+#if defined(AEGIS_BOARD_NUCLEO_L432KC)
+#define BOARD_UART_INSTANCE           2U
+#define BOARD_NUCLEO_UART_TX_NUM      8U   /* STM32 PA2, ST-LINK VCP TX via SB2 */
+#define BOARD_NUCLEO_UART_RX_NUM      26U  /* STM32 PA15, ST-LINK VCP RX via SB3 */
+#define BOARD_PIN_UART_TX_BIT         2U
+#define BOARD_PIN_UART_RX_BIT         15U
+#else
+#define BOARD_UART_INSTANCE           1U
+#define BOARD_PIN_UART_TX_BIT         9U
 #define BOARD_PIN_UART_RX_BIT         10U
+#endif
 
 /* Debug & boot control (J1 SWD header) */
 #define BOARD_PIN_SWDIO_NUM           23U  /* U1 pin 23 = PA13, SWDIO */
@@ -69,7 +78,7 @@
 /* Board passive constants from Rev A BOM */
 #define BOARD_VDD_NOMINAL_MV          3300U
 #define BOARD_SHUNT_MILLIOHM          100U   /* R14 = 0.1 ohm 1% 1206 */
-#define BOARD_TPS3823_TIMEOUT_MS      1600U  /* TPS3823-33DBVR watchdog timeout */
-#define BOARD_TPS3823_RESET_DELAY_MS  200U   /* TPS3823-33DBVR reset delay */
+#define BOARD_EXTERNAL_WATCHDOG_TIMEOUT_MS  1600U /* Nominal TPS3823/TPS3828 timeout */
+#define BOARD_EXTERNAL_RESET_DELAY_MS        200U  /* Nominal TPS3823/TPS3828 reset delay */
 
 #endif /* AEGIS_BOARD_PINS_H */

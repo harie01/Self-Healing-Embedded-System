@@ -1,0 +1,7 @@
+D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/aegismem_boot.c:25:6:aegis_boot_meta_init	0	static
+D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/aegismem_boot.c:41:6:aegis_boot_encode_wire	24	static
+D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/aegismem_boot.c:67:6:aegis_boot_decode_wire	16	static
+D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/aegismem_boot.c:97:6:aegis_boot_select_newest	88	static
+D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/aegismem_boot.c:118:6:aegis_boot_stage_update	4	static
+D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/aegismem_boot.c:144:23:aegis_boot_step	0	static
+D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/aegismem_boot.c:167:6:aegis_boot_confirm	0	static

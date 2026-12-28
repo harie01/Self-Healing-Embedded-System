@@ -1,0 +1,5 @@
+graph: { title: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/aegismem_stack_watermark.c"
+node: { title: "aegis_stack_watermark_init" label: "aegis_stack_watermark_init\nD:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/aegismem_stack_watermark.c:18:6\n0 bytes (static)" }
+node: { title: "aegis_stack_watermark_sample" label: "aegis_stack_watermark_sample\nD:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/aegismem_stack_watermark.c:57:10\n0 bytes (static)" }
+node: { title: "aegis_stack_watermark_within_budget" label: "aegis_stack_watermark_within_budget\nD:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/aegismem_stack_watermark.c:92:6\n0 bytes (static)" }
+}

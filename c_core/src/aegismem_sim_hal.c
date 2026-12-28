@@ -87,24 +87,51 @@ aegis_err_t aegis_hal_write_block(aegis_sim_hal_t *hal, uint8_t block_id,
         return AEGIS_ERR_INVALID_ARG;
     }
     aegis_sim_block_t *blk = &hal->blocks[block_id];
-    hal->sim_time_us += AEGIS_TIMING_NOR_PAGE_PROG_US;
 
+    /*
+     * Match firmware/src/aegismem_phys_hal.c exactly:
+     *   1) page 0: 256 bytes of payload (32 x uint64_t)
+     *   2) page 1: 32 bytes of SECDED bytes
+     *   3) page 1: final 4-byte CRC commit marker
+     *
+     * The countdown now targets each page-program command, not the whole
+     * logical record. A cut leaves a deterministic partial program and an
+     * invalid CRC. This remains a digital fault model, not an analog flash model.
+     */
+    hal->sim_time_us += AEGIS_TIMING_NOR_PAGE0_PROGRAM_US;
     if (check_power_cut(hal)) {
-        /* Torn write: only first half of words written, CRC left invalid */
         for (uint8_t w = 0U; w < AEGIS_BLOCK_WORDS / 2U; ++w) {
-            blk->words[w] = in_words[w];
+            blk->words[w].data &= in_words[w].data;
             apply_stuck_masks(blk, w);
         }
-        blk->stored_crc32c ^= 0xDEAD0001U;
         return AEGIS_ERR_POWER_CUT;
     }
-
     for (uint8_t w = 0U; w < AEGIS_BLOCK_WORDS; ++w) {
-        blk->words[w] = in_words[w];
+        blk->words[w].data &= in_words[w].data;
         apply_stuck_masks(blk, w);
     }
-    blk->stored_crc32c = in_crc;
-    return AEGIS_OK;
+
+    hal->sim_time_us += AEGIS_TIMING_NOR_ECC_PROGRAM_US;
+    if (check_power_cut(hal)) {
+        for (uint8_t w = 0U; w < AEGIS_BLOCK_WORDS / 2U; ++w) {
+            blk->words[w].ecc &= in_words[w].ecc;
+            apply_stuck_masks(blk, w);
+        }
+        return AEGIS_ERR_POWER_CUT;
+    }
+    for (uint8_t w = 0U; w < AEGIS_BLOCK_WORDS; ++w) {
+        blk->words[w].ecc &= in_words[w].ecc;
+        apply_stuck_masks(blk, w);
+    }
+
+    hal->sim_time_us += AEGIS_TIMING_NOR_CRC_PROGRAM_US;
+    if (check_power_cut(hal)) {
+        /* First two CRC bytes programmed; remaining bytes retain erased 0xFF. */
+        blk->stored_crc32c = (in_crc & 0x0000FFFFU) | 0xFFFF0000U;
+        return AEGIS_ERR_POWER_CUT;
+    }
+    blk->stored_crc32c &= in_crc;
+    return (blk->stored_crc32c == in_crc) ? AEGIS_OK : AEGIS_ERR_WRITE_VERIFY_FAIL;
 }
 
 aegis_err_t aegis_hal_fram_read(aegis_sim_hal_t *hal, uint8_t slot, aegis_fault_map_t *out_map) {

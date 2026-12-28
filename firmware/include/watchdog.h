@@ -2,11 +2,13 @@
 #define AEGIS_WATCHDOG_H
 
 /*
- * Package B / G: External TPS3823-33DBVR watchdog supervisor (PB1/WDI).
+ * External watchdog supervisor on PB1/WDI: TPS3823 on Rev A, TPS3828 on Nucleo.
  *
- * Provisional Rev A policy (per TI SLVS165O Rev O):
- *   - Keep PB1/WDI high-impedance during reset and early peripheral init.
- *   - Call aegis_watchdog_enable_output() only after engine init and health loop start.
+ * Startup and service policy (per TI SLVS165O Rev O):
+ *   - Keep the MCU PB1/WDI pin high-impedance during reset and early peripheral init.
+ *   - Fit an external 1k pull-down at the supervisor WDI pin; TI states Hi-Z otherwise
+ *     generates internal pulses and disables timeout-based reset.
+ *   - Enable the MCU output after engine init; first successful kick must be falling.
  *   - Service WDI only after a complete successful health cycle (never inside poll loops).
  *
  * NOTE: Internal STM32 IWDG is NOT enabled by default on Rev A until bench-validated.

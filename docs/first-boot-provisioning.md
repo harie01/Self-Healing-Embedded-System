@@ -31,6 +31,21 @@ cmake --build firmware/build-factory
 
 Build directories are generated artifacts and must not be committed.
 
+## NUCLEO-L432KC build profile
+
+For the Nucleo prototype, configure both images with `-DAEGIS_BOARD_NUCLEO_L432KC=ON`. The profile routes telemetry through USART2 PA2/PA15 to the onboard ST-LINK virtual COM port; it retains SPI1 on PA5/PA6/PA7 and the existing chip-select/watchdog pins.
+
+~~~powershell
+$toolchain = (Resolve-Path 'firmware\cmake\arm-none-eabi.cmake').Path
+$makeProgram = (Get-Command ninja).Source
+cmake -S firmware -B firmware/build-nucleo-runtime -G Ninja "-DCMAKE_TOOLCHAIN_FILE=$toolchain" "-DCMAKE_MAKE_PROGRAM=$makeProgram" -DAEGIS_FACTORY_PROVISION=OFF -DAEGIS_BOARD_NUCLEO_L432KC=ON
+cmake --build firmware/build-nucleo-runtime
+cmake -S firmware -B firmware/build-nucleo-factory -G Ninja "-DCMAKE_TOOLCHAIN_FILE=$toolchain" "-DCMAKE_MAKE_PROGRAM=$makeProgram" -DAEGIS_FACTORY_PROVISION=ON -DAEGIS_BOARD_NUCLEO_L432KC=ON
+cmake --build firmware/build-nucleo-factory
+~~~
+
+Before using the Nucleo profile, verify SB2 and SB3 are ON for the ST-LINK VCP route, and SB16 and SB18 are OFF to free PA5/PA6 for SPI1. Use the board's USB connector for normal power/programming. The external NOR, FRAM and supervisor modules must all use 3.3-V logic. See [nucleo-l432kc-prototype.md](nucleo-l432kc-prototype.md) for the complete wiring table and safe sequence.
+
 ## Board procedure
 
 1. Confirm exact MCU, NOR and FRAM orderable part numbers and board revision.

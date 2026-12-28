@@ -59,7 +59,8 @@ typedef enum {
     TASK_RELOCATED = 1,
     TASK_SHED = 2,
     TASK_GOLDEN_FALLBACK = 3,
-    TASK_CRASHED = 4
+    TASK_CRASHED = 4,
+    TASK_FAILED_CLOSED = 5 /* critical application data with no verified spare: never serves data */
 } aegis_task_mode_t;
 
 typedef enum {
@@ -69,7 +70,8 @@ typedef enum {
     SYS_RELOCATING = 3,
     SYS_DEGRADED = 4,
     SYS_GOLDEN_CORE_SAFE_MODE = 5,
-    SYS_CRASHED = 6
+    SYS_CRASHED = 6,
+    SYS_FAIL_CLOSED = 7 /* application data fail-closed; diagnostics alive, data invalid */
 } aegis_sys_state_t;
 
 typedef enum {

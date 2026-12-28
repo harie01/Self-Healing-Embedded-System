@@ -1,0 +1,6 @@
+D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/mb85rs64v.c:11:13:mb85rs64v_init	8	static
+D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/mb85rs64v.c:22:13:mb85rs64v_read_id	40	static
+D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/mb85rs64v.c:42:6:mb85rs64v_is_supported_id	0	static
+D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/mb85rs64v.c:50:13:mb85rs64v_write_enable	24	static
+D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/mb85rs64v.c:62:13:mb85rs64v_read	32	static
+D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/mb85rs64v.c:84:13:mb85rs64v_write	32	static

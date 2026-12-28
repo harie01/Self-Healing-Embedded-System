@@ -1,0 +1,42 @@
+graph: { title: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/w25q16jv.c"
+node: { title: "w25q16_init" label: "w25q16_init\nD:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/w25q16jv.c:11:13\n8 bytes (static)" }
+node: { title: "__indirect_call" label: "Indirect Call Placeholder" shape : ellipse }
+edge: { sourcename: "w25q16_init" targetname: "__indirect_call" label: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/w25q16jv.c:8:5" }
+node: { title: "w25q16_is_approved_jedec_id" label: "w25q16_is_approved_jedec_id\nD:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/w25q16jv.c:24:6\n0 bytes (static)" }
+node: { title: "w25q16_read_jedec_id" label: "w25q16_read_jedec_id\nD:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/w25q16jv.c:33:13\n32 bytes (static)" }
+edge: { sourcename: "w25q16_read_jedec_id" targetname: "__indirect_call" label: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/w25q16jv.c:4:5" }
+edge: { sourcename: "w25q16_read_jedec_id" targetname: "__indirect_call" label: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/w25q16jv.c:41:10" }
+edge: { sourcename: "w25q16_read_jedec_id" targetname: "__indirect_call" label: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/w25q16jv.c:8:5" }
+node: { title: "w25q16_read_sr1" label: "w25q16_read_sr1\nD:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/w25q16jv.c:52:13\n32 bytes (static)" }
+edge: { sourcename: "w25q16_read_sr1" targetname: "__indirect_call" label: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/w25q16jv.c:4:5" }
+edge: { sourcename: "w25q16_read_sr1" targetname: "__indirect_call" label: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/w25q16jv.c:60:10" }
+edge: { sourcename: "w25q16_read_sr1" targetname: "__indirect_call" label: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/w25q16jv.c:8:5" }
+node: { title: "w25q16_wait_ready" label: "w25q16_wait_ready\nD:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/w25q16jv.c:69:13\n24 bytes (static)" }
+edge: { sourcename: "w25q16_wait_ready" targetname: "__indirect_call" label: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/w25q16jv.c:76:13" }
+edge: { sourcename: "w25q16_wait_ready" targetname: "w25q16_read_sr1" label: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/w25q16jv.c:78:14" }
+edge: { sourcename: "w25q16_wait_ready" targetname: "__indirect_call" label: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/w25q16jv.c:86:14" }
+node: { title: "w25q16_write_enable" label: "w25q16_write_enable\nD:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/w25q16jv.c:92:13\n24 bytes (static)" }
+edge: { sourcename: "w25q16_write_enable" targetname: "__indirect_call" label: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/w25q16jv.c:4:5" }
+edge: { sourcename: "w25q16_write_enable" targetname: "__indirect_call" label: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/w25q16jv.c:100:10" }
+edge: { sourcename: "w25q16_write_enable" targetname: "__indirect_call" label: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/w25q16jv.c:8:5" }
+edge: { sourcename: "w25q16_write_enable" targetname: "w25q16_read_sr1" label: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/w25q16jv.c:106:10" }
+node: { title: "w25q16_read" label: "w25q16_read\nD:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/w25q16jv.c:113:13\n32 bytes (static)" }
+edge: { sourcename: "w25q16_read" targetname: "__indirect_call" label: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/w25q16jv.c:4:5" }
+edge: { sourcename: "w25q16_read" targetname: "__indirect_call" label: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/w25q16jv.c:128:10" }
+edge: { sourcename: "w25q16_read" targetname: "__indirect_call" label: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/w25q16jv.c:130:14" }
+edge: { sourcename: "w25q16_read" targetname: "__indirect_call" label: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/w25q16jv.c:8:5" }
+node: { title: "w25q16_page_program" label: "w25q16_page_program\nD:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/w25q16jv.c:136:13\n32 bytes (static)" }
+edge: { sourcename: "w25q16_page_program" targetname: "w25q16_write_enable" label: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/w25q16jv.c:151:10" }
+edge: { sourcename: "w25q16_page_program" targetname: "__indirect_call" label: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/w25q16jv.c:4:5" }
+edge: { sourcename: "w25q16_page_program" targetname: "__indirect_call" label: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/w25q16jv.c:162:10" }
+edge: { sourcename: "w25q16_page_program" targetname: "__indirect_call" label: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/w25q16jv.c:164:14" }
+edge: { sourcename: "w25q16_page_program" targetname: "__indirect_call" label: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/w25q16jv.c:8:5" }
+edge: { sourcename: "w25q16_page_program" targetname: "w25q16_wait_ready" label: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/w25q16jv.c:170:12" }
+edge: { sourcename: "w25q16_page_program" targetname: "__indirect_call" label: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/w25q16jv.c:8:5" }
+node: { title: "w25q16_sector_erase" label: "w25q16_sector_erase\nD:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/w25q16jv.c:173:13\n24 bytes (static)" }
+edge: { sourcename: "w25q16_sector_erase" targetname: "w25q16_write_enable" label: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/w25q16jv.c:182:10" }
+edge: { sourcename: "w25q16_sector_erase" targetname: "__indirect_call" label: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/w25q16jv.c:4:5" }
+edge: { sourcename: "w25q16_sector_erase" targetname: "__indirect_call" label: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/w25q16jv.c:192:10" }
+edge: { sourcename: "w25q16_sector_erase" targetname: "__indirect_call" label: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/w25q16jv.c:8:5" }
+edge: { sourcename: "w25q16_sector_erase" targetname: "w25q16_wait_ready" label: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/w25q16jv.c:197:12" }
+}

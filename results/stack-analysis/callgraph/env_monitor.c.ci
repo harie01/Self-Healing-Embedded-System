@@ -1,0 +1,7 @@
+graph: { title: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/env_monitor.c"
+node: { title: "env_monitor_sample" label: "env_monitor_sample\nD:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/env_monitor.c:14:13\n32 bytes (static)" }
+node: { title: "__indirect_call" label: "Indirect Call Placeholder" shape : ellipse }
+edge: { sourcename: "env_monitor_sample" targetname: "__indirect_call" label: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/env_monitor.c:24:10" }
+edge: { sourcename: "env_monitor_sample" targetname: "__indirect_call" label: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/env_monitor.c:30:10" }
+edge: { sourcename: "env_monitor_sample" targetname: "__indirect_call" label: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/env_monitor.c:44:13" }
+}

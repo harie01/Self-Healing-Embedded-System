@@ -61,7 +61,11 @@ hw_status_t uart_diag_print_status_banner(const aegis_hw_ops_t *hw,
                            ((uint32_t)fram_id[2] << 8) | (uint32_t)fram_id[3];
     hw_status_t st;
 
+#if defined(AEGIS_BOARD_NUCLEO_L432KC)
+    st = uart_diag_print(hw, "\r\n=== AegisMem NUCLEO-L432KC (STM32L432KC) ===\r\n");
+#else
     st = uart_diag_print(hw, "\r\n=== AegisMem Rev A (STM32L432KCU6) ===\r\n");
+#endif
     if (st != HW_OK) {
         return st;
     }

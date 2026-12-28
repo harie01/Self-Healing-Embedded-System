@@ -1,125 +1,242 @@
-# AegisMem
+# AegisMem — Self-Healing Embedded Memory System
 
-**Self-healing embedded memory prototype**
-EC-02 ? Detect memory faults, preserve a trusted copy, relocate affected tasks, and retain critical telemetry where recovery resources permit.
+**EC-02 | Embedded memory integrity, fault containment and recovery**
 
-AegisMem combines a portable C99 recovery engine, a physical-storage abstraction, an STM32L432KC firmware target, a four-layer KiCad Rev A board, and reproducible host-side fault experiments.
+AegisMem is an embedded-systems prototype that detects corrupted persistent data, validates a trusted recovery source, records recovery decisions, quarantines an affected logical block, and relocates recoverable data to a verified spare. When safe recovery is not possible, it fails closed instead of silently continuing with untrusted state.
 
-> **Project status:** Target firmware cross-builds and host/integration tests exist. The board has not been fabricated or physically validated. This is not yet a production-ready self-healing controller.
+It combines a portable C99 recovery engine, STM32L432KC firmware and storage drivers, a NUCLEO-L432KC carrier design in KiCad, reproducible fault campaigns and host-side virtual hardware tests.
 
-## Project map
+> **Evidence boundary:** Core logic, host driver integration, model-driven virtual SPI tests, an ARM target build and KiCad ERC/DRC checks have been exercised. The carrier PCB has not been physically assembled or electrically validated. Virtual HIL is not physical HIL. Runtime stack watermarking has not been measured on a physical MCU.
 
-| Area | Location |
+## At a glance
+
+| Item | Current design |
 |---|---|
-| Recovery engine, ECC and journal | [c_core/](c_core/) |
-| MCU drivers, STM32L432 startup and linker | [firmware/](firmware/) |
-| Editable KiCad schematic and PCB | [hardware/kicad/aegismem-rev-a/](hardware/kicad/aegismem-rev-a/) |
-| Host model and teaching simulator | [challenge_model/](challenge_model/) and [simulator/](simulator/) |
-| Tests and verification runner | [tests/](tests/) and [scripts/run_all_tests.py](scripts/run_all_tests.py) |
-| Physical HIL procedure and runner | [tools/hil/](tools/hil/) |
-| Experiment source, raw data and plots | [experiments/](experiments/) and [results/](results/) |
-| Architecture | [docs/architecture.md](docs/architecture.md) |
-| Hardware porting | [docs/board-portability.md](docs/board-portability.md) |
-| First-boot provisioning | [docs/first-boot-provisioning.md](docs/first-boot-provisioning.md) |
-| Release gates | [docs/release-readiness.md](docs/release-readiness.md) |
-| Datasheet verification | [docs/hardware/datasheet-verification.md](docs/hardware/datasheet-verification.md) |
+| MCU | STM32L432KC / NUCLEO-L432KC |
+| Firmware | C99 core; ARM Cortex-M4 target |
+| External NOR | W25Q16RVCNJM, 16 Mbit (2 MiB) |
+| Journal FRAM | MB85RS64T, 64 Kbit (8 KiB) |
+| Supervisor | TPS3828-33 |
+| Carrier PCB | Rev B2-I, 2 layers, 62 × 48 mm |
+| CAD | KiCad 10 |
+| Verification | Host tests, virtual SPI HIL, seeded campaigns, ARM build, KiCad ERC/DRC |
+| Physical status | Not assembled or physically validated |
 
-## Architecture
+## Problem and methodology
+
+Persistent embedded data must remain internally consistent across faults and interrupted writes. AegisMem explores a bounded recovery policy:
+
+1. Detect integrity faults using ECC and CRC checks.
+2. Verify the recovery copy before using it.
+3. Persist recovery intent and state in FRAM.
+4. Quarantine the affected logical block.
+5. Relocate data to a spare NOR block and verify the result.
+6. Continue in a defined degraded mode where safe.
+7. Fail closed when no safe recovery path remains.
+
+AegisMem is not a self-repairing memory chip, an AI-based repair system or a universal MCU-flash repair mechanism. Its firmware manages an external storage region.
+
+## System architecture
+
+![AegisMem architecture](docs/figures/aegismem-architecture.svg)
 
 ~~~text
-Application tasks
-      |
-      v
-C99 recovery engine
-  | ECC / CRC validation
-  | fault classification and quarantine
-  | backup verification
-  | spare selection and relocation
-  | priority-aware degradation
-      |
-      v
-Storage operations interface
-      |                         |
-      v                         v
-Host NOR/FRAM model       Physical storage adapter
-                                  |
-                    +-------------+-------------+
-                    |                           |
-                    v                           v
-              SPI NOR Flash                SPI FRAM journal
-              task blocks                  persistent metadata
-
-STM32L432 board HAL: SPI, GPIO, SysTick, UART and watchdog supervisor
+Application / managed data
+          |
+          v
++-----------------------------+
+| Portable C99 recovery engine|
+| ECC / CRC validation        |
+| Fault classification        |
+| Backup verification         |
+| Quarantine and relocation   |
+| Fail-closed policy          |
++--------------+--------------+
+               |
+       Storage interface
+               |
+       +-------+--------+
+       |                |
+       v                v
+ Host NOR/FRAM      STM32 physical adapter
+ model                    |
+                     SPI / GPIO / UART
+                          |
+                 +--------+---------+
+                 |                  |
+                 v                  v
+             SPI NOR             SPI FRAM
+           data blocks         recovery journal
 ~~~
 
-The engine is separated from MCU registers. The current physical backend is specifically for W25Q16JV-compatible SPI NOR and MB85RS64V SPI FRAM. Porting to another MCU requires a new board HAL, startup/linker setup and peripheral validation.
+![Transactional recovery sequence](docs/figures/transactional-recovery.svg)
 
-## Recovery sequence
+The 80-byte Golden Core is an integrity anchor, not an executable bootloader. The project does not claim to repair arbitrary internal MCU flash.
 
-1. Read the active task block.
-2. Check SECDED ECC and CRC32C.
-3. If a fault is detected, verify the persistent backup.
-4. Persist the quarantine decision in the FRAM journal.
-5. Erase and program a spare NOR sector.
-6. Read back and verify the relocated record.
-7. Commit the new mapping.
-8. Continue critical tasks or enter a documented degraded/safe state.
+## Hardware — Rev B2-I
 
-CRC32C and SHA-256 detect accidental corruption or identify content; they do not authenticate data or protect against malicious modification.
+The current carrier is intended to plug into a NUCLEO-L432KC. The NUCLEO supplies the MCU, ST-LINK/debug interface and USB connectivity; the carrier adds external memory and supervision.
 
-## Rev A hardware
+**Board:** 62 × 48 mm · 2 copper layers · 31 footprints
 
-The Rev A design is an 80 mm ? 60 mm four-layer PCB built around:
+### PCB renders
 
-- STM32L432KC MCU.
-- W25Q16JV-compatible 2-MiB SPI NOR.
-- MB85RS64V 8-KiB SPI FRAM.
-- TPS3823 reset/watchdog supervisor.
-- UART, SWD, status LEDs, chip-select isolation links and test points.
+**Top side**
 
-The current firmware maps 16 dedicated 4-KiB NOR sectors to 16 logical blocks. Each record stores 256 bytes of payload plus 32 bytes of SECDED data and a 4-byte CRC32C. Six 128-byte journal slots consume 768 bytes of FRAM. This is a deliberately small demonstrator layout, not a general flash translation layer.
+![Rev B2-I top](hardware/kicad/aegismem-nucleo-carrier-rev-b2i/aegismem-rev-b2i-top.png)
 
-**Power warning:** Rev A J3 accepts regulated 3.3 V only. It is an unkeyed input and has no onboard regulator, reverse-polarity protection or input TVS. Use a current-limited supply and verify polarity. Do not apply 5 V.
+**Bottom side**
 
-Open the project in KiCad from hardware/kicad/aegismem-rev-a/aegismem-rev-a.kicad_pro.
+![Rev B2-I bottom](hardware/kicad/aegismem-nucleo-carrier-rev-b2i/aegismem-rev-b2i-bottom.png)
 
-Download the focused editable KiCad source package: [AegisMem Rev A KiCad ZIP](releases/aegismem-rev-a-kicad-source.zip).
+### KiCad sources and evidence
+
+- [KiCad project](hardware/kicad/aegismem-nucleo-carrier-rev-b2i/aegismem-nucleo-carrier.kicad_pro)
+- [PCB layout](hardware/kicad/aegismem-nucleo-carrier-rev-b2i/aegismem-nucleo-carrier.kicad_pcb)
+- [Schematic](hardware/kicad/aegismem-nucleo-carrier-rev-b2i/aegismem-nucleo-carrier.kicad_sch)
+- [BOM](hardware/kicad/aegismem-nucleo-carrier-rev-b2i/bom.csv)
+- [Hardware design notes](hardware/kicad/aegismem-nucleo-carrier-rev-b2i/README.md)
+- [ERC report](hardware/kicad/aegismem-nucleo-carrier-rev-b2i/carrier-erc-rev-b2i-2026-12-28.rpt)
+- [DRC report](hardware/kicad/aegismem-nucleo-carrier-rev-b2i/carrier-drc-rev-b2i-2026-12-28.rpt)
+- [Full virtual assembly STEP](hardware/kicad/aegismem-nucleo-carrier-rev-b2i/aegismem-rev-b2i-virtual-assembly.step)
+- [Board-only STEP](hardware/kicad/aegismem-nucleo-carrier-rev-b2i/aegismem-rev-b2i-board-only.step)
+
+STEP exports are CAD representations, not proof of physical mating, assembly tolerances or electrical operation. Verify the exact NUCLEO revision and solder-bridge configuration before fabrication or connection.
+
+| Component | Role |
+|---|---|
+| STM32L432KC | Runs recovery engine and controls memory |
+| W25Q16RVCNJM SPI NOR | Managed persistent data blocks |
+| MB85RS64T SPI FRAM | Persistent recovery metadata |
+| TPS3828-33 | Reset/watchdog supervision |
+| CN3/CN4 carrier sockets | NUCLEO connection |
+
+NOR and FRAM share SPI signals and use separate chip-select signals. Rev A and Rev B directories are historical iterations; Rev B2-I is the current carrier reference. Do not mix older BOMs, renders or reports with this revision.
+
+## Firmware and repository layout
+
+| Directory | Responsibility |
+|---|---|
+| c_core/ | Portable C99 ECC, journal, recovery engine and storage abstractions |
+| firmware/ | STM32 startup, board profiles, physical adapter and device drivers |
+| tests/ | C and Python regression tests |
+| challenge_model/ | Host-side challenge model |
+| simulator/ | Teaching and experiment simulator |
+| tools/hil/ | HIL procedure, mock runner and virtual SPI-board harness |
+| experiments/ | Reproducible benchmark and campaign drivers |
+| hardware/kicad/ | KiCad projects, schematics, PCB layouts, renders and exports |
+| results/ | Raw data, summaries, plots, firmware and verification artifacts |
+| docs/ | Architecture, methodology, design decisions and presentation material |
+| site/, demo/ | Presentation/demo assets |
+
+## Verification status
+
+Recorded local results, not physical board qualification:
+
+| Evidence | Result | Interpretation |
+|---|---:|---|
+| Strict C99 core tests | 29/29 passed | Core logic regression |
+| Model-driven virtual SPI HIL | 28/28 passed | Actual drivers/adapter exercised against stateful software device models |
+| ARM firmware build | Passed | STM32L432KC / Cortex-M4 cross-compilation |
+| Rev B2-I ERC | 0 errors, 0 warnings | Schematic rule check |
+| Rev B2-I DRC | 0 violations, 0 unconnected pads, 0 footprint errors | PCB rule check under recorded configuration |
+| M3 sequential campaign | 4,800 trials / 48 groups | Seeded software campaign, not physical reliability testing |
+| M3 summary/CSV reconciliation | 0 mismatches | Reporting consistency |
+| M3 silent corruption | 0 observed | Within tested campaign only |
+| M3 k=1–9 | 100% survival | Within tested campaign only |
+| M3 k=10–16 | 100% explicit fail-closed | Within tested campaign only |
+
+### Virtual SPI HIL coverage
+
+The 28-check harness compiles and exercises the actual NOR driver, FRAM driver, physical-storage adapter and recovery components against stateful host-side SPI models. Checks include device identification, read/write, page and erase behaviour, record serialization, Golden Core write protection, FRAM journal operations, interrupted NOR programming, stuck-BUSY timeout, transport errors and recovery after injected faults.
+
+This is virtual HIL, not electrical HIL. It cannot prove signal integrity, real flash timing, power-rail behaviour, brownout response, physical watchdog wiring or connector mating.
+
+### Benchmarks and raw data
+
+- [M2 report](results/m2/REPORT.md) · [summary](results/m2/summary.json) · [raw trials](results/m2/raw_trials.csv)
+- [M2 extended 1,800-trial report](results/m2/extended_1800/REPORT.md)
+- [M3 sequential summary](results/m3_sequential/summary.json) · [raw trials](results/m3_sequential/raw_trials.csv)
+- [Benchmark methodology](docs/research-benchmark-methodology.md)
+- [Recovery benchmark notes](docs/benchmark-recovery.md)
+- [Final benchmark summary](docs/final-benchmark-summary.md)
+- [Existing plots](results/plots/)
+
+Interpret each plot with its associated dataset and experiment notes. Older plots must not be represented as plots from the latest M3 campaign.
+
+### ARM build and stack analysis
+
+Compiler stack-usage and call-graph artifacts are under results/stack-analysis/.
+
+- Main stack reservation: 8,192 bytes.
+- Largest recorded individual static function frame: 1,064 bytes.
+- 15 translation-unit stack-usage reports and call-graph files are retained.
+- Indirect calls, interrupt nesting and complete worst-case paths are not fully resolved.
+- Stack watermark source exists, but runtime watermark has not been measured on a physical target.
+
+See [stack analysis](results/stack-analysis/README.md) and [stack function CSV](results/data/stack-usage-functions-2026-12-28.csv).
+
+### Dated evidence
+
+- [Virtual validation result](results/data/virtual-validation-2026-12-28.json)
+- [Virtual validation suite result](results/data/virtual-validation-suite-2026-12-28.json)
+- [Rev B2-I verification report](docs/final-verification-report-rev-b2i.md)
+- [Rev B2-I hardware readiness](docs/final-hardware-readiness-rev-b2i.md)
+- [Virtual validation addendum](docs/audit/virtual-validation-addendum-2026-12-28.md)
+- [Engineering handover](docs/audit/final-engineering-handover.md)
 
 ## Build and test
 
-Host tests:
+Prerequisites: Python 3.10+ and a C compiler such as GCC.
 
 ~~~powershell
 python scripts\run_all_tests.py --json-out results\data\local-verification.json
 ~~~
 
-Include KiCad checks when KiCad 10 CLI is installed:
+The runner builds temporary test executables and executes C/Python and virtual HIL checks. The ARM CMake project targets STM32L432KC; use the ARM GNU toolchain and Ninja setup documented under firmware/. A successful cross-build proves compilation/linking, not target behaviour.
 
-~~~powershell
-python scripts\run_all_tests.py --with-kicad --json-out results\data\verification-with-kicad.json
-~~~
+Open the Rev B2-I project using its .kicad_pro file. Dated ERC/DRC reports are stored with the project. Re-run checks after any schematic, footprint, net, track, zone or board-outline change. The runner's optional KiCad switch historically targets the legacy Rev A project; use the Rev B2-I-specific workflow for the current carrier.
 
-ARM firmware build uses xPack GNU Arm Embedded GCC and Ninja. See firmware/ and docs/first-boot-provisioning.md for runtime and one-time factory images.
+## Engineering documents
 
-## Evidence
+- [System architecture](docs/system-architecture.md)
+- [Challenge engineering methodology](docs/challenge-engineering-methodology.md)
+- [Round 1 design brief](docs/round1-design.md)
+- [Verification matrix](docs/verification-matrix.md)
+- [Engineering stage ledger](docs/engineering-stage-ledger.md)
+- [Datasheet verification](docs/hardware/datasheet-verification.md)
+- [Connector pinout](docs/hardware/connector-pinout-and-expansion.md)
+- [Hardware bring-up guide](docs/hardware-bring-up-guide.md)
+- [Physical validation plan](docs/hardware/physical-validation-plan-rev-b2i.md)
+- [Release readiness](docs/release-readiness.md)
+- [Threat model](docs/threat-model.md)
+- [12-slide presentation outline](docs/presentation/aegismem-12-slide-deck.md)
+- [Repository file index](docs/PROJECT_FILE_INDEX.md)
 
-The repository contains deterministic C and Python tests, differential and physical-geometry model tests, seeded fault experiments with raw CSV/JSON and plots, ARM ELF/linker/static stack analysis generated locally, and the editable KiCad schematic/PCB/BOM/pin map.
+## Remaining physical validation gates
 
-All simulation and host-model measurements must be labelled as such. They are not MCU timing, physical power, flash endurance or hardware reliability measurements.
+1. Assemble the carrier and inspect component orientation, solder quality and connector mating.
+2. Verify NUCLEO revision, header alignment and solder-bridge configuration.
+3. Perform current-limited power-up and measure 3.3 V rails.
+4. Program and debug the MCU using SWD/ST-LINK.
+5. Exercise real SPI NOR and FRAM devices and compare readback with the virtual model.
+6. Perform controlled reset, watchdog, power-interruption and brownout tests.
+7. Measure runtime stack watermark under representative workloads and interrupt nesting.
+8. Review manufacturing capability, exact orderable suffixes, sourcing and assembly tolerances.
 
-## Current limitations
+No physical results should be claimed until these gates have been performed and recorded.
 
-- Physical PCB assembly, power-up, SWD flash and HIL have not been performed.
-- The STM32L432 target is the only implemented MCU target; other boards need ports.
-- The internal .golden_core section is an 80-byte integrity anchor, not an executable recovery bootloader. The current recovery data block is separately stored in reserved NOR sector 0 and protected by a firmware-level write guard, not hardware write protection.
-- First-boot provisioning is explicit and destructive; the normal runtime image fails closed on blank/corrupt media.
-- Exact orderable component suffixes and PCB fabrication capability require confirmation.
-- KiCad reports contain configured exclusions; zero reported violations do not equal complete design sign-off.
+## Reproducibility
 
-See docs/release-readiness.md for the evidence boundary and remaining release gates.
+- Keep raw CSV/JSON datasets beside experiment scripts and summaries.
+- Record toolchain versions, board revision, firmware revision and test configuration.
+- Do not overwrite historical campaign data; create a new dated run directory.
+- Distinguish measured, simulated, statically analysed and planned evidence.
+- Keep schematic, PCB, BOM, pin map, renders and design-rule reports together by revision.
+- Treat dated reports as snapshots and rerun checks after design changes.
 
 ## Repository
 
-[GitHub ? Self-Healing-Embedded-System](https://github.com/harie01/Self-Healing-Embedded-System/tree/challenge)
+[harie01 / Self-Healing-Embedded-System — challenge branch](https://github.com/harie01/Self-Healing-Embedded-System/tree/challenge)
 
-Work is maintained on challenge. Do not treat a target build or a zero-violation CAD report as physical validation.
+Review the working tree before committing. Documentation completeness and clean software/CAD checks do not imply physical validation.

@@ -1,4 +1,4 @@
-#include <stdint.h>
+﻿#include <stdint.h>
 
 extern uint32_t _estack;
 extern uint32_t _sidata;
@@ -8,6 +8,7 @@ extern uint32_t _sbss;
 extern uint32_t _ebss;
 
 extern int main(void);
+extern void aegis_stack_watermark_init(void);
 
 void Reset_Handler(void);
 void Default_Handler(void);
@@ -52,6 +53,7 @@ void Reset_Handler(void) {
     while (dst < &_ebss) {
         *dst++ = 0U;
     }
+    aegis_stack_watermark_init();
     (void)main();
     for (;;) {
     }

@@ -1,8 +1,8 @@
 Item,Part Number,Category,Description,Qty,Est_Unit_Cost_INR,Est_Total_INR,Notes
 1,NUCLEO-L432KC,MCU Dev Board,STM32L432KC ARM Cortex-M4 80MHz 256KB Flash 64KB RAM,1,1250,1250,Indicative distributor/hobby pricing in India
-2,MB85RS64V Breakout,FRAM Memory,64-Kbit (8KB) SPI FRAM 10^12 endurance (3.3V-5V),1,450,450,Holds 3-copy TMR Fault-Map Journal
-3,W25Q16JV Module,NOR Flash,16-Mbit (2MB) SPI NOR Flash 4KB sectors (3.3V),1,120,120,Multi-slot firmware/task bank storage
-4,TPS3823-33DBVR + SOT23 Adapter,Supervisor,External 3.3V Voltage Supervisor & 1.6s Watchdog,1,110,110,Hardware-independent reset supervisor
-5,INA219 Module,Power Telemetry,I2C Current/Power Monitor for bench <2W verification,1,180,180,For Round 2 bench validation
-6,Misc Passives & Breadboard,Prototyping,100nF/10uF caps 10k pull-ups tactile fault-inject buttons jumper wires,1,350,350,Fault-injection test harness
-,,TOTAL ESTIMATED PROTOTYPE BOM,,,2460,2460,Approx. INR 2460 (~USD 30) - well within student budget
+2,MB85RS64TPNF-G-AME2 + SOP-8 Adapter,FRAM Memory,64-Kbit (8KB) SPI FRAM 10^13 endurance (1.8V-3.6V; 10MHz max),1,450,450,Preferred active RAMXEED part; 3-copy TMR Fault-Map Journal
+3,LEGACY Rev A: W25Q16JV module - exact MPN TBD,NOR Flash,16-Mbit (2MB) SPI NOR Flash 4KB sectors (3.3V),1,TBD,TBD,LEGACY Rev A estimate only; NOT the Rev B2-I procurement BOM. Current carrier BOM: hardware/kicad/aegismem-nucleo-carrier-rev-b2i/bom.csv; selected NOR MPN W25Q16RVCNJM.
+4,TPS3828-33DBVR + SOT23 Adapter,Supervisor,External 3.3V open-drain reset supervisor & 1.6s Watchdog,1,110,110,Open-drain reset output safely shares Nucleo NRST with reset button
+5,INA219 module (optional bench instrument),Power Telemetry,External I2C current monitor,0,TBD,0,Not part of core BOM; no firmware driver or Nucleo I2C mapping validated; use calibrated bench meter for initial measurements
+6,Misc Passives & Breadboard,Prototyping,100nF/10uF caps 10k NRST pull-up 1k WDI pull-down tactile fault-inject buttons jumper wires,1,350,350,Fault-injection test harness
+,,TOTAL ESTIMATED PRICED ITEMS,,,2160,2160,Indicative subtotal only; excludes unpriced NOR module; supplier stock and pricing not verified

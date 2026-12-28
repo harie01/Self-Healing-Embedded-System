@@ -1,0 +1,49 @@
+graph: { title: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/c_core/src/aegismem_journal.c"
+node: { title: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/c_core/src/aegismem_journal.c:maps_equal" label: "maps_equal\nD:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/c_core/src/aegismem_journal.c:188:13\n24 bytes (static)" }
+node: { title: "memcmp" label: "__builtin_memcmp\n<built-in>" shape : ellipse }
+edge: { sourcename: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/c_core/src/aegismem_journal.c:maps_equal" targetname: "memcmp" label: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/c_core/src/aegismem_journal.c:192:9" }
+edge: { sourcename: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/c_core/src/aegismem_journal.c:maps_equal" targetname: "memcmp" label: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/c_core/src/aegismem_journal.c:193:9" }
+node: { title: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/c_core/src/aegismem_journal.c:journal_map_fields_valid" label: "journal_map_fields_valid\nD:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/c_core/src/aegismem_journal.c:43:13\n20 bytes (static)" }
+node: { title: "aegis_journal_compute_crc" label: "aegis_journal_compute_crc\nD:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/c_core/src/aegismem_journal.c:36:10\n0 bytes (static)" }
+node: { title: "aegis_crc32c" label: "aegis_crc32c\nD:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/c_core/include/aegismem_ecc.h:7:10" shape : ellipse }
+edge: { sourcename: "aegis_journal_compute_crc" targetname: "aegis_crc32c" label: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/c_core/src/aegismem_journal.c:40:12" }
+node: { title: "aegis_journal_is_valid" label: "aegis_journal_is_valid\nD:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/c_core/src/aegismem_journal.c:84:6\n8 bytes (static)" }
+edge: { sourcename: "aegis_journal_is_valid" targetname: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/c_core/src/aegismem_journal.c:journal_map_fields_valid" label: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/c_core/src/aegismem_journal.c:85:10" }
+edge: { sourcename: "aegis_journal_is_valid" targetname: "aegis_crc32c" label: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/c_core/src/aegismem_journal.c:40:12" }
+node: { title: "aegis_journal_encode_wire" label: "aegis_journal_encode_wire\nD:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/c_core/src/aegismem_journal.c:91:13\n16 bytes (static)" }
+edge: { sourcename: "aegis_journal_encode_wire" targetname: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/c_core/src/aegismem_journal.c:journal_map_fields_valid" label: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/c_core/src/aegismem_journal.c:93:45" }
+node: { title: "memset" label: "__builtin_memset\n<built-in>" shape : ellipse }
+edge: { sourcename: "aegis_journal_encode_wire" targetname: "memset" }
+edge: { sourcename: "aegis_journal_encode_wire" targetname: "aegis_crc32c" label: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/c_core/src/aegismem_journal.c:119:25" }
+node: { title: "aegis_journal_decode_wire" label: "aegis_journal_decode_wire\nD:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/c_core/src/aegismem_journal.c:125:13\n16 bytes (static)" }
+edge: { sourcename: "aegis_journal_decode_wire" targetname: "aegis_crc32c" label: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/c_core/src/aegismem_journal.c:142:9" }
+edge: { sourcename: "aegis_journal_decode_wire" targetname: "memset" }
+edge: { sourcename: "aegis_journal_decode_wire" targetname: "aegis_crc32c" label: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/c_core/src/aegismem_journal.c:40:12" }
+edge: { sourcename: "aegis_journal_decode_wire" targetname: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/c_core/src/aegismem_journal.c:journal_map_fields_valid" label: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/c_core/src/aegismem_journal.c:167:10" }
+node: { title: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/c_core/src/aegismem_journal.c:read_replica" label: "read_replica\nD:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/c_core/src/aegismem_journal.c:218:13\n408 bytes (static)" }
+edge: { sourcename: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/c_core/src/aegismem_journal.c:read_replica" targetname: "memset" }
+node: { title: "__indirect_call" label: "Indirect Call Placeholder" shape : ellipse }
+edge: { sourcename: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/c_core/src/aegismem_journal.c:read_replica" targetname: "__indirect_call" label: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/c_core/src/aegismem_journal.c:230:27" }
+edge: { sourcename: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/c_core/src/aegismem_journal.c:read_replica" targetname: "aegis_journal_decode_wire" label: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/c_core/src/aegismem_journal.c:232:25" }
+node: { title: "memcpy" label: "__builtin_memcpy\n<built-in>" shape : ellipse }
+edge: { sourcename: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/c_core/src/aegismem_journal.c:read_replica" targetname: "memcpy" }
+edge: { sourcename: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/c_core/src/aegismem_journal.c:read_replica" targetname: "memcpy" }
+edge: { sourcename: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/c_core/src/aegismem_journal.c:read_replica" targetname: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/c_core/src/aegismem_journal.c:maps_equal" label: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/c_core/src/aegismem_journal.c:257:14" }
+node: { title: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/c_core/src/aegismem_journal.c:aegis_journal_load_storage.part.0" label: "aegis_journal_load_storage.part.0\nD:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/c_core/src/aegismem_journal.c:274:13\n400 bytes (static)" }
+edge: { sourcename: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/c_core/src/aegismem_journal.c:aegis_journal_load_storage.part.0" targetname: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/c_core/src/aegismem_journal.c:read_replica" label: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/c_core/src/aegismem_journal.c:284:9" }
+edge: { sourcename: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/c_core/src/aegismem_journal.c:aegis_journal_load_storage.part.0" targetname: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/c_core/src/aegismem_journal.c:maps_equal" label: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/c_core/src/aegismem_journal.c:294:38" }
+edge: { sourcename: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/c_core/src/aegismem_journal.c:aegis_journal_load_storage.part.0" targetname: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/c_core/src/aegismem_journal.c:maps_equal" label: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/c_core/src/aegismem_journal.c:299:33" }
+edge: { sourcename: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/c_core/src/aegismem_journal.c:aegis_journal_load_storage.part.0" targetname: "memcpy" }
+node: { title: "aegis_journal_load_storage" label: "aegis_journal_load_storage\nD:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/c_core/src/aegismem_journal.c:274:13\n0 bytes (static)" }
+edge: { sourcename: "aegis_journal_load_storage" targetname: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/c_core/src/aegismem_journal.c:aegis_journal_load_storage.part.0" }
+node: { title: "aegis_journal_commit_storage" label: "aegis_journal_commit_storage\nD:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/c_core/src/aegismem_journal.c:331:13\n424 bytes (static)" }
+edge: { sourcename: "aegis_journal_commit_storage" targetname: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/c_core/src/aegismem_journal.c:aegis_journal_load_storage.part.0" }
+edge: { sourcename: "aegis_journal_commit_storage" targetname: "__indirect_call" label: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/c_core/src/aegismem_journal.c:349:21" }
+edge: { sourcename: "aegis_journal_commit_storage" targetname: "__indirect_call" label: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/c_core/src/aegismem_journal.c:355:21" }
+edge: { sourcename: "aegis_journal_commit_storage" targetname: "aegis_crc32c" label: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/c_core/src/aegismem_journal.c:40:12" }
+edge: { sourcename: "aegis_journal_commit_storage" targetname: "aegis_journal_encode_wire" label: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/c_core/src/aegismem_journal.c:380:27" }
+edge: { sourcename: "aegis_journal_commit_storage" targetname: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/c_core/src/aegismem_journal.c:read_replica" label: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/c_core/src/aegismem_journal.c:324:5" }
+edge: { sourcename: "aegis_journal_commit_storage" targetname: "__indirect_call" label: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/c_core/src/aegismem_journal.c:396:27" }
+edge: { sourcename: "aegis_journal_commit_storage" targetname: "__indirect_call" label: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/c_core/src/aegismem_journal.c:399:17" }
+edge: { sourcename: "aegis_journal_commit_storage" targetname: "memcmp" label: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/c_core/src/aegismem_journal.c:400:17" }
+}

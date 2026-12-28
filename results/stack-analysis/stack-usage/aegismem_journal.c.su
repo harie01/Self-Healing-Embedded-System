@@ -1,0 +1,10 @@
+D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/c_core/src/aegismem_journal.c:188:13:maps_equal	24	static
+D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/c_core/src/aegismem_journal.c:43:13:journal_map_fields_valid	20	static
+D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/c_core/src/aegismem_journal.c:36:10:aegis_journal_compute_crc	0	static
+D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/c_core/src/aegismem_journal.c:84:6:aegis_journal_is_valid	8	static
+D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/c_core/src/aegismem_journal.c:91:13:aegis_journal_encode_wire	16	static
+D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/c_core/src/aegismem_journal.c:125:13:aegis_journal_decode_wire	16	static
+D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/c_core/src/aegismem_journal.c:218:13:read_replica	408	static
+D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/c_core/src/aegismem_journal.c:274:13:aegis_journal_load_storage.part.0	400	static
+D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/c_core/src/aegismem_journal.c:274:13:aegis_journal_load_storage	0	static
+D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/c_core/src/aegismem_journal.c:331:13:aegis_journal_commit_storage	424	static

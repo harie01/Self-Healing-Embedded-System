@@ -1,0 +1,23 @@
+graph: { title: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/uart_diag.c"
+node: { title: "uart_diag_print" label: "uart_diag_print\nD:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/uart_diag.c:9:13\n24 bytes (static)" }
+node: { title: "strlen" label: "strlen\nD:/Development/AegisMem-KiCad/tools/arm-gcc/xpack-arm-none-eabi-gcc-15.2.1-1.1/arm-none-eabi/include/string.h:41:9" shape : ellipse }
+edge: { sourcename: "uart_diag_print" targetname: "strlen" label: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/uart_diag.c:13:12" }
+node: { title: "__indirect_call" label: "Indirect Call Placeholder" shape : ellipse }
+edge: { sourcename: "uart_diag_print" targetname: "__indirect_call" label: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/uart_diag.c:13:12" }
+node: { title: "uart_diag_print_hex32" label: "uart_diag_print_hex32\nD:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/uart_diag.c:16:13\n40 bytes (static)" }
+edge: { sourcename: "uart_diag_print_hex32" targetname: "strlen" label: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/uart_diag.c:13:12" }
+edge: { sourcename: "uart_diag_print_hex32" targetname: "__indirect_call" label: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/uart_diag.c:13:12" }
+edge: { sourcename: "uart_diag_print_hex32" targetname: "strlen" label: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/uart_diag.c:13:12" }
+edge: { sourcename: "uart_diag_print_hex32" targetname: "__indirect_call" label: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/uart_diag.c:13:12" }
+node: { title: "uart_diag_send_telemetry" label: "uart_diag_send_telemetry\nD:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/uart_diag.c:41:13\n32 bytes (static)" }
+edge: { sourcename: "uart_diag_send_telemetry" targetname: "__indirect_call" label: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/uart_diag.c:49:12" }
+node: { title: "uart_diag_print_status_banner" label: "uart_diag_print_status_banner\nD:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/uart_diag.c:52:13\n56 bytes (static)" }
+edge: { sourcename: "uart_diag_print_status_banner" targetname: "__indirect_call" label: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/uart_diag.c:13:12" }
+edge: { sourcename: "uart_diag_print_status_banner" targetname: "uart_diag_print_hex32" label: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/uart_diag.c:72:10" }
+edge: { sourcename: "uart_diag_print_status_banner" targetname: "uart_diag_print_hex32" label: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/uart_diag.c:76:10" }
+edge: { sourcename: "uart_diag_print_status_banner" targetname: "uart_diag_print_hex32" label: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/uart_diag.c:80:10" }
+edge: { sourcename: "uart_diag_print_status_banner" targetname: "uart_diag_print_hex32" label: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/uart_diag.c:85:14" }
+edge: { sourcename: "uart_diag_print_status_banner" targetname: "uart_diag_print_hex32" label: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/uart_diag.c:89:14" }
+edge: { sourcename: "uart_diag_print_status_banner" targetname: "__indirect_call" label: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/uart_diag.c:13:12" }
+edge: { sourcename: "uart_diag_print_status_banner" targetname: "__indirect_call" label: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/uart_diag.c:13:12" }
+}

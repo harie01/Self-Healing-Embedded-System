@@ -38,3 +38,33 @@ hardware/kicad/*/*.xml
 hardware/kicad/*/*.rpt
 hardware/kicad/*/preview-*
 docs/audit/antigravity-implementation-spec.md
+
+# Local MCP configuration and bundled autorouter binaries
+.mcp.json
+tools/freerouting-2.6.0/bin/
+tools/freerouting-2.6.0/freerouting-cli.zip
+tools/freerouting-2.6.0/user-data/
+# Superseded local PCB drafts; Rev B2-I is the sole current carrier deliverable
+hardware/kicad/aegismem-nucleo-carrier-rev-b2/
+hardware/kicad/aegismem-nucleo-carrier/
+hardware/kicad/aegismem-rev-a/output/
+# One-off local CAD construction and patch scripts (final generator is in the B2-I project)
+tools/configure_b2i_project_and_courtyards.py
+tools/create_b2i_mechanical_library.py
+tools/create_rev_b2.py
+tools/extract_symbol.py
+tools/fix_b2i_*.py
+tools/generate_b2i_schematic.py
+tools/inspect_*.py
+tools/normalize_rev_b2_generator.py
+tools/patch_b2i_*.py
+tools/prepare_rev_b2.py
+tools/probe_kicad.py
+tools/remove_b2i_hole_rectangles.py
+tools/rev_b2_*.py
+tools/set_b2i_min_track_width.py
+tools/update_nor_mpn_to_w25q16rv.py
+hardware/kicad/aegismem-nucleo-carrier-rev-b2i/*-audit-2026-12-28*
+hardware/kicad/aegismem-nucleo-carrier-rev-b2i/*-final-2026-12-28*
+tools/create_rev_b2i.py
+tools/freerouting-2.6.0/

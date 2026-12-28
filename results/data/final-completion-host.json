@@ -1,0 +1,96 @@
+{
+  "evidence_class": "host-compiled and simulated (NOT physical hardware)",
+  "total_steps": 11,
+  "passed": 11,
+  "failed": 0,
+  "results": [
+    {
+      "name": "H-03 Pin-map consistency (CSV vs XML vs board_pins.h)",
+      "status": "PASS",
+      "returncode": 0,
+      "duration_s": 0.172,
+      "stdout_tail": "=== AegisMem Pin-Map Consistency Report ===\n  pin-map.csv : D:\\Development\\AegisMem-KiCad\\Self-Healing-Embedded-System\\hardware\\kicad\\aegismem-rev-a\\pin-map.csv\n  XML netlist : D:\\Development\\AegisMem-KiCad\\Self-Healing-Embedded-System\\hardware\\kicad\\aegismem-rev-a\\aegismem-rev-a.xml\n  Pins checked: 69\n  FW header   : D:\\Development\\AegisMem-KiCad\\Self-Healing-Embedded-System\\firmware\\include\\board_pins.h\n  Warnings    : 0\n  Errors      : 0\nRESULT: PASS\n",
+      "stderr_tail": ""
+    },
+    {
+      "name": "Build C99 core test suite",
+      "status": "PASS",
+      "returncode": 0,
+      "duration_s": 1.89,
+      "stdout_tail": "",
+      "stderr_tail": ""
+    },
+    {
+      "name": "Run C99 core test suite",
+      "status": "PASS",
+      "returncode": 0,
+      "duration_s": 0.063,
+      "stdout_tail": "rmalized\n  [PASS] test_both_active_and_backup_dead_simultaneously\n  [PASS] test_golden_core_secded_scrub_and_unrecoverable_honesty\n  [PASS] test_normal_recovery_relocates_without_fail_closed\n  [PASS] test_critical_exhaustion_returns_explicit_status\n  [PASS] test_fail_closed_preserves_backup_metadata_and_golden_integrity\n  [PASS] test_non_critical_exhaustion_sheds_without_failing_critical\n  [PASS] test_repeated_faults_after_fail_closed_never_recover\n  [PASS] test_restart_after_exhaustion_keeps_fail_closed\n  [PASS] test_no_silent_corruption_under_repeated_exhaustion\nSummary: 29 passed, 0 failed\n",
+      "stderr_tail": ""
+    },
+    {
+      "name": "Build E-02 physical layout test suite",
+      "status": "PASS",
+      "returncode": 0,
+      "duration_s": 0.75,
+      "stdout_tail": "",
+      "stderr_tail": ""
+    },
+    {
+      "name": "Run E-02 physical layout tests",
+      "status": "PASS",
+      "returncode": 0,
+      "duration_s": 0.015,
+      "stdout_tail": "=== AegisMem Physical Memory Geometry & Power-Cut Tests (E-02 / S-03) ===\n  [PASS] test_page_and_sector_rules\n  [PASS] test_golden_provision_and_watchdog\n  [PASS] test_relocation_power_cut_preserves_source\n  [PASS] test_fram_bounds\nSummary: 4 passed, 0 failed\n",
+      "stderr_tail": ""
+    },
+    {
+      "name": "Build STM32L432 target-integration host tests (AEGIS_TARGET_NO_SIM)",
+      "status": "PASS",
+      "returncode": 0,
+      "duration_s": 2.532,
+      "stdout_tail": "",
+      "stderr_tail": ""
+    },
+    {
+      "name": "Run STM32L432 Rev A firmware driver host tests",
+      "status": "PASS",
+      "returncode": 0,
+      "duration_s": 0.015,
+      "stdout_tail": "=== AegisMem STM32L432 Target-Integration Host Tests (Packages A-G) ===\n  [PASS] test_w25q16_wel_and_timeout\n  [PASS] test_watchdog_first_health_kick_is_falling_edge\n  [PASS] test_engine_over_physical_backend_end_to_end\n  [PASS] test_fram_rdid_supports_legacy_v_and_active_t\n  [PASS] test_uart_na_and_golden_core\n  [PASS] test_journal_wire_rejects_bad_version_and_marker\nSummary: 6 passed, 0 failed\n",
+      "stderr_tail": ""
+    },
+    {
+      "name": "Build NUCLEO-L432KC firmware profile host tests",
+      "status": "PASS",
+      "returncode": 0,
+      "duration_s": 2.547,
+      "stdout_tail": "",
+      "stderr_tail": ""
+    },
+    {
+      "name": "Run NUCLEO-L432KC profile host tests",
+      "status": "PASS",
+      "returncode": 0,
+      "duration_s": 0.031,
+      "stdout_tail": "=== AegisMem STM32L432 Target-Integration Host Tests (Packages A-G) ===\n  [PASS] test_nucleo_vcp_pin_profile\n  [PASS] test_w25q16_wel_and_timeout\n  [PASS] test_watchdog_first_health_kick_is_falling_edge\n  [PASS] test_engine_over_physical_backend_end_to_end\n  [PASS] test_fram_rdid_supports_legacy_v_and_active_t\n  [PASS] test_uart_na_and_golden_core\n  [PASS] test_journal_wire_rejects_bad_version_and_marker\nSummary: 7 passed, 0 failed\n",
+      "stderr_tail": ""
+    },
+    {
+      "name": "Python unit tests (challenge_model + simulator)",
+      "status": "PASS",
+      "returncode": 0,
+      "duration_s": 1.719,
+      "stdout_tail": "",
+      "stderr_tail": " (test_simulator.TestRelocation.test_relocation_moves_task_to_verified_spare_and_keeps_backup) ... ok\ntest_relocation_table_survives_reload_from_fault_map (test_simulator.TestRelocation.test_relocation_table_survives_reload_from_fault_map) ... ok\ntest_watchdog_crash_loops_on_permanent_fault (test_simulator.TestWatchdogScenario.test_watchdog_crash_loops_on_permanent_fault) ... ok\ntest_watchdog_is_fine_without_faults (test_simulator.TestWatchdogScenario.test_watchdog_is_fine_without_faults) ... ok\n\n----------------------------------------------------------------------\nRan 51 tests in 1.411s\n\nOK\n"
+    },
+    {
+      "name": "HIL runner mock self-test (S-06/S-07)",
+      "status": "PASS",
+      "returncode": 0,
+      "duration_s": 0.156,
+      "stdout_tail": "=== AegisMem HIL Runner (MOCK SELF-TEST) ===\n  NOR ID  : 0x00EF4015 (OK)\n  FRAM ID : 0x047F0302 (OK)\n  VDD     : NA (not measured by Rev A firmware)\n  MCU die : NA (not calibrated)\n  Packet  : magic=0xA55A seq=1 len=20 B\n  CRC32C  : 0x2F8F1EFE (valid)\nRESULT: PASS (mock only; NO physical hardware tested)\n",
+      "stderr_tail": ""
+    }
+  ]
+}

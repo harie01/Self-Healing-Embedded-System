@@ -1,0 +1,9 @@
+D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/w25q16jv.c:11:13:w25q16_init	8	static
+D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/w25q16jv.c:24:6:w25q16_is_approved_jedec_id	0	static
+D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/w25q16jv.c:33:13:w25q16_read_jedec_id	32	static
+D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/w25q16jv.c:52:13:w25q16_read_sr1	32	static
+D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/w25q16jv.c:69:13:w25q16_wait_ready	24	static
+D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/w25q16jv.c:92:13:w25q16_write_enable	24	static
+D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/w25q16jv.c:113:13:w25q16_read	32	static
+D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/w25q16jv.c:136:13:w25q16_page_program	32	static
+D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/w25q16jv.c:173:13:w25q16_sector_erase	24	static

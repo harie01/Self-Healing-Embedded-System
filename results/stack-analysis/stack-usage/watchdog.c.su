@@ -1,0 +1,3 @@
+D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/watchdog.c:4:6:aegis_watchdog_init	24	static
+D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/watchdog.c:33:6:aegis_watchdog_enable_output	16	static
+D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/watchdog.c:46:6:aegis_watchdog_kick	16	static

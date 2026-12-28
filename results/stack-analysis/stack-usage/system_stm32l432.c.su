@@ -1,0 +1,14 @@
+D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/system_stm32l432.c:78:17:hw_get_tick_ms	0	static
+D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/system_stm32l432.c:83:13:hw_delay_ms	0	static
+D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/system_stm32l432.c:90:13:hw_gpio_write	0	static
+D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/system_stm32l432.c:100:13:hw_gpio_read	0	static
+D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/system_stm32l432.c:105:13:hw_gpio_set_output	0	static
+D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/system_stm32l432.c:115:20:hw_spi_transfer	20	static
+D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/system_stm32l432.c:150:20:hw_uart_write	8	static
+D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/system_stm32l432.c:169:12:hw_uart_read_byte	0	static
+D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/system_stm32l432.c:178:20:hw_adc_unimpl	0	static
+D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/system_stm32l432.c:184:20:hw_shunt_unsupported	0	static
+D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/system_stm32l432.c:19:10:stm32l432_get_sysclk_hz	0	static
+D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/system_stm32l432.c:23:10:stm32l432_get_reset_cause	0	static
+D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/system_stm32l432.c:70:6:SysTick_Handler	0	static
+D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/system_stm32l432.c:190:13:stm32l432_board_init	20	static

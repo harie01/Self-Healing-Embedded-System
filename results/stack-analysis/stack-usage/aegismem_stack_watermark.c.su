@@ -1,0 +1,3 @@
+D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/aegismem_stack_watermark.c:18:6:aegis_stack_watermark_init	0	static
+D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/aegismem_stack_watermark.c:57:10:aegis_stack_watermark_sample	0	static
+D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/aegismem_stack_watermark.c:92:6:aegis_stack_watermark_within_budget	0	static

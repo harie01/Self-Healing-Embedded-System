@@ -1,0 +1,8 @@
+graph: { title: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/golden_core_image.c"
+node: { title: "aegis_golden_core_compute_crc" label: "aegis_golden_core_compute_crc\nD:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/golden_core_image.c:49:10\n0 bytes (static)" }
+node: { title: "aegis_crc32c" label: "aegis_crc32c\nD:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/c_core/include/aegismem_ecc.h:7:10" shape : ellipse }
+edge: { sourcename: "aegis_golden_core_compute_crc" targetname: "aegis_crc32c" label: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/golden_core_image.c:50:12" }
+node: { title: "aegis_golden_core_header_valid" label: "aegis_golden_core_header_valid\nD:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/golden_core_image.c:53:6\n0 bytes (static)" }
+node: { title: "aegis_golden_core_verify_crc" label: "aegis_golden_core_verify_crc\nD:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/golden_core_image.c:59:6\n8 bytes (static)" }
+edge: { sourcename: "aegis_golden_core_verify_crc" targetname: "aegis_crc32c" label: "D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/golden_core_image.c:50:12" }
+}

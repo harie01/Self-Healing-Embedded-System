@@ -1,11 +1,13 @@
-#include "board_pins.h"
+﻿#include "board_pins.h"
 #include "stm32l432_hal_if.h"
 #include "w25q16jv.h"
 #include "mb85rs64v.h"
 #include "aegismem_phys_hal.h"
 #include "aegismem_engine.h"
+#include "health_policy.h"
 #include "watchdog.h"
 #include "uart_diag.h"
+#include "aegismem_stack_watermark.h"
 #include "env_monitor.h"
 
 extern uint32_t aegis_golden_core_compute_crc(void);
@@ -35,7 +37,7 @@ int main(void) {
         for (;;) { }
     }
 
-    /* Package B: leave PB1/WDI Hi-Z during early startup */
+    /* Keep MCU PB1 Hi-Z during startup; external 1k WDI pulldown keeps TPS3828 active. */
     aegis_watchdog_init(&wd, &hw, BOARD_PIN_WDI_PORT, BOARD_PIN_WDI_BIT, false);
 
     (void)w25q16_init(&nor, &hw, BOARD_PIN_NOR_CS_PORT, BOARD_PIN_NOR_CS_BIT);
@@ -47,10 +49,7 @@ int main(void) {
     (void)mb85rs64v_read_id(&fram, fram_id);
 
     nor_ok = w25q16_is_approved_jedec_id(nor_id);
-    fram_ok = (fram_id[0] == MB85RS64V_ID_BYTE0 &&
-               fram_id[1] == MB85RS64V_ID_BYTE1 &&
-               fram_id[2] == MB85RS64V_ID_BYTE2 &&
-               fram_id[3] == MB85RS64V_ID_BYTE3);
+    fram_ok = mb85rs64v_is_supported_id(fram_id);
     golden_ok = aegis_golden_core_header_valid() && aegis_golden_core_verify_crc();
 
     /* Package G: never fabricate 3300 mV or 0 C when ADC is unsupported */
@@ -71,9 +70,10 @@ int main(void) {
         engine_ok = (aegis_engine_factory_init_storage(&eng, AEGIS_MODE_AEGISMEM, &storage) == AEGIS_OK);
         phal.golden_write_unlocked = false;
 #else
-        engine_ok = (aegis_engine_cold_boot_storage(
+        aegis_err_t boot_rc = aegis_engine_cold_boot_storage(
             &eng, AEGIS_MODE_AEGISMEM, &storage,
-            aegis_engine_default_golden_crc()) == AEGIS_OK);
+            aegis_engine_default_golden_crc());
+    engine_ok = aegis_boot_result_is_usable(boot_rc);
 #endif
     }
 
@@ -91,25 +91,30 @@ int main(void) {
     hw.gpio_write(hw.ctx, BOARD_PIN_FAULT_LED_PORT, BOARD_PIN_FAULT_LED_BIT, engine_ok);
     hw.gpio_write(hw.ctx, BOARD_PIN_RECOVERED_LED_PORT, BOARD_PIN_RECOVERED_LED_BIT, true);
 
-    /* Begin explicit WDI edge servicing ONLY after engine init and health loop start */
+    /* Drive WDI high; the first successful health-cycle kick creates a falling edge. */
     aegis_watchdog_enable_output(&wd);
 
     for (;;) {
         bool healthy_cycle = false;
-        if (engine_ok && aegis_engine_tick(&eng, &pkt) == AEGIS_OK) {
+        if (engine_ok) {
+            aegis_err_t tick_rc = aegis_engine_tick(&eng, &pkt);
             bool recovered = (eng.metrics.relocations_succeeded > 0U);
             bool degraded = (eng.map.sys_state != SYS_NORMAL);
             hw.gpio_write(hw.ctx, BOARD_PIN_FAULT_LED_PORT, BOARD_PIN_FAULT_LED_BIT, !degraded);
             hw.gpio_write(hw.ctx, BOARD_PIN_RECOVERED_LED_PORT, BOARD_PIN_RECOVERED_LED_BIT, !recovered);
-            (void)uart_diag_send_telemetry(&hw, &pkt);
-            healthy_cycle = (eng.map.sys_state != SYS_CRASHED);
+            /* The engine encodes telemetry on OK and on an explicit NO_SPARE (fail-closed). */
+            if (tick_rc == AEGIS_OK || tick_rc == AEGIS_ERR_NO_SPARE) {
+                (void)uart_diag_send_telemetry(&hw, &pkt);
+            }
+            healthy_cycle = aegis_health_cycle_may_service_watchdog(tick_rc, eng.map.sys_state);
         }
-        /* Service WDI ONLY after a complete successful health cycle */
+        /* Service WDI only when the health policy allows it (firmware/src/health_policy.c) */
         if (healthy_cycle) {
             aegis_watchdog_kick(&wd);
         }
         if (hw.delay_ms) {
             hw.delay_ms(hw.ctx, 250U);
         }
+        (void)aegis_stack_watermark_sample();
     }
 }

@@ -1,0 +1,4 @@
+D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/uart_diag.c:9:13:uart_diag_print	24	static
+D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/uart_diag.c:16:13:uart_diag_print_hex32	40	static
+D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/uart_diag.c:41:13:uart_diag_send_telemetry	32	static
+D:/Development/AegisMem-KiCad/Self-Healing-Embedded-System/firmware/src/uart_diag.c:52:13:uart_diag_print_status_banner	56	static

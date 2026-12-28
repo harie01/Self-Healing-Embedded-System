@@ -4,13 +4,24 @@
 #include "aegismem_types.h"
 #include "aegismem_storage.h"
 
-/* Illustrative timing parameters (microseconds). They are not silicon-accurate measurements. */
-#define AEGIS_TIMING_SPI_READ_BLOCK_US     180U    /* Model estimate for 256B data + ECC/CRC; not a bus trace */
-#define AEGIS_TIMING_NOR_PAGE_PROG_US      400U    /* Nominal page-program estimate; C logical block exceeds one page */
-#define AEGIS_TIMING_NOR_SECTOR_ERASE_US   45000U  /* Nominal 4KB sector-erase estimate; no physical command model */
-#define AEGIS_TIMING_FRAM_COMMIT_US        120U    /* Fujitsu MB85RS64V @ 20 MHz, zero wait */
-#define AEGIS_TIMING_SECDED_WORD_US        2U      /* Cortex-M4 @ 80 MHz */
-#define AEGIS_TIMING_CRC32C_BLOCK_US       25U     /* Cortex-M4 @ 80 MHz */
+/* Target-profile timing estimates (microseconds), not measured silicon timings.
+ * NUCLEO-L432KC firmware currently uses 4 MHz MSI and 1 MHz SPI1.
+ * NOR values separate typical and datasheet-maximum internal operation times.
+ * Recalibrate from logic-analyzer and GPIO timing captures before reliability claims.
+ */
+#define AEGIS_TIMING_TARGET_SYSCLK_HZ       4000000U
+#define AEGIS_TIMING_SPI_CLOCK_HZ           1000000U
+#define AEGIS_TIMING_SPI_READ_BLOCK_US      2400U    /* 292B record + 4B command/address at 1 MHz */
+#define AEGIS_TIMING_NOR_PAGE0_PROGRAM_US  2490U    /* WREN + 4B header + 256B + typical tPP */
+#define AEGIS_TIMING_NOR_ECC_PROGRAM_US     700U    /* WREN + 4B header + 32B ECC + typical tPP */
+#define AEGIS_TIMING_NOR_CRC_PROGRAM_US     480U    /* WREN + 4B header + 4B CRC + typical tPP */
+#define AEGIS_TIMING_NOR_BLOCK_PROGRAM_US  3670U    /* Sum of all 3 physical page-program commands */
+#define AEGIS_TIMING_NOR_BLOCK_PROGRAM_MAX_US 11460U /* 3 commands, each with 3ms max tPP */
+#define AEGIS_TIMING_NOR_SECTOR_ERASE_US    45000U   /* W25Q16JV typical 4 KiB tSE */
+#define AEGIS_TIMING_NOR_SECTOR_ERASE_MAX_US 400000U /* W25Q16JV max 4 KiB tSE */
+#define AEGIS_TIMING_FRAM_COMMIT_US         1060U    /* WREN + 3B header + 128B at 1 MHz */
+#define AEGIS_TIMING_SECDED_WORD_US         40U      /* First-order 4 MHz estimate, not measured */
+#define AEGIS_TIMING_CRC32C_BLOCK_US        500U     /* First-order 4 MHz estimate, not measured */
 
 /* Logical record is 292 bytes (256B payload + 32B SECDED + 4B CRC), larger than a 256B W25Q page. */
 typedef struct {
