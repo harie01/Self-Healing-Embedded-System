@@ -19,6 +19,12 @@
 | AEG-010 | High | C journal | Commit treated media with no valid records as blank, even when every FRAM slot had been initialized and corrupted | Could overwrite evidence of a damaged journal as if it were virgin storage | Fixed in code; regression passed locally |
 | AEG-011 | Medium | C journal | Journal CRC validation did not validate semantic ranges for task IDs, block references, modes or system state | A CRC-valid malformed record could carry invalid indexes into recovery code | Fixed in code; regression coverage passed locally |
 | AEG-012 | High | C engine | Unrecoverable non-critical task loss escalated the whole system to `SYS_CRASHED`, and several journal/relocation errors were not propagated consistently | Optional-task failure could unnecessarily stop healthy critical telemetry/control; metrics could report recovery that was not committed | Fixed in challenge branch; priority-aware regression, 21-test C suite and ASan/UBSan suite passed |
+| AEG-013 | High | Experiment FFI | M2 comparative harness used platform-sized `ctypes.c_ulong` for C `uint32_t` metrics | LP64 hosts misread metric offsets and corrupt campaign output | Fixed with fixed-width ctypes fields and a 104-byte ABI guard; CI smoke test added |
+| AEG-014 | High | FRAM journal | Blank-media detection treated a failed fallback `journal_read()` as if the slot were blank | An unreadable initialized journal could be mistaken for virgin media | Fixed: propagate read errors and fail closed |
+| AEG-015 | Medium | C engine metrics | SECDED single-bit corrections in a verified persistent backup were not counted | Recovery telemetry understated ECC correction activity | Fixed: count a correction only after the backup CRC validates |
+| AEG-016 | High | CI / validation | Challenge CI omitted the full test runner, virtual SPI HIL and M2 ABI smoke test | Cross-platform and integration regressions could pass CI unnoticed | Fixed in workflow; pending first green run |
+| AEG-017 | Medium | Carrier DFM | BOM review identifies no bulk rail capacitor, a 1 kΩ WDI pull-down and mixed 0402/0603 decoupling footprints; exposed headers have no listed ESD parts | Potential transient margin, unnecessary static current, assembly friction and connector ESD exposure | Open; validate against TPS3828 datasheet, schematic, layout and load profile before revising PCB |
+| AEG-018 | High | Manufacturing | Current Rev B2-I source/evidence set does not include a verified fabrication release package (Gerbers, drill files, CPL and released schematic PDF) | Board cannot be sent to fabrication from the repository alone with controlled revision provenance | Open; generate from the final KiCad revision and archive ERC/DRC plus fabrication outputs |
 
 ## Changes in this update
 
@@ -31,6 +37,10 @@
 - The FFI power-loss experiment now calls `aegis_ffi_cold_boot()` rather than reloading a journal into the same engine object. The experiment harness completed locally and regenerated raw artifacts.
 - Journal commit now distinguishes blank FRAM from initialized-but-corrupt FRAM and validates semantic map fields before accepting a record.
 - The FRAM journal now uses three replicas with two alternating slots per replica and exact 2-of-3 agreement.
+- The M2 FFI metrics structure now uses fixed-width C-compatible ctypes types with an explicit size guard.
+- Blank-media detection propagates FRAM read failures rather than treating unreadable slots as blank.
+- Verified single-bit corrections recovered from persistent backups are included in the ECC correction metric.
+- Challenge CI now runs the full Python suite, cross-platform integration runner, virtual SPI HIL, M2 ABI smoke campaign and reproducible experiment checks.
 - Spare allocation now reserves persistent backup blocks even when their tasks are shed.
 - Golden Core checking no longer performs destructive write/erase scrubbing; the reference image itself is still RAM-backed in the C simulation.
 - The backup-corruption regression now derives the stuck-at polarity from the current stored bit so the injected corruption cannot silently become a no-op.
