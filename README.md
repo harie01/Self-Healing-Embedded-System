@@ -93,7 +93,7 @@ The current editable design is Rev B2-J. The release directory contains the STEP
 - [ERC report](hardware/kicad/aegismem-nucleo-carrier-rev-b2j/release/final-erc.rpt)
 - [DRC report](hardware/kicad/aegismem-nucleo-carrier-rev-b2j/release/final-drc.rpt)
 - [Full virtual assembly STEP](hardware/kicad/aegismem-nucleo-carrier-rev-b2j/release/assembly.step)
-- [Board-only STEP](hardware/kicad/aegismem-nucleo-carrier-rev-b2j/release/board-layers.pdf)
+- [Board-layer PDF](hardware/kicad/aegismem-nucleo-carrier-rev-b2j/release/board-layers.pdf)
 
 STEP exports are CAD representations, not proof of physical mating, assembly tolerances or electrical operation. Verify the exact NUCLEO revision and solder-bridge configuration before fabrication or connection.
 
