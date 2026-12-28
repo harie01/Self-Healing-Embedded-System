@@ -188,9 +188,14 @@ def main() -> int:
     for e in errors:
         print(f"  ERR : {e}")
 
+    if not fw_checked:
+        errors.append(f"[FW MISSING] Firmware pin header not found: {args.fw_header}")
     if errors:
         print("RESULT: FAIL")
         return 1
+    if not netlist_available:
+        print("RESULT: PARTIAL PASS (firmware package-pin constants only; KiCad net-to-pad check unavailable)")
+        return 0
     print("RESULT: PASS" + (" (with warnings)" if warnings else ""))
     return 0
 
