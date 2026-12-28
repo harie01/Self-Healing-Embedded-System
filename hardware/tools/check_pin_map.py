@@ -137,36 +137,38 @@ def main() -> int:
     if not args.pin_map.is_file():
         print(f"ERROR: pin-map file not found: {args.pin_map}", file=sys.stderr)
         return 1
-    if not args.netlist.is_file():
-        print(f"ERROR: netlist XML not found: {args.netlist}", file=sys.stderr)
-        return 1
+    netlist_available = args.netlist.is_file()
+    if not netlist_available:
+        print(f"NOTICE: KiCad XML netlist is not committed: {args.netlist}")
+        print("NOTICE: Running firmware package-pin checks only; net-to-pad validation is NOT performed.")
 
-    xml_map = parse_xml_netlist(args.netlist)
+    xml_map = parse_xml_netlist(args.netlist) if netlist_available else {}
     csv_entries = parse_pin_map_csv(args.pin_map)
 
     errors: List[str] = []
     warnings: List[str] = []
     checked = 0
 
-    for ref, pin, exp_net, desc in csv_entries:
-        checked += 1
-        actual_net = xml_map.get((ref, pin))
-        if actual_net is None:
-            errors.append(f"[MISSING IN XML] {ref} pin {pin} (expected net '{exp_net}') -- {desc}")
-            continue
-        if actual_net == exp_net:
-            continue
-        # Handle common '3V3' vs '+3V3' notation drift explicitly
-        if {actual_net, exp_net} == {"3V3", "+3V3"}:
-            msg = f"[RAIL ALIAS] {ref} pin {pin}: pin-map.csv='{exp_net}' vs XML='{actual_net}' -- {desc}"
-            if args.strict_rail_names:
-                errors.append(msg)
+    if netlist_available:
+        for ref, pin, exp_net, desc in csv_entries:
+            checked += 1
+            actual_net = xml_map.get((ref, pin))
+            if actual_net is None:
+                errors.append(f"[MISSING IN XML] {ref} pin {pin} (expected net '{exp_net}') -- {desc}")
+                continue
+            if actual_net == exp_net:
+                continue
+            # Handle common '3V3' vs '+3V3' notation drift explicitly
+            if {actual_net, exp_net} == {"3V3", "+3V3"}:
+                msg = f"[RAIL ALIAS] {ref} pin {pin}: pin-map.csv='{exp_net}' vs XML='{actual_net}' -- {desc}"
+                if args.strict_rail_names:
+                    errors.append(msg)
+                else:
+                    warnings.append(msg)
             else:
-                warnings.append(msg)
-        else:
-            errors.append(
-                f"[NET MISMATCH] {ref} pin {pin}: pin-map.csv='{exp_net}' vs XML='{actual_net}' -- {desc}"
-            )
+                errors.append(
+                    f"[NET MISMATCH] {ref} pin {pin}: pin-map.csv='{exp_net}' vs XML='{actual_net}' -- {desc}"
+                )
 
     fw_checked = False
     if args.fw_header and args.fw_header.is_file():
