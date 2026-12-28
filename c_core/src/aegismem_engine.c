@@ -142,12 +142,17 @@ static aegis_err_t read_verified_task_backup(aegis_engine_t *eng, uint8_t task_i
         return err;
     }
 
+    bool corrected_single = false;
     for (uint8_t w = 0U; w < AEGIS_BLOCK_WORDS; ++w) {
         uint64_t data = encoded[w].data;
         uint8_t ecc = encoded[w].ecc;
         aegis_ecc_status_t status = aegis_hamming7264_decode(&data, &ecc);
         if (status == ECC_UNCORRECTABLE_DOUBLE) {
+            eng->metrics.secded_double_detections++;
             return AEGIS_ERR_ECC_DOUBLE_BIT;
+        }
+        if (status == ECC_CORRECTED_SINGLE) {
+            corrected_single = true;
         }
         out_words[w] = data;
     }
@@ -155,6 +160,9 @@ static aegis_err_t read_verified_task_backup(aegis_engine_t *eng, uint8_t task_i
     if (stored_crc != task->expected_crc32c ||
         compute_words_crc32c(out_words, AEGIS_BLOCK_WORDS) != task->expected_crc32c) {
         return AEGIS_ERR_CRC_MISMATCH;
+    }
+    if (corrected_single && eng->metrics.secded_single_corrections < UINT32_MAX) {
+        eng->metrics.secded_single_corrections++;
     }
     return AEGIS_OK;
 }
