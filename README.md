@@ -210,7 +210,7 @@ Open the Rev B2-I project using its .kicad_pro file. Dated ERC/DRC reports are s
 - [Datasheet verification](docs/hardware/datasheet-verification.md)
 - [Connector pinout](docs/hardware/connector-pinout-and-expansion.md)
 - [Hardware bring-up guide](docs/hardware-bring-up-guide.md)
-- [Physical validation plan](docs/hardware/physical-validation-plan-rev-b2i.md)
+- [Physical validation plan (Rev B2-I baseline)](docs/hardware/physical-validation-plan-rev-b2i.md)
 - [Release readiness](docs/release-readiness.md)
 - [Threat model](docs/threat-model.md)
 - [12-slide presentation outline](docs/presentation/aegismem-12-slide-deck.md)
