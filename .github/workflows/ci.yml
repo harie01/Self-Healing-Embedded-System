@@ -12,6 +12,10 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          # Resolve the pushed branch/PR merge ref instead of the event SHA.
+          # This avoids checkout failures when the event SHA is not fetchable.
+          ref: ${{ github.ref }}
 
       - name: Set up Python 3.12
         uses: actions/setup-python@v5
