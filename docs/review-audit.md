@@ -1,8 +1,6 @@
-# Independent Critical Engineering Review Audit — AegisMem (EC-02)
+# Independent Critical Engineering Review Audit — AegisMem
 
 **Audited Baseline Commit:** `4573c36`  
-**Competition:** Design Hacks 2026 — Beyond the Blueprint (Track EC-02)  
-**Team:** The Maniacs | Panimalar Engineering College, ECE  
 **Audit Scope:** C99 core (`c_core/`), unit/integration/sanitizer test suite (`tests/`), Monte Carlo experiment harness & plots (`experiments/`, `results/`), CI/CD & build scripts (`.github/workflows/ci.yml`, `Makefile`, `build.sh`), hardware design & datasheets (`hardware/`), and documentation consistency (`docs/`, `README.md`).
 
 ---
@@ -21,7 +19,7 @@ Every issue below was identified during an independent line-by-line review of co
 | 6 | `Makefile` | **Broken `coverage` target path & incomplete `clean`:** GCC 11+ writes `.gcda`/`.gcno` under `tests/test_c_core_cov-aegismem_*.gcda`, causing `make coverage` to miss coverage data and `make clean` to leave `tests/*.gcda`. | Medium | Updated `coverage` target to read `tests/test_c_core_cov-aegismem_*.gcda` (with fallback) and updated `clean` to remove `tests/*.gcda tests/*.gcno`. |
 | 7 | `experiments/run_experiments.py` & Plots | **Right-edge text clipping in 2 PNG plots:** Visual inspection of `results/plots/recovery_latency_dist.png` and `results/plots/power_loss_integrity.png` revealed clipped right edges on the x-axis label and subtitle. | Medium | Tightened labels and added `bbox_inches="tight", pad_inches=0.15`; regenerated all plots and visually verified zero clipping or overlap. |
 | 8 | `hardware/hardware-architecture.md` | **Understated worst-case relocation latency:** Section 5 stated 1-block relocation was `< 450 ms worst-case`, overlooking that permanent-fault recovery performs **2 sector erases** (1 probe erase + 1 spare erase) at `tSE max = 400 ms` each (`~810 ms` worst-case). | Medium | Corrected worst-case calculation to `~810 ms` (still safely < 1,600 ms TPS3823 `WDI` timeout) and documented kicking `WDI_PULSE` before each sector erase. |
-| 9 | `docs/evidence-report.md`, `docs/round1-design.md` | **Post-fix test count & coverage sync:** Updated references from `11/11` tests and `91.70%` line coverage to match the post-review verified run (**15/15** tests, **91.14%** line coverage across 711 lines). | Low | Synced both documents directly against the regenerated `./build.sh` output. |
+| 9 | `docs/evidence-report.md`, `docs/design-overview.md` | **Post-fix test count & coverage sync:** Updated references from `11/11` tests and `91.70%` line coverage to match the post-review verified run (**15/15** tests, **91.14%** line coverage across 711 lines). | Low | Synced both documents directly against the regenerated `./build.sh` output. |
 
 ---
 
@@ -31,7 +29,7 @@ Every issue below was identified during an independent line-by-line review of co
 - **Destructive `0xAA/0x55` Probing Safety:** Confirmed `probe_block_for_stuck_at()` is *only* called after a block fails SECDED/CRC verification (and after single-bit SECDED scrub write-back fails), never on healthy live blocks.
 - **Fairness of Baselines:** Confirmed `experiments/run_experiments.py` drives the real compiled `c_core/libaegismem.so` via `ctypes` with fixed seeds (`20260401`, `20260402`). Note that `AEGIS_MODE_WATCHDOG` only marks `SYS_CRASHED` when a *critical* task hits a permanent fault (a conservative/generous model for Watchdog; a single-MCU watchdog that resets on any hung task would have even lower survival).
 - **Simulator vs. On-MCU SRAM Footprint:** `sizeof(aegis_engine_t) = 19,688 B` includes the in-RAM simulated NOR Flash & FRAM arrays (`aegis_sim_hal_t`); on a physical STM32L432KC where Flash and FRAM live in external chips, on-MCU SRAM footprint is `< 2 KB` (`aegis_fault_map_t` 112 B + 1 block scratch buffer + metrics + stack).
-- **Honest Separation of Simulated vs. Hardware Claims:** All simulated latency/survival metrics, datasheet-calculated power budgets (~0.276 W peak), and Round 2 physical hardware bench validations are clearly distinguished across `README.md`, `results/SUMMARY.md`, `docs/evidence-report.md`, and `hardware/hardware-architecture.md`.
+- **Honest Separation of Simulated vs. Hardware Claims:** All simulated latency/survival metrics, datasheet-calculated power budgets (~0.276 W peak), and future physical hardware bench validation are clearly distinguished across `README.md`, `results/SUMMARY.md`, `docs/evidence-report.md`, and `hardware/hardware-architecture.md`.
 
 ---
 

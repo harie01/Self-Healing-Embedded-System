@@ -32,7 +32,7 @@ See [final-test-matrix.md](final-test-matrix.md) for the authoritative per-test 
 | M3 sequential fault campaign (`4,800` trials) | **PASS (simulated)** | [final-benchmark-summary.md](final-benchmark-summary.md) — 0 mismatches, 0 silent corruption, 0% Golden fallback |
 | M2 archive preservation | **Preserved** | `c_core/libaegismem.dll` untouched; `results/m2/` unchanged |
 | Interactive browser demo (`demo/aegismem_demo.html`) | **Verified (simulated)** | Matches engine semantics for normal tick, 1-bit SEU, permanent fault, spare exhaustion → `SYS_FAIL_CLOSED`, FRAM power-cut, cold boot; clearly badged **`SIMULATED HOST MODEL — NOT PHYSICAL HARDWARE`** |
-| 12-slide competition deck | **Ready** | `docs/presentation/aegismem-12-slide-deck.md` |
+| 12-slide technical presentation | **Ready** | `docs/presentation/aegismem-12-slide-deck.md` |
 
 ## 4. Remaining Blockers
 

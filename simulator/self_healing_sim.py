@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """
-EC-02 Self-Healing Embedded Memory Simulator
+AegisMem Self-Healing Embedded Memory Simulator
 ============================================
 
-Design Hacks 2026 - Track 4 (ECE) - Problem EC-02
+Embedded memory fault detection, isolation and recovery model
 "Self-Healing Embedded Systems When Memory Hardware Fails Permanently"
 
 WHAT THIS PROGRAM IS
@@ -1073,7 +1073,7 @@ def kpi_table(wd_res, eng, phases):
 
 
 def main():
-    print("EC-02 Self-Healing Embedded Memory Simulator")
+    print("AegisMem Self-Healing Embedded Memory Simulator")
     print("16 blocks x %d bytes | CRC32 via zlib | fault map in 3 copies" % BLOCK_SIZE)
     wd = scenario_a()
     eng, phases = scenario_b()

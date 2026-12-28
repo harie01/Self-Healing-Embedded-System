@@ -1,4 +1,4 @@
-# Challenge Engineering Methodology
+# Engineering Methodology
 
 ## 1. Research stance
 

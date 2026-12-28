@@ -1,4 +1,4 @@
-# AegisMem Product Positioning and Competition
+# AegisMem Product Positioning and Market Landscape
 
 **Decision record — 28 December 2026**
 
@@ -93,9 +93,9 @@ For each run record:
 
 Report sample count, median, p95, p99, maximum and confidence intervals where applicable. No percentage-improvement headline before this matrix is run.
 
-## Competition / product-readiness gate
+## Market landscape and product-readiness gate
 
-AegisMem is not currently a proven winning product. It is a promising demonstrator concept with established building blocks. A competitive submission requires:
+AegisMem is an engineering demonstrator, not a commercially validated product. A credible product release requires:
 1. A crisp fault-tolerance problem statement and honest boundary.
 2. At least one reproducible result that materially beats the no-protection and dual-bank baselines on a declared metric without hiding overhead.
 3. No silent corruption across exhaustive modeled mutation-boundary cuts and the agreed physical fault campaign.

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-AegisMem Reproducible Experiment & Plotting Suite (EC-02 — Design Hacks 2026)
+AegisMem Reproducible Experiment & Plotting Suite
 Drives the actual compiled C99 engine (c_core/libaegismem.so) via ctypes.
 All outputs (CSV, JSON, logs, PNG plots, results/SUMMARY.md) are generated
 directly from executed simulation runs with fixed random seeds.
@@ -411,7 +411,7 @@ def generate_plots(exp1_rows, exp2_rows, exp34_rows, footprint):
         ax1.text(i, v + 180, f"{v} B", ha="center", fontweight="bold")
     ax1.set_ylim(0, 9200)
 
-    ax2.bar(["AegisMem Delta\nPacket (Binary)", "EC-02 Target\nLimit"],
+    ax2.bar(["AegisMem Delta\nPacket (Binary)", "Design Target\nLimit"],
             [footprint["telemetry_pkt_bytes"], 32],
             color=["#2ca02c", "#ff7f0e"])
     ax2.set_ylabel("Packet Size (Bytes)")

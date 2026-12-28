@@ -1,8 +1,6 @@
-# Primary-Source Research, Failure Analysis & Engineering Gap (EC-02)
+# Primary-Source Research, Failure Analysis & Engineering Gap
 
 **Project:** **AegisMem** — Deterministic, Zero-Heap, Dual-Tier Self-Healing Memory Architecture  
-**Competition:** Design Hacks — Beyond the Blueprint (Track EC-02)  
-**Team:** The Maniacs | Panimalar Engineering College, ECE
 
 ---
 
@@ -32,13 +30,13 @@ Permanent memory hardware failure in unreachable embedded systems is not theoret
 - **Semiconductor Memory Physics (Verified Datasheets):**
   - NOR Flash (e.g., [Winbond W25Q16JV](https://www.digikey.com/htmldatasheets/production/3221237/0/0/1/w25q16jv.html)) has ~100,000 erase cycles/sector and 45 ms typical 4-KB sector erase latency—making it poor for frequently updated metadata journals.
   - SPI FRAM (e.g., [Fujitsu MB85RS64V](https://www.fujitsu.com/uk/Images/MB85RS64V.pdf)) provides **$10^{12}$ read/write cycles/byte** with zero erase wait time at 1.5 mA typ—making it ideal for a Triple-Modular-Redundant (TMR) Fault-Map Journal.
-  - Ultra-low-power MCU ([STMicroelectronics STM32L432KC](https://www.st.com/en/microcontrollers-microprocessors/stm32l432kc.html), 84 µA/MHz) + external watchdog supervisor ([TI TPS3823](https://www.ti.com/product/TPS3823), 1.6 s WDI) achieve full self-healing far below the EC-02 **2 W** power ceiling.
+  - Ultra-low-power MCU ([STMicroelectronics STM32L432KC](https://www.st.com/en/microcontrollers-microprocessors/stm32l432kc.html), 84 µA/MHz) + external watchdog supervisor ([TI TPS3823](https://www.ti.com/product/TPS3823), 1.6 s WDI) fit within the **2 W** design ceiling.
 
 ---
 
 ## 2. The Engineering Gap & What Is Genuinely New in AegisMem
 
-Existing solutions fail EC-02 because they sit at two extremes: either **too weak** to survive permanent stuck-at faults (watchdogs, static A/B bootloaders) or **too expensive/power-hungry** for <= 2 W COTS nodes (radiation-hardened TMR hardware), while NAND FTLs protect *storage* rather than *live mission tasks + metadata anti-bricking*.
+Existing approaches leave a gap for low-power COTS nodes: watchdogs and static A/B bootloaders provide limited protection against permanent stuck-at faults, while radiation-hardened TMR hardware can exceed practical power and cost budgets. NAND flash translation layers protect *storage* rather than *live application data and recovery metadata*.
 
 | Capability | Standard Watchdog Timer | Static Dual-Bank A/B Bootloader | Radiation-Hardened TMR Hardware | NAND FTL Wear-Leveling | **AegisMem (Ours)** |
 | :--- | :---: | :---: | :---: | :---: | :---: |

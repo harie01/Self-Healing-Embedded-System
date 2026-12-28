@@ -1,8 +1,6 @@
-# AegisMem — Final Competition Evidence Report & Presentation Outline
+# AegisMem — Engineering Evidence Report & Presentation Outline
 
-**Competition:** Design Hacks — Beyond the Blueprint (Round 1 & Technical Defense)  
-**Track:** EC-02 — Self-Healing Embedded Systems When Memory Hardware Fails Permanently  
-**Team:** The Maniacs | Panimalar Engineering College, ECE
+**Project focus:** Self-healing embedded memory systems for permanent hardware faults  
 
 ---
 
@@ -20,7 +18,7 @@
 
 ## 2. Verified Key Metrics (Simulated via Compiled C99 Engine)
 
-*All metrics below were generated directly by executing `./build.sh` and `python3 experiments/run_experiments.py`. Physical hardware bench measurements are explicitly separated as Round 2 work.*
+*All metrics below were generated directly by executing `./build.sh` and `python3 experiments/run_experiments.py`. Physical hardware bench measurements are explicitly separated as future physical validation work.*
 
 | Metric | Standard Watchdog | Static Dual-Bank A/B | **AegisMem (Ours)** | Evidence Artifact |
 | :--- | :---: | :---: | :---: | :--- |
@@ -38,11 +36,11 @@
 
 ## 3. Recommended 8-Slide Judge Pitch Outline
 
-1. **Slide 1 — Title & Hook:** *AegisMem: Autonomous Self-Healing Memory for <= 2 W COTS Embedded Systems* (Team The Maniacs, PEC ECE).
+1. **Slide 1 — Title & Hook:** *AegisMem: Autonomous Self-Healing Memory for <= 2 W COTS Embedded Systems* (embedded systems prototype).
 2. **Slide 2 — The Real-World Problem:** Voyager 1's 5-month blackout from 3% permanent memory loss & Opportunity's Bank 7 wear-out—and why watchdogs just crash-loop.
 3. **Slide 3 — The Engineering Gap:** Comparison matrix showing why AegisMem fills the gap between fragile A/B bootloaders and $100k rad-hard TMR hardware.
 4. **Slide 4 — AegisMem Architecture:** Layered diagram (Hamming(72,64) SECDED + CRC32C, `0xAA/0x55` probe, 3-copy TMR FRAM Journal, Atomic Write-Verify-Switch, Golden Core).
 5. **Slide 5 — Hardware Feasibility (<= 2 W):** `hardware/schematic.svg`, STM32L432KC + MB85RS64V + W25Q16JV + TPS3823, ~0.276 W peak power budget, ~₹2,460 BOM.
 6. **Slide 6 — Verified Experimental Evidence:** Embed `results/plots/survival_vs_faults.png` & `results/plots/power_loss_integrity.png` (100% survival vs 0% Watchdog / 9% Dual-Bank at 12 faults; 0% bricking across 300 power cuts).
 7. **Slide 7 — Latency & Overhead:** Embed `results/plots/recovery_latency_dist.png` & `results/plots/memory_and_telemetry_overhead.png` (92.7 ms recovery, 336 B FRAM, 20 B telemetry packet).
-8. **Slide 8 — Software Rigor, Limitations & Round 2 Hardware Plan:** Zero-heap C99, ASan/UBSan, 91.14% gcov coverage, honest limitations, and concrete STM32 Nucleo bench validation plan.
+8. **Slide 8 — Software Rigor, Limitations & Physical Validation Plan:** Zero-heap C99, ASan/UBSan, 91.14% gcov coverage, honest limitations, and concrete STM32 Nucleo bench validation plan.

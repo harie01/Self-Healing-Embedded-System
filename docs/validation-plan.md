@@ -1,6 +1,6 @@
-# Challenge Branch: Engineering Validation Plan
+# AegisMem Engineering Validation Plan
 
-This branch is the implementation and verification workspace. The default branch is not modified by this plan.
+This document defines the implementation scope, evidence rules and validation gates for the AegisMem engineering prototype.
 
 ## Scope and evidence rules
 

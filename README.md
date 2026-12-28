@@ -1,6 +1,6 @@
 # AegisMem — Self-Healing Embedded Memory System
 
-**EC-02 | Embedded memory integrity, fault containment and recovery**
+**Embedded memory integrity, fault containment and recovery**
 
 AegisMem is an embedded-systems prototype that detects corrupted persistent data, validates a trusted recovery source, records recovery decisions, quarantines an affected logical block, and relocates recoverable data to a verified spare. When safe recovery is not possible, it fails closed instead of silently continuing with untrusted state.
 
@@ -200,9 +200,12 @@ Open the Rev B2-I project using its .kicad_pro file. Dated ERC/DRC reports are s
 ## Engineering documents
 
 - [System architecture](docs/system-architecture.md)
-- [Challenge engineering methodology](docs/challenge-engineering-methodology.md)
-- [Round 1 design brief](docs/round1-design.md)
+- [Engineering methodology](docs/engineering-methodology.md)
+- [Design overview](docs/design-overview.md)
 - [Verification matrix](docs/verification-matrix.md)
+- [Engineering acceptance report](docs/engineering-acceptance-report.md)
+- [Product positioning](docs/product-positioning.md)
+- [Engineering validation plan](docs/validation-plan.md)
 - [Engineering stage ledger](docs/engineering-stage-ledger.md)
 - [Datasheet verification](docs/hardware/datasheet-verification.md)
 - [Connector pinout](docs/hardware/connector-pinout-and-expansion.md)

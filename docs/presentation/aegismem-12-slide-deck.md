@@ -1,6 +1,6 @@
-# AegisMem — EC-02 Competition Presentation (12 Slides)
+# AegisMem — Technical Presentation Outline (12 Slides)
 
-1. **Title:** AegisMem — Self-Healing Embedded Memory System. Team: The Maniacs.
+1. **Title:** AegisMem — Self-Healing Embedded Memory System.
 2. **Problem:** A watchdog reset alone cannot repair persistent-data corruption; repeated faults can cause silent loss or restart loops.
 3. **Core idea:** Detect integrity faults, validate a backup, quarantine the faulty block, relocate to a verified spare, and commit recovery metadata transactionally.
 4. **Prototype:** STM32L432KC NUCLEO + on-carrier SPI NOR + SPI FRAM + TPS3828 watchdog/reset supervisor. The custom carrier is now a native routed KiCad design.

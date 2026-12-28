@@ -1,14 +1,11 @@
-# EC-02 Engineering Acceptance Report
+# AegisMem Engineering Acceptance Report
 
 **Repository:** `harie01/Self-Healing-Embedded-System`  
-**Branch audited:** `challenge` only  
-**Baseline commit:** `0152e2d` (`docs: mark pre-cold-boot experiment results as historical`)  
-**Specification:** [Design Hacks 2026 EC-02 problem statement](https://d8it4huxumps7.cloudfront.net/uploads/attachements/files/f979ab4a-efbb-4dd9-9142-f04122b9151f.pdf)  
 **Local verification date:** 2026-12-27 UTC
 
-## 1. Scope and exact EC-02 interpretation
+## 1. Scope and requirements interpretation
 
-The official EC-02 statement asks for a low-power (less than or equal to 2 W), resource-constrained MCU, FPGA, or firmware architecture using commercial parts or synthesizable logic that automatically detects permanently dead memory blocks, isolates them, relocates critical tasks, and keeps telemetry/control alive in safe degraded mode. It specifically frames the failure as permanent memory hardware faults, not only transient bit flips. It also requires minimal ground bandwidth and anti-bricking behavior during code/state relocation.
+The project requirements define a low-power (less than or equal to 2 W), resource-constrained MCU, FPGA, or firmware architecture using commercial parts or synthesizable logic. The system must detect permanently failed memory blocks, isolate them, relocate critical data or tasks, and preserve telemetry/control in a safe degraded mode. The design also addresses constrained telemetry bandwidth and power-loss-safe relocation.
 
 This report therefore distinguishes four evidence classes:
 
@@ -17,11 +14,11 @@ This report therefore distinguishes four evidence classes:
 - **Simulated:** behavior was exercised by a host model or fault-injection HAL.
 - **Target/physical:** compiled for a named MCU or measured on hardware. No target or physical claim is made unless explicitly stated.
 
-The official PDF is a Round 1 open challenge brief. It does not prescribe SECDED, CRC, TMR, SHA-256, a particular MCU, or a particular flash/FRAM part. Those are design choices and must not be presented as official requirements.
+The requirements define the system-level problem, not a mandatory implementation. SECDED, CRC, TMR, SHA-256, the selected MCU, and the selected flash/FRAM devices are engineering design choices rather than externally mandated components.
 
 ## 2. Requirement traceability matrix
 
-| EC-02 requirement | Design component | Implementation / evidence | Verification status | Remaining gap |
+| Project requirement | Design component | Implementation / evidence | Verification status | Remaining gap |
 |---|---|---|---|---|
 | Resource-constrained node, <=2 W | STM32L432KC concept plus SPI NOR/FRAM architecture | `hardware/hardware-architecture.md`; `hardware/bom.csv` | Architecture calculation only | No assembled board or measured power; MCU firmware not built |
 | Commercially available or synthesizable implementation | COTS component concept and portable C99 host engine | `c_core/`; `hardware/hardware-architecture.md` | C99 host implementation tested | No STM32 backend, linker/startup files, or FPGA RTL |
@@ -57,7 +54,7 @@ Impact: host recovery results cannot be interpreted as proof of correctness on t
 
 The repository contains a BOM and an SVG concept, but no editable KiCad project, STM32 target build, linker/startup configuration, protected Golden Core region, real SPI drivers, watchdog/BOR integration, Renode/QEMU target image, or hardware-in-the-loop evidence.
 
-Impact: EC-02 platform, power, timing, and unattended-recovery claims remain architectural or simulated only.
+Impact: low-power embedded platform, power, timing, and unattended-recovery claims remain architectural or simulated only.
 
 ### P1 — Golden Core authority is not independent in the C host model; open
 

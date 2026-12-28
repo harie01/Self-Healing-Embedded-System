@@ -1,8 +1,6 @@
-# Design Hacks 2026 — Round 1 Submission: EC-02 (AegisMem)
+# AegisMem Design Overview
 
-**Track:** ECE — Problem Statement EC-02  
 **Title:** *AegisMem: Self-Healing Embedded Systems When Memory Hardware Fails Permanently*  
-**Team:** The Maniacs | Panimalar Engineering College, ECE  
 
 ---
 
@@ -35,5 +33,5 @@ Unlike static Dual-Bank A/B bootloaders (which fail on a second fault in the bac
 - **Software Validation (Completed):**
   - Compiled C99 core (`./build.sh`) with `-Wall -Wextra -Werror -pedantic -Wshadow -Wconversion`, **15/15** C tests passing, **ASan + UBSan clean**, **91.14%** gcov line coverage, plus **29/29** Python beginner simulator unit tests passing.
   - Seeded Monte Carlo suite (`experiments/run_experiments.py`) across 3,600+ runs comparing Watchdog vs. Dual-Bank vs. AegisMem; full raw CSV/JSON data and plots in `results/SUMMARY.md`.
-- **Physical Hardware Validation (Round 2 Plan):**
+- **Physical Hardware Validation (Future Work):**
   - Assemble Nucleo-L432KC + MB85RS64V + W25Q16JV + TPS3823 + INA219 bench rig; verify real SPI 20 MHz timings on logic analyzer, real < 2 W draw under active erase/TX, and physical MOSFET power-pull anti-bricking tests.
