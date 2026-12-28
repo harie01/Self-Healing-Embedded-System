@@ -72,3 +72,7 @@ No C compiler or external libraries required to explore the core concepts:
 | `docs/` | `research-and-gap.md`, `architecture.md`, `evidence-report.md`, `round1-design.md`, `lesson1-basics.md` |
 | `simulator/` | Pure-Python interactive teaching simulator (`self_healing_sim.py`) for PyCharm |
 | `ci/github-actions-ci.yml` | Ready-to-enable GitHub Actions CI workflow (copy to `.github/workflows/ci.yml` on GitHub) |
+
+---
+
+**Project contributor:** INBARASAN S
