@@ -109,7 +109,7 @@ STEP exports are CAD representations, not proof of physical mating, assembly tol
 | W25Q16RVCNJM SPI NOR | Managed persistent data blocks |
 | MB85RS64T SPI FRAM | Persistent recovery metadata |
 | TPS3828-33 | Reset/watchdog supervision |
-| CN3/CN4 carrier sockets | NUCLEO connection |
+| J1/J2 carrier sockets | NUCLEO connection |
 
 NOR and FRAM share SPI signals and use separate chip-select signals. Rev A and Rev B directories are historical iterations; Rev B2-I is the current carrier reference. Do not mix older BOMs, renders or reports with this revision.
 
@@ -135,7 +135,7 @@ Recorded local results, not physical board qualification:
 
 | Evidence | Result | Interpretation |
 |---|---:|---|
-| Strict C99 core tests | 29/29 passed | Core logic regression |
+| Strict C99 core tests | 30/30 passed | Core logic regression |
 | Model-driven virtual SPI HIL | 28/28 passed | Actual drivers/adapter exercised against stateful software device models |
 | ARM firmware build | Passed | STM32L432KC / Cortex-M4 cross-compilation |
 | Rev B2-I ERC | 0 errors, 0 warnings | Schematic rule check |
@@ -156,7 +156,7 @@ This is virtual HIL, not electrical HIL. It cannot prove signal integrity, real 
 
 - [M2 report](results/m2/REPORT.md) · [summary](results/m2/summary.json) · [raw trials](results/m2/raw_trials.csv)
 - [M2 extended 1,800-trial report](results/m2/extended_1800/REPORT.md)
-- [M3 sequential summary](results/m3_sequential/summary.json) · [raw trials](results/m3_sequential/raw_trials.csv)
+- [M3 current-library summary](results/m3_current_library/summary.json) · [raw trials](results/m3_current_library/raw_trials.csv)
 - [Benchmark methodology](docs/research-benchmark-methodology.md)
 - [Recovery benchmark notes](docs/benchmark-recovery.md)
 - [Final benchmark summary](docs/final-benchmark-summary.md)
