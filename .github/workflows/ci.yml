@@ -11,10 +11,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        # v7 initializes the local Git object format to match SHA-256 remotes.
+        # v4 creates SHA-1 worktrees and fails with "mismatched algorithms".
+        uses: actions/checkout@v7
         with:
-          # Resolve the pushed branch/PR merge ref instead of the event SHA.
-          # This avoids checkout failures when the event SHA is not fetchable.
+          # Resolve the pushed branch/PR merge ref instead of an unresolvable event SHA.
           ref: ${{ github.ref }}
 
       - name: Set up Python 3.12
