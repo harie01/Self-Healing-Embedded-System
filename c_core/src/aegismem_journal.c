@@ -352,8 +352,11 @@ aegis_err_t aegis_journal_commit_storage(const aegis_storage_t *storage,
                 }
             } else {
                 uint8_t probe[AEGIS_JOURNAL_WIRE_BYTES];
-                if (storage->ops->journal_read(storage->ctx, slot, probe, sizeof(probe)) == AEGIS_OK &&
-                    !slot_bytes_are_blank(probe)) {
+                aegis_err_t read_err = storage->ops->journal_read(storage->ctx, slot, probe, sizeof(probe));
+                if (read_err != AEGIS_OK) {
+                    return read_err;
+                }
+                if (!slot_bytes_are_blank(probe)) {
                     blank = false;
                     break;
                 }
