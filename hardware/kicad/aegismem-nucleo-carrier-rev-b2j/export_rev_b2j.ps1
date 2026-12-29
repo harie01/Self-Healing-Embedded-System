@@ -33,15 +33,38 @@ Run-KiCad @('pcb','export','pos','--output',(Join-Path $rel 'placement-smd.csv')
 Run-KiCad @('sch','export','pdf','--output',(Join-Path $rel 'schematic.pdf'),$sch)
 Run-KiCad @('sch','export','bom','--output',(Join-Path $rel 'schematic-bom.csv'),$sch)
 Run-KiCad @('sch','export','netlist','--output',(Join-Path $rel 'schematic.net'),$sch)
+$netlistPath = Join-Path $rel 'schematic.net'
+$netlistText = [System.IO.File]::ReadAllText($netlistPath)
+$netlistText = [regex]::Replace($netlistText, '(?m)^(\s*\(source\s+)"[^"]*"(\s*\))$', '$1"aegismem-nucleo-carrier.kicad_sch"$2')
+[System.IO.File]::WriteAllText($netlistPath, $netlistText, [System.Text.UTF8Encoding]::new($false))
+if ($netlistText -match '(?m)^\s*\(source\s+"[A-Za-z]:\\') { throw 'Schematic netlist still contains an absolute workstation path.' }
 Run-KiCad @('pcb','export','ipcd356','--output',(Join-Path $rel 'board-test-netlist.d356'),$pcb)
 Run-KiCad @('pcb','export','step','--output',(Join-Path $rel 'assembly.step'),'--force','--subst-models',$pcb)
 Run-KiCad @('pcb','export','pdf','--output',(Join-Path $rel 'board-layers.pdf'),'--layers','F.Cu,B.Cu,F.SilkS,F.Mask,B.Mask,Edge.Cuts','--mode-multipage','--check-zones',$pcb)
+
+# Regenerate review visuals from the same authoritative native sources as the manufacturing exports.
+$renders = Join-Path $root 'renders'
+New-Item -ItemType Directory -Force -Path $renders,(Join-Path $renders 'layers'),(Join-Path $renders 'schematic') | Out-Null
+Run-KiCad @('pcb','render','--output',(Join-Path $renders 'aegismem-b2j-top.png'),'--width','2000','--height','1500','--side','top','--quality','high','--floor','--zoom','1.1',$pcb)
+Run-KiCad @('pcb','render','--output',(Join-Path $renders 'aegismem-b2j-bottom.png'),'--width','2000','--height','1500','--side','bottom','--quality','high','--floor','--zoom','1.1',$pcb)
+Run-KiCad @('pcb','export','svg','--output',(Join-Path $renders 'layers'),'--layers','F.Cu,F.SilkS,F.Mask,Edge.Cuts','--mode-multi','--page-size-mode','2','--fit-page-to-board','--check-zones',$pcb)
+Run-KiCad @('pcb','export','svg','--output',(Join-Path $renders 'layers'),'--layers','B.Cu,B.SilkS,B.Mask,Edge.Cuts','--mirror','--mode-multi','--page-size-mode','2','--fit-page-to-board','--check-zones',$pcb)
+Run-KiCad @('sch','export','svg','--output',(Join-Path $renders 'schematic'),$sch)
 
 # Normalize text manufacturing exports to LF before hashing so the manifest is stable across OS checkouts.
 $textExtensions = @('.csv','.rpt','.txt','.md','.drl','.gbr','.gbrjob','.d356','.net')
 Get-ChildItem $rel -File -Recurse | Where-Object { $textExtensions -contains $_.Extension.ToLowerInvariant() } | ForEach-Object {
   $content = [System.IO.File]::ReadAllText($_.FullName)
   $content = [regex]::Replace($content, "`r`n?", "`n")
+  [System.IO.File]::WriteAllText($_.FullName, $content, [System.Text.UTF8Encoding]::new($false))
+}
+
+# KiCad's SVG exporter leaves whitespace at line ends; trim it for clean, reviewable diffs.
+Get-ChildItem $renders -File -Recurse -Filter '*.svg' | ForEach-Object {
+  $content = [System.IO.File]::ReadAllText($_.FullName)
+  $content = [regex]::Replace($content, "`r`n?", "`n")
+  $lines = $content -split "`n" | ForEach-Object { $_.TrimEnd() }
+  $content = ($lines -join "`n").TrimEnd() + "`n"
   [System.IO.File]::WriteAllText($_.FullName, $content, [System.Text.UTF8Encoding]::new($false))
 }
 

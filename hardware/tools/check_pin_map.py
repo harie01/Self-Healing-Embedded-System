@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""
+"""Legacy Rev-A-only checker; active Rev B2-J checks live in the revisioned KiCad folder.
+
 H-03: AegisMem Pin-Map Consistency Checker
 
 Cross-checks hardware/kicad/aegismem-rev-a/pin-map.csv against:

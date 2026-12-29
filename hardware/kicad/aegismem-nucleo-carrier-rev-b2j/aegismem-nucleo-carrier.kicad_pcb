@@ -5950,7 +5950,7 @@
 			)
 		)
 	)
-	(gr_text "EXP"
+	(gr_text "J7 / EXP"
 		(at 55 8.199999 0)
 		(layer "F.SilkS")
 		(uuid "38635de7-268d-4929-9508-ad9361b7989e")
@@ -5969,6 +5969,85 @@
 			(font
 				(size 1.5 1.5)
 				(thickness 0.20)
+			)
+		)
+	)
+	(gr_text "AEGISMEM"
+		(at 31 2.2 0)
+		(layer "B.SilkS")
+		(uuid "2dd7dda2-c52c-4fb0-ac7f-5c196c0d10b1")
+		(effects
+			(font
+				(size 1.5 1.5)
+				(thickness 0.2)
+			)
+			(justify mirror)
+		)
+	)
+	(gr_text "REV B2-J | NUCLEO-L432KC CARRIER"
+		(at 31 4.2 0)
+		(layer "B.SilkS")
+		(uuid "5001f00c-c9fd-4fda-b880-361127be4b09")
+		(effects
+			(font
+				(size 0.8 0.8)
+				(thickness 0.12)
+			)
+			(justify mirror)
+		)
+	)
+	(gr_text "3V3"
+		(at 59.2 12.0 0)
+		(layer "F.SilkS")
+		(uuid "5ad4884a-2229-4ec2-849a-c32ddf8d96ff")
+		(effects
+			(font
+				(size 0.8 0.8)
+				(thickness 0.12)
+			)
+		)
+	)
+	(gr_text "GND"
+		(at 59.2 14.54 0)
+		(layer "F.SilkS")
+		(uuid "844f17f0-9744-49ec-8119-a901b3b2b99f")
+		(effects
+			(font
+				(size 0.8 0.8)
+				(thickness 0.12)
+			)
+		)
+	)
+	(gr_text "PB6"
+		(at 59.2 17.08 0)
+		(layer "F.SilkS")
+		(uuid "7539ff21-a0fe-4e3e-b7ef-41a12b7f5303")
+		(effects
+			(font
+				(size 0.8 0.8)
+				(thickness 0.12)
+			)
+		)
+	)
+	(gr_text "PB7"
+		(at 59.2 19.62 0)
+		(layer "F.SilkS")
+		(uuid "f3f3a363-b278-4b7e-97b8-ac861b1e3ba3")
+		(effects
+			(font
+				(size 0.8 0.8)
+				(thickness 0.12)
+			)
+		)
+	)
+	(gr_text "CS_AUX#"
+		(at 59.2 22.16 0)
+		(layer "F.SilkS")
+		(uuid "ebe461ce-631b-4690-9d64-752c984e29e8")
+		(effects
+			(font
+				(size 0.8 0.8)
+				(thickness 0.12)
 			)
 		)
 	)

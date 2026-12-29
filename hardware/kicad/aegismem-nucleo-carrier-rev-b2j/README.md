@@ -1,62 +1,45 @@
-# AegisMem
+# AegisMem - Rev B2-J Carrier
 
-NUCLEO-L432KC carrier hardware · current engineering revision: B2-J
+**Product:** AegisMem. **Engineering revision:** B2-J. This is a carrier for a separate NUCLEO-L432KC module; the MCU and ST-LINK remain on that module.
 
-## Product identity and revision status
+## Current PCB views
 
-The product name is **AegisMem**. `B2-J` is an engineering revision identifier only; it is not part of the product name. The board silkscreen and KiCad title block use AegisMem, while revision metadata remains B2-J for traceability.
+| Top side | Bottom side |
+|---|---|
+| ![B2-J top side](renders/aegismem-b2j-top.png) | ![B2-J bottom side](renders/aegismem-b2j-bottom.png) |
 
-J1/J2 are 1×15 female sockets for the separate NUCLEO-L432KC module. The carrier-only STEP assembly intentionally shows these mating sockets without the NUCLEO module. The exact NUCLEO-L432KC module model is not supplied by this repository; do not substitute an approximate board model and claim it is exact.
+**Electrical schematic:** [KiCad SVG](renders/schematic/aegismem-nucleo-carrier.svg) | [PDF](release/schematic.pdf) | [Board-layer PDF](release/board-layers.pdf)
 
-## Revision status
+**Layer views:** [Front copper](renders/layers/aegismem-nucleo-carrier-F_Cu.svg) | [Back copper](renders/layers/aegismem-nucleo-carrier-B_Cu.svg) | [Front silkscreen](renders/layers/aegismem-nucleo-carrier-F_Silkscreen.svg) | [Back silkscreen](renders/layers/aegismem-nucleo-carrier-B_Silkscreen.svg)
 
-Rev B2-J is a controlled layout improvement derived from the verified Rev B2-I design. Rev B2-I is preserved unchanged in its own directory.
+The front silkscreen carries the AEGISMEM product identifier and functional warnings/labels. The back silkscreen carries a mirrored AEGISMEM identifier and the `REV B2-J | NUCLEO-L432KC CARRIER` legend. Both sides are generated from the authoritative PCB source.
 
-The Rev B2-J supervisor bypass capacitor C1 (100 nF, X7R, 0603) is now placed adjacent to U1's VDD pin. Its VDD connection is a short direct F.Cu segment; its GND return uses a local through-via into the existing B.Cu GND plane. The U1.5-to-C1.1 pad-centre distance is 1.552 mm, reduced from approximately 5.95 mm in Rev B2-I. The TPS3828 silkscreen label was relocated to eliminate text collisions.
+## Board summary
 
-## CAD verification
+| Attribute | Value |
+|---|---|
+| PCB | 2 copper layers; 62.1 x 48.1 mm CAD extents |
+| Footprints | 31 |
+| Mounting | 4 x 2.7 mm NPTH holes for M2.5 hardware |
+| Minimum routed track width | 0.15 mm |
+| Default clearance | 0.20 mm |
+| MCU interface | 3.3 V NUCLEO-L432KC headers; no 5 V tolerance claim |
+| SPI | Shared SCK/MOSI/MISO, separate NOR and FRAM chip-selects; 2 MHz firmware profile |
 
-KiCad 10 CLI verification for the Rev B2-J native files:
+## Main devices
 
-- ERC: 0 errors, 0 warnings.
-- DRC: 0 violations, 0 unconnected pads, 0 footprint errors.
-- Schematic/PCB parity: 0 issues.
-- No DRC exclusions are required for the reported checks.
+| Ref | Device | Function |
+|---|---|---|
+| U1 | TI TPS3828-33DBVR | Supply supervisor, reset and watchdog |
+| U2 | Winbond W25Q16RVCNJM | 16-Mbit (2-MiB) SPI NOR data store |
+| U3 | RAMXEED MB85RS64TPNF-G-AME2 | 64-Kbit (8-KiB) SPI FRAM recovery journal |
+| J1/J2 | 1x15 female socket strips | Mate with NUCLEO CN3/CN4 |
+| J7 | 1x5 header | Lab/bench GPIO expansion; no external ESD array |
+| C1-C3 | 100 nF ceramic bypass | Local device decoupling; C1 moved adjacent to U1 VDD in B2-J |
 
-These are CAD checks only. They do not prove electrical performance or manufacturability in a physical assembly.
+NOR and FRAM share SPI clock/data lines but have independent chip-selects. The three logical FRAM journal copies are on one physical FRAM die and therefore are not independent physical failure domains.
 
-## Authoritative files
-
-- `aegismem-nucleo-carrier.kicad_pro` — KiCad project.
-- `aegismem-nucleo-carrier.kicad_sch` — Rev B2-J schematic (same electrical design as B2-I; revision/title block updated).
-- `aegismem-nucleo-carrier.kicad_pcb` — authoritative routed 2-layer Rev B2-J PCB.
-- `AegisMem.kicad_sym`, `sym-lib-table` — project-local symbol library.
-- `AegisMem_Mechanical.pretty/` — project mechanical footprint library.
-- `bom.csv` — component list.
-- `verify_carrier_pin_map.py` — NUCLEO connector-pad mapping check.
-- `verify_release_manifest.py` ? validates release file coverage, byte sizes and SHA-256 hashes.
-- `apply_rev_b2j.py` — reproducible, idempotent C1 placement correction for a B2-I source copy.
-- `rev-b2j-erc.rpt`, `rev-b2j-drc.rpt` — current verification reports.
-- `release/` — manufacturing and review exports.
-
-## Electrical and mechanical summary
-
-- 2 copper layers; 62.1 × 48.1 mm; 31 footprints.
-- Minimum trace width: 0.15 mm; default clearance: 0.20 mm.
-- NOR and FRAM share SPI signals with separate chip-selects.
-- U1: TPS3828-33DBVR supervisor/watchdog.
-- U2: W25Q16RVCNJM 16-Mbit SPI NOR, 2.7–3.6 V.
-- U3: MB85RS64TPNF-G-AME2 64-Kbit SPI FeRAM, 1.8–3.6 V.
-- Board I/O is designed for the 3.3 V NUCLEO-L432KC interface. **Do not apply 5 V.**
-
-## Decoupling and watchdog design notes
-
-- C1: 100 nF X7R 0603, now local to U1 VDD.
-- C2/C3: 100 nF X7R 0402 local bypass capacitors for U2/U3; retained.
-- R2 remains 1 kΩ as the TPS3828 WDI pull-down. Do not increase it to 10–47 kΩ without rechecking the WDI input-current and low-level threshold worst case. A nominal 3.3 V rail and 190 µA input-current bound imply about 0.19 V across 1 kΩ, versus 1.9 V across 10 kΩ.
-- J7 is a general-purpose expansion header. It is not a field-cable-rated interface and has no added external ESD array in this revision.
-
-## NUCLEO connector mapping
+## NUCLEO connector map
 
 | Function | MCU | NUCLEO connector |
 |---|---|---|
@@ -66,34 +49,51 @@ These are CAD checks only. They do not prove electrical performance or manufactu
 | NOR CS# | PA4 | CN4-9 |
 | FRAM CS# | PB0 | CN3-6 |
 | WDI | PB1 | CN3-9 |
-| Spare I²C/GPIO | PB6 / PB7 | CN3-8 / CN3-7 |
+| Spare GPIO | PB6 / PB7 | CN3-8 / CN3-7 |
 | Auxiliary CS# | PA8 | CN3-12 |
-| +3V3 | — | CN4-14 |
-| GND | — | CN3-4 / CN4-2 |
-| NRST | — | CN3-3 / CN4-3 |
+| +3V3 | - | CN4-14 |
+| GND | - | CN3-4 / CN4-2 |
+| NRST | - | CN3-3 / CN4-3 |
 
-**Assembly constraint:** SB16 and SB18 must be OFF for this SPI routing configuration. Confirm the exact NUCLEO board revision, connector orientation and solder-bridge state before fitting.
+**Assembly constraint:** SB16 and SB18 must be OFF for this SPI routing. Confirm the exact NUCLEO board revision, header orientation and solder-bridge state before fitting. Do not apply 5 V.
 
-## Physical validation boundary
+### J7 expansion header pin order
 
-No physical target hardware is currently available. Therefore the following remain NOT TESTED: board assembly, connector fit, solderability, power-up/current draw, rail transient response, SPI signal integrity/timing, watchdog reset timing, brownout recovery, fault-injection behaviour on the assembled board, and runtime stack watermark measurement.
+| J7 pin | Front silkscreen | Net / function |
+|---:|---|---|
+| 1 | 3V3 | +3V3 |
+| 2 | GND | Ground |
+| 3 | PB6 | Spare MCU GPIO |
+| 4 | PB7 | Spare MCU GPIO |
+| 5 | CS_AUX# | PA8 auxiliary active-low chip select |
 
-Before fabrication, have the Gerbers, drill files, component placement, BOM/orderable suffixes, footprint dimensions, connector mating and mounting-hole clearances independently reviewed. After assembly, execute the project's physical validation plan. Do not describe Rev B2-J as hardware-validated until those tests are performed.
+These labels are printed beside the J7 pads on the front silkscreen. J7 has no external ESD protection and is for controlled lab/bench use only.
 
-## Revision delta
+## Revision delta from B2-I
 
-| Item | Rev B2-I | Rev B2-J |
-|---|---|---|
-| C1-to-U1 VDD pad-centre distance | ~5.95 mm | 1.552 mm |
-| C1 GND return | Existing remote GND via | Local GND via to B.Cu plane |
-| TPS3828 silkscreen | Overlaps C1 region | Relocated; DRC clean |
-| Electrical netlist | Baseline | Unchanged |
-| PCB DRC | 0 violations | 0 violations |
-| Physical validation | Not performed | Not performed |
+- Moved C1 adjacent to U1 VDD: pad-centre spacing reduced from approximately 5.95 mm to 1.552 mm.
+- Routed C1 VDD directly on F.Cu and returned GND through a local via to the B.Cu plane.
+- Relocated the TPS3828 front silkscreen label.
+- Added a mirrored product/revision legend to B.SilkS in B2-J.
+- No electrical nets, component values, memory devices, connector assignments or watchdog resistor values changed.
 
+## CAD and release checks
 
-## Manufacturing release
+**Physical test procedure:** [Rev B2-J validation gates](../../../docs/hardware/physical-validation-plan-rev-b2j.md).
 
-`export_rev_b2j.ps1` reproduces the KiCad CLI release exports in `release/`. The package includes Gerbers, separate plated/non-plated Excellon drills, placement CSVs, schematic PDF/BOM/netlist, IPC-D-356 test netlist, STEP assembly, board-layer PDF, and final ERC/DRC reports.
+The current native sources and release exports are generated with KiCad 10.0.6. The expected CAD gate is:
 
-**Fabrication gate:** `release/DO_NOT_FABRICATE_WITHOUT_SIGNOFF.txt` is intentional. The files are candidate manufacturing data only; independent DFM review and physical validation are still required.
+- ERC: 0 errors, 0 warnings.
+- DRC: 0 violations, 0 unconnected pads and 0 footprint errors.
+- Schematic/PCB parity: 0 issues.
+- NUCLEO connector mapping: 16/16 assignments checked against ST UM1956 Rev 6; J7 expansion mapping: 5/5 pad nets checked against the documented pin order.
+- STEP assembly: connector model origins checked against PCB top-surface placement.
+- Release manifest: every listed file checked for exact size and SHA-256; no unlisted files.
+
+Run `powershell -ExecutionPolicy Bypass -File export_rev_b2j.ps1` from the repository root to regenerate the candidate manufacturing package. Run `python verify_release_manifest.py` to verify its file set and checksums. The top/bottom 3D renders and schematic SVG are in `renders/` and are regenerated from the KiCad native sources.
+
+## Physical and manufacturing boundary
+
+**Not physically validated.** No assembled target was available. Connector fit, solderability, actual power/current, rail transients, SPI signal integrity, watchdog/reset timing, brownout recovery, runtime stack watermark and fault-injection behaviour on the populated board remain untested.
+
+The `release/DO_NOT_FABRICATE_WITHOUT_SIGNOFF.txt` gate is intentional. Before fabrication, independently review Gerbers/drills, stack-up, copper weight, annular rings, mask and silkscreen clearances, component MPNs/availability, footprint dimensions, mounting holes, connector mating and assembly orientation. J7 is an unprotected lab header and must not be used as an exposed field-cable interface.

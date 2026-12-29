@@ -1,17 +1,186 @@
 #!/usr/bin/env python3
-"""Verify every Rev B2-J release file against its SHA256SUMS.csv manifest."""
+"""Verify Rev B2-J release hashes, board identity and required visual outputs."""
 from __future__ import annotations
 
 import csv
 import hashlib
+import re
+import struct
 import sys
+import xml.etree.ElementTree as ET
 from pathlib import Path, PurePosixPath
 
-RELEASE_DIR = Path(__file__).resolve().parent / "release"
+HERE = Path(__file__).resolve().parent
+RELEASE_DIR = HERE / "release"
 MANIFEST = RELEASE_DIR / "SHA256SUMS.csv"
+PCB = HERE / "aegismem-nucleo-carrier.kicad_pcb"
+ROOT = HERE.parents[2]
+RENDER_DIR = HERE / "renders"
+
+
+def sexpr_block(text: str, start: int) -> str:
+    """Return one balanced KiCad S-expression beginning at start."""
+    depth = 0
+    quoted = False
+    escaped = False
+    for index in range(start, len(text)):
+        char = text[index]
+        if quoted:
+            if escaped:
+                escaped = False
+            elif char == "\\":
+                escaped = True
+            elif char == '"':
+                quoted = False
+            continue
+        if char == '"':
+            quoted = True
+        elif char == "(":
+            depth += 1
+        elif char == ")":
+            depth -= 1
+            if depth == 0:
+                return text[start:index + 1]
+    raise ValueError("unterminated KiCad S-expression")
+
+
+def verify_board_identity() -> list[str]:
+    failures: list[str] = []
+    if not PCB.is_file():
+        return [f"missing PCB source: {PCB}"]
+    text = PCB.read_text(encoding="utf-8")
+    if '(title "AegisMem")' not in text or '(rev "B2-J")' not in text:
+        failures.append("PCB title block must identify AegisMem revision B2-J")
+
+    blocks: list[str] = []
+    for match in re.finditer(r'\(gr_text\s+"', text):
+        try:
+            blocks.append(sexpr_block(text, match.start()))
+        except ValueError as exc:
+            failures.append(str(exc))
+            break
+
+    front_brand = any('"AEGISMEM"' in block and '(layer "F.SilkS")' in block for block in blocks)
+    back_brand = any('"AEGISMEM"' in block and '(layer "B.SilkS")' in block and '(justify mirror)' in block for block in blocks)
+    back_revision = next((block for block in blocks if '"REV B2-J | NUCLEO-L432KC CARRIER"' in block and '(layer "B.SilkS")' in block), None)
+    if not front_brand:
+        failures.append("front silkscreen is missing the AEGISMEM product name")
+    if not back_brand:
+        failures.append("back silkscreen is missing a mirrored AEGISMEM product name")
+    if not back_revision:
+        failures.append("back silkscreen is missing the B2-J carrier revision legend")
+    elif '(justify mirror)' not in back_revision:
+        failures.append("back-side revision legend must use KiCad mirror justification")
+    elif not re.search(r'\(size\s+0\.8(?:0*)?\s+0\.8(?:0*)?\)', back_revision):
+        failures.append("back-side revision legend must meet the 0.8 mm minimum text height")
+    expected_j7 = {"3V3", "GND", "PB6", "PB7", "CS_AUX#"}
+    present_j7: set[str] = set()
+    for block in blocks:
+        if '(layer "F.SilkS")' not in block or '(at 59.2 ' not in block:
+            continue
+        label = re.search(r'\(gr_text\s+"([^"]+)"', block)
+        if label:
+            present_j7.add(label.group(1))
+    missing_j7 = sorted(expected_j7 - present_j7)
+    if missing_j7:
+        failures.append(f"J7 front silkscreen pin legend missing: {', '.join(missing_j7)}")
+    if not any('"J7 / EXP"' in block and '(layer "F.SilkS")' in block for block in blocks):
+        failures.append("front silkscreen is missing the J7 / EXP header identifier")
+    bom = HERE / "bom.csv"
+    expected_order = "Pin order: 1=3V3, 2=GND, 3=PB6, 4=PB7, 5=CS_AUX#"
+    if not bom.is_file() or expected_order not in bom.read_text(encoding="utf-8"):
+        failures.append("BOM is missing the documented J7 expansion pin order")
+    return failures
+
+
+def verify_connector_pad_nets() -> list[str]:
+    """Check the NUCLEO and J7 connector pad nets without requiring pcbnew."""
+    failures: list[str] = []
+    text = PCB.read_text(encoding="utf-8")
+    expected = {
+        ("J1", "3"): "NRST", ("J1", "4"): "GND",
+        ("J1", "6"): "FRAM_CS_MCU", ("J1", "7"): "PB7_SPARE",
+        ("J1", "8"): "PB6_SPARE", ("J1", "9"): "WDI",
+        ("J1", "12"): "CS_AUX_N",
+        ("J2", "2"): "GND", ("J2", "3"): "NRST",
+        ("J2", "6"): "SPI_MOSI", ("J2", "7"): "SPI_MISO",
+        ("J2", "8"): "SPI_SCK", ("J2", "9"): "NOR_CS_MCU",
+        ("J2", "11"): "RECOVERED_LED_N", ("J2", "12"): "FAULT_LED_N",
+        ("J2", "14"): "+3V3",
+        ("J7", "1"): "+3V3", ("J7", "2"): "GND",
+        ("J7", "3"): "PB6_SPARE", ("J7", "4"): "PB7_SPARE",
+        ("J7", "5"): "CS_AUX_N",
+    }
+    actual: dict[tuple[str, str], str] = {}
+    for match in re.finditer(r'\(footprint\s+"', text):
+        footprint = sexpr_block(text, match.start())
+        ref_match = re.search(r'\(property\s+"Reference"\s+"([^"]+)"', footprint)
+        if not ref_match or ref_match.group(1) not in {"J1", "J2", "J7"}:
+            continue
+        ref = ref_match.group(1)
+        for pad_match in re.finditer(r'\(pad\s+"', footprint):
+            pad = sexpr_block(footprint, pad_match.start())
+            number = re.search(r'\(pad\s+"?([^" )]+)', pad)
+            net = re.search(r'\(net\s+"([^"]+)"\)', pad)
+            if number and net:
+                actual[(ref, number.group(1))] = net.group(1)
+    for key, expected_net in expected.items():
+        found = actual.get(key)
+        if found != expected_net:
+            failures.append(f"PCB pad net {key[0]}.{key[1]}: expected {expected_net}, got {found}")
+    return failures
+
+def verify_visual_assets() -> list[str]:
+    failures: list[str] = []
+    required = {
+        "top PCB render": RENDER_DIR / "aegismem-b2j-top.png",
+        "bottom PCB render": RENDER_DIR / "aegismem-b2j-bottom.png",
+        "front copper SVG": RENDER_DIR / "layers" / "aegismem-nucleo-carrier-F_Cu.svg",
+        "back copper SVG": RENDER_DIR / "layers" / "aegismem-nucleo-carrier-B_Cu.svg",
+        "front silkscreen SVG": RENDER_DIR / "layers" / "aegismem-nucleo-carrier-F_Silkscreen.svg",
+        "back silkscreen SVG": RENDER_DIR / "layers" / "aegismem-nucleo-carrier-B_Silkscreen.svg",
+        "schematic SVG": RENDER_DIR / "schematic" / "aegismem-nucleo-carrier.svg",
+        "hardware block diagram": ROOT / "docs" / "figures" / "aegismem-hardware-block-diagram.svg",
+    }
+    for label, path in required.items():
+        if not path.is_file() or path.stat().st_size == 0:
+            failures.append(f"missing/empty {label}: {path}")
+            continue
+        if path.suffix.lower() == ".png":
+            payload = path.read_bytes()[:24]
+            if len(payload) != 24 or payload[:8] != b"\x89PNG\r\n\x1a\n":
+                failures.append(f"invalid PNG header: {label}")
+                continue
+            width, height = struct.unpack(">II", payload[16:24])
+            if width < 1200 or height < 900:
+                failures.append(f"{label} resolution too small: {width}x{height}")
+        elif path.suffix.lower() == ".svg":
+            try:
+                svg_root = ET.parse(path).getroot()
+                if not svg_root.tag.endswith("svg"):
+                    failures.append(f"invalid SVG root: {label}")
+            except ET.ParseError as exc:
+                failures.append(f"malformed SVG {label}: {exc}")
+
+    readme = ROOT / "README.md"
+    if readme.is_file():
+        readme_text = readme.read_text(encoding="utf-8")
+        for relative in (
+            "hardware/kicad/aegismem-nucleo-carrier-rev-b2j/renders/aegismem-b2j-top.png",
+            "hardware/kicad/aegismem-nucleo-carrier-rev-b2j/renders/aegismem-b2j-bottom.png",
+            "hardware/kicad/aegismem-nucleo-carrier-rev-b2j/renders/schematic/aegismem-nucleo-carrier.svg",
+            "docs/figures/aegismem-hardware-block-diagram.svg",
+            "docs/hardware/physical-validation-plan-rev-b2j.md",
+        ):
+            if relative not in readme_text:
+                failures.append(f"root README does not link required asset or plan: {relative}")
+    else:
+        failures.append("missing root README.md")
+    return failures
 
 
 def main() -> int:
+    failures: list[str] = []
     if not MANIFEST.is_file():
         print(f"FAIL: missing manifest: {MANIFEST}", file=sys.stderr)
         return 1
@@ -24,7 +193,6 @@ def main() -> int:
             return 1
         rows = list(reader)
 
-    failures: list[str] = []
     listed: set[str] = set()
     for row in rows:
         relative = (row.get("Path") or "").replace("\\", "/")
@@ -63,13 +231,20 @@ def main() -> int:
     for stale in sorted(listed - actual):
         failures.append(f"manifest entry has no file: {stale}")
 
+    failures.extend(verify_board_identity())
+    failures.extend(verify_connector_pad_nets())
+    netlist = RELEASE_DIR / "schematic.net"
+    if not netlist.is_file() or '(source "aegismem-nucleo-carrier.kicad_sch")' not in netlist.read_text(encoding="utf-8"):
+        failures.append("schematic.net must use a portable relative source path, not a workstation-specific absolute path")
+    failures.extend(verify_visual_assets())
+
     if failures:
         for failure in failures:
             print(f"FAIL: {failure}", file=sys.stderr)
-        print(f"FAIL: {len(failures)} release-manifest issue(s)")
+        print(f"FAIL: {len(failures)} release/identity/visual issue(s)")
         return 1
 
-    print(f"PASS: {len(rows)} release files; sizes, SHA-256 hashes and file set all match.")
+    print(f"PASS: {len(rows)} release files; hashes, 21 connector pad nets, two-sided silkscreen, BOM pin order and eight visual assets verified.")
     return 0
 
 

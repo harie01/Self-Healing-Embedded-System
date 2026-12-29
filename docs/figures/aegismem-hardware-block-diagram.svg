@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="700" viewBox="0 0 1200 700" role="img" aria-labelledby="title desc">
+<title id="title">AegisMem hardware architecture</title>
+<desc id="desc">Portable C99 recovery engine with host simulation and STM32 hardware backends. The STM32 on a separate NUCLEO-L432KC connects over shared SPI to external NOR and FRAM, with separate chip selects, and to a TPS3828 supervisor through watchdog and reset signals.</desc>
+<defs><marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto"><path d="M0,0 L0,6 L9,3 z" fill="#d6a84f"/></marker><style>
+.bg{fill:#0b1220}.panel{fill:#111c2e;stroke:#34445b;stroke-width:2}.hardware{fill:#13283a;stroke:#4d8290;stroke-width:2}.accent{fill:#d6a84f}.title{font:700 27px Arial,sans-serif;letter-spacing:2px;fill:#f4f1e8}.subtitle{font:600 17px Arial,sans-serif;fill:#d6a84f;letter-spacing:1px}.head{font:700 19px Arial,sans-serif;fill:#f4f1e8}.body{font:15px Arial,sans-serif;fill:#c4cfdb}.small{font:13px Arial,sans-serif;fill:#9eacbc}.line{stroke:#d6a84f;stroke-width:3;fill:none;marker-end:url(#arrow)}.bus{stroke:#72b8c0;stroke-width:3;fill:none}.pill{fill:#1d3447;stroke:#456277;stroke-width:1.5}
+</style></defs>
+<rect class="bg" width="1200" height="700" rx="24"/>
+<text class="title" x="54" y="55">AEGISMEM</text><text class="subtitle" x="54" y="84">HARDWARE ARCHITECTURE / REV B2-J</text>
+<rect class="panel" x="54" y="120" width="210" height="100" rx="14"/><text class="head" x="159" y="160" text-anchor="middle">Application</text><text class="body" x="159" y="188" text-anchor="middle">Managed data</text>
+<path class="line" d="M264 170 H314"/>
+<rect class="panel" x="320" y="112" width="300" height="116" rx="14"/><text class="head" x="470" y="151" text-anchor="middle">Portable C99 recovery engine</text><text class="body" x="470" y="180" text-anchor="middle">ECC / CRC / backup verification</text><text class="body" x="470" y="204" text-anchor="middle">Journal / quarantine / relocation</text>
+<path class="line" d="M620 170 H675"/>
+<rect class="panel" x="681" y="120" width="210" height="100" rx="14"/><text class="head" x="786" y="160" text-anchor="middle">Storage API</text><text class="body" x="786" y="188" text-anchor="middle">Portable boundary</text>
+<path class="line" d="M786 220 V275 H375 V310"/>
+<path class="line" d="M786 275 H900 V310"/>
+<rect class="panel" x="225" y="316" width="300" height="100" rx="14"/><text class="head" x="375" y="355" text-anchor="middle">Host test backend</text><text class="body" x="375" y="383" text-anchor="middle">Stateful NOR / FRAM models</text><text class="small" x="375" y="402" text-anchor="middle">Simulation and fault campaigns only</text>
+<rect class="hardware" x="660" y="300" width="485" height="330" rx="18"/><text class="subtitle" x="902" y="332" text-anchor="middle">PHYSICAL HARDWARE PATH</text>
+<rect class="panel" x="700" y="352" width="200" height="90" rx="12"/><text class="head" x="800" y="385" text-anchor="middle">NUCLEO-L432KC</text><text class="body" x="800" y="412" text-anchor="middle">STM32L432KC / Cortex-M4</text>
+<rect class="panel" x="944" y="352" width="160" height="90" rx="12"/><text class="head" x="1024" y="385" text-anchor="middle">Supervisor</text><text class="body" x="1024" y="412" text-anchor="middle">TPS3828-33</text>
+<path class="line" d="M900 385 H944"/><text class="small" x="922" y="372" text-anchor="middle">WDI</text><path class="line" d="M944 414 H900"/><text class="small" x="922" y="405" text-anchor="middle">NRST</text>
+<rect class="pill" x="695" y="475" width="414" height="42" rx="10"/><text class="body" x="902" y="502" text-anchor="middle">Shared SPI: SCK / MOSI / MISO at 2 MHz</text>
+<path class="bus" d="M800 442 V496 H760 V542 M800 496 H1015 V542"/>
+<rect class="panel" x="690" y="542" width="190" height="64" rx="10"/><text class="head" x="785" y="570" text-anchor="middle">SPI NOR</text><text class="body" x="785" y="592" text-anchor="middle">W25Q16RV / 16 Mbit</text>
+<rect class="panel" x="915" y="542" width="190" height="64" rx="10"/><text class="head" x="1010" y="570" text-anchor="middle">SPI FRAM</text><text class="body" x="1010" y="592" text-anchor="middle">MB85RS64T / 64 Kbit</text>
+<text class="small" x="902" y="622" text-anchor="middle">Separate chip-selects; both devices share SPI signals</text>
+<text class="small" x="54" y="485">Carrier: 2 copper layers / nominal 62 x 48 mm / 3.3 V interface only</text>
+<text class="small" x="54" y="512">NOR stores managed data; FRAM stores persistent recovery metadata.</text>
+<text class="small" x="54" y="539">The NUCLEO module is separate from the AegisMem carrier PCB.</text>
+<text class="small" x="54" y="660">Evidence boundary: host tests, ARM build and behavioural SPICE are not physical-board qualification.</text>
+</svg>

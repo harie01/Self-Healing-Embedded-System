@@ -1,8 +1,8 @@
 (export
 	(version "E")
 	(design
-		(source "C:\\godot-mcp\\AegisMem-current\\hardware\\kicad\\aegismem-nucleo-carrier-rev-b2j\\aegismem-nucleo-carrier.kicad_sch")
-		(date "2026-12-29T11:33:30")
+		(source "aegismem-nucleo-carrier.kicad_sch")
+		(date "2026-12-29T21:52:45")
 		(tool "Eeschema 10.0.6")
 		(sheet
 			(number "1")

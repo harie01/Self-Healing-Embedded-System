@@ -14,7 +14,8 @@
 - ERC: 0 errors, 0 warnings.
 - DRC: 0 violations, 0 unconnected pads, 0 footprint errors.
 - Schematic/PCB parity: 0 issues.
-- NUCLEO-L432KC connector mapping script: 16/16 assignments pass against the referenced ST UM1956 Rev 6 pin map.
+- NUCLEO-L432KC connector mapping: 16/16 assignments pass against ST UM1956 Rev 6; J7 expansion mapping: 5/5 pad nets pass against the documented pin order.
+- Front and back silkscreen identity, mirrored back-side text, J7 pin labels and minimum text height are checked by the cross-platform release verifier.
 - STEP assembly structure: PCB body and five connector footprints present; connector origins match the five PCB top-surface positions.
 - Physical assembly, electrical bring-up, signal integrity, watchdog timing, brownout recovery and power measurements: NOT TESTED.
 
@@ -44,7 +45,7 @@ C1 was moved adjacent to U1 VDD. The VDD route is a short direct F.Cu connection
 
 ## Source/export synchronization
 
-The PCB source uses the simplified `AEGISMEM` silkscreen label and `AegisMem` title block. Gerbers, drill data, placement exports, STEP and board-layer PDF were regenerated from the current native sources with KiCad 10.0.6 on 2026-12-29. The release checksum manifest is generated from those outputs. The STEP assembly depicts the carrier only and does not include the mating NUCLEO module.
+The PCB source uses `AEGISMEM` on F.SilkS and mirrored `AEGISMEM` plus `REV B2-J | NUCLEO-L432KC CARRIER` on B.SilkS; J7 pins 1-5 are individually labelled. The title block identifies `AegisMem`, revision `B2-J`. Gerbers, drill data, placement exports, STEP, board-layer PDF, top/bottom 3D renders, copper/silkscreen layer SVGs and schematic SVG are regenerated from the current native sources with KiCad 10.0.6. The release checksum manifest is generated from those outputs. The STEP assembly depicts the carrier only and does not include the mating NUCLEO module.
 
 ## Release boundary
 

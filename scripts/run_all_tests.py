@@ -132,16 +132,12 @@ def main() -> int:
     with tempfile.TemporaryDirectory(prefix="aegismem_test_") as tmp:
         tmp_path = Path(tmp)
 
-        # 1. Pin-map checker (H-03). A checker-reported PARTIAL PASS is
-        # classified as SKIP by run_step, never as a complete validation PASS.
-        results.append(
-            run_step(
-                "H-03 Pin-map consistency (CSV vs XML vs board_pins.h)",
-                [sys.executable, "hardware/tools/check_pin_map.py"],
-            )
-        )
+        # Legacy H-03 checks only the archived Rev-A CSV/XML pair and reports
+        # PARTIAL PASS with zero PCB pads checked. It is intentionally retired
+        # from the active suite: the Rev B2-J release gate now verifies all 21
+        # NUCLEO/J7 pad nets, two-sided silkscreen, BOM pin order and CAD exports.
 
-        # 2. C99 core unit & integration tests
+        # 1. C99 core unit & integration tests
         c_core_bin = tmp_path / f"test_c_core{ext}"
         r_build = run_step(
             "Build C99 core test suite",
@@ -151,7 +147,7 @@ def main() -> int:
         if r_build["status"] == "PASS":
             results.append(run_step("Run C99 core test suite", [str(c_core_bin)]))
 
-        # 3. E-02 / S-03 Physical memory geometry & power-cut tests
+        # 2. E-02 / S-03 Physical memory geometry & power-cut tests
         phys_bin = tmp_path / f"test_phys_layout{ext}"
         r_phys = run_step(
             "Build E-02 physical layout test suite",
@@ -243,7 +239,7 @@ def main() -> int:
             )
         )
 
-        # 10. Optional KiCad ERC/DRC
+        # 9. Optional KiCad ERC/DRC
         if args.with_kicad:
             cli = find_kicad_cli()
             if cli:
@@ -303,7 +299,7 @@ def main() -> int:
                 results.append({"name": "KiCad ERC/DRC (Rev B2-J)", "status": "SKIP", "reason": "KiCad CLI not found; CAD checks were not run."})
                 print("[SKIP] KiCad CLI not found; Rev B2-J ERC/DRC were not run.")
 
-        # 11. Optional analogue circuit simulation. Missing ngspice is reported as SKIP, never PASS.
+        # 10. Optional analogue circuit simulation. Missing ngspice is reported as SKIP, never PASS.
         if args.with_spice:
             results.append(
                 run_step(

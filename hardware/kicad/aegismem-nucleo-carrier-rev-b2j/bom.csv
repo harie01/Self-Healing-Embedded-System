@@ -3,7 +3,7 @@ Reference,Qty,Value / MPN,Footprint,Notes
 U2,1,W25Q16RVCNJM,SOIC-8_3.9x4.9mm_P1.27mm,"Winbond 16Mbit SPI NOR, 150mil SOIC-8; standard SPI, WP#/HOLD# pulled high"
 U3,1,MB85RS64TPNF-G-AME2,SOIC-8_3.9x4.9mm_P1.27mm,"RAMXEED 64Kbit SPI FeRAM, SOP-8 150mil; WP#/HOLD# pulled high"
 "J5,J6",2,1x2 2.54mm Header + Jumper,PinHeader_1x02_P2.54mm_Vertical,NOR/FRAM CS# fault-injection links
-J7,1,1x5 2.54mm Expansion Header,PinHeader_1x05_P2.54mm_Vertical,"3V3, GND, PB6 spare, PB7 spare, PA8 CS_AUX#; not ESD-protected for field cabling"
+J7,1,1x5 2.54mm Expansion Header,PinHeader_1x05_P2.54mm_Vertical,"Pin order: 1=3V3, 2=GND, 3=PB6, 4=PB7, 5=CS_AUX#; lab-only, no external ESD protection"
 U1,1,TPS3828-33DBVR,SOT-23-5,"Open-drain RESET#, watchdog supervisor; unused MR# tied to VDD"
 R1,1,10k 1% 0603,R_0603_1608Metric,Open-drain NRST pull-up to +3V3
 R2,1,1k 1% 0603,R_0603_1608Metric,"WDI pull-down; retained pending worst-case WDI leakage/threshold verification"
