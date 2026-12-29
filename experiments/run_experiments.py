@@ -113,6 +113,8 @@ def load_lib():
     lib.aegis_ffi_get_sizeof_fault_map.restype = ctypes.c_uint32
     lib.aegis_ffi_get_telemetry_pkt_size.argtypes = []
     lib.aegis_ffi_get_telemetry_pkt_size.restype = ctypes.c_uint32
+    lib.aegis_ffi_get_journal_wire_bytes.argtypes = []
+    lib.aegis_ffi_get_journal_wire_bytes.restype = ctypes.c_uint32
     return lib
 
 
@@ -449,7 +451,7 @@ def write_summary_md(exp1_rows, exp2_rows, exp34_rows, footprint):
         f"| Host engine structure size | **{footprint['sizeof_engine_bytes']} bytes** | Simulator build only; not MCU RAM usage |",
         f"| Host fault-map structure size | **{fm_b} bytes** | In-memory map; not serialized FRAM record size |",
         f"| Host-model journal slots | **{fm_b * 6} bytes** | Six in-memory structures in the host model |",
-        f"| Target FRAM journal wire format | **{journal_b} bytes** | Six 128-byte records; **{100.0 * journal_b / footprint['fram_capacity_bytes']:.2f}%** of 8-KiB FRAM |",
+        f"| Target FRAM journal wire format | **{journal_b} bytes** | Six {journal_b // 6}-byte records; **{100.0 * journal_b / footprint['fram_capacity_bytes']:.2f}%** of 8-KiB FRAM |",
         f"| Compact binary telemetry packet | **{pkt_b} bytes** | Includes 4-byte CRC32C; target design limit is 32 bytes |",
         "| Target heap policy | **0 bytes allocated** | ELF checker rejects heap allocation and POSIX syscall symbols |",
         "",
@@ -521,7 +523,7 @@ def main():
         "sizeof_engine_bytes": int(lib.aegis_ffi_get_sizeof_engine()),
         "sizeof_fault_map_bytes": int(lib.aegis_ffi_get_sizeof_fault_map()),
         "telemetry_pkt_bytes": int(lib.aegis_ffi_get_telemetry_pkt_size()),
-        "target_journal_wire_bytes": 6 * 128,
+        "target_journal_wire_bytes": int(lib.aegis_ffi_get_journal_wire_bytes()),
         "fram_capacity_bytes": 8192,
     }
     log.info("Loaded %s - host-model footprint: %s", os.path.basename(LIB_PATH), footprint)

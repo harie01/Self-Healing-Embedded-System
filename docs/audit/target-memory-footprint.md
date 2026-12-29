@@ -1,38 +1,37 @@
 # STM32L432 target memory footprint
 
-**Compiler:** xPack GNU Arm Embedded GCC 15.2.1 (20251203)
-**Build:** runtime image in firmware/build-stack-audit
-**Evidence:** target-ABI compile-only size probe plus ELF/map and GCC .su output.
+**Status: previous target measurement superseded by journal-v2 change.**
 
-## Measured target footprint
+The checked-in ELF/map/stack measurements below were generated before the fault-map expansion from 112 bytes to 144 bytes. They are historical evidence only and must not be quoted as the current firmware footprint.
 
-| Item | Size | Measurement |
+## Historical pre-journal-v2 measurement (not current)
+
+| Item | Previous size | Status |
 |---|---:|---|
-| aegis_engine_t, AEGIS_TARGET_NO_SIM | 240 B | ARM object symbol size |
-| aegis_fault_map_t | 112 B | ARM object symbol size |
-| .isr_vector | 64 B | Linked ELF section |
-| .text | 11,472 B | Linked runtime ELF after explicit boot-result UART status |
-| .golden_core | 80 B | Linked ELF section; integrity anchor only |
-| .data | 0 B | Linked ELF section |
-| .bss | 8 B | Linked ELF section |
-| Reserved MSP stack | 8,192 B | Linker region |
-| Worst reviewed static call chain plus FPU exception frame | 3,524 B | GCC .su analysis |
-| Remaining static stack reservation | 4,668 B | 8,192 - 3,524 |
+| `aegis_engine_t`, `AEGIS_TARGET_NO_SIM` | 240 B | Pre-v2; rebuild required |
+| `aegis_fault_map_t` | 112 B | Pre-v2; rebuild required |
+| `.text` | 11,472 B | Pre-v2; rebuild required |
+| Reserved MSP stack | 8,192 B | Linker configuration; recheck with current image |
+| Worst reviewed static call chain plus FPU exception frame | 3,524 B | Pre-v2; rebuild required |
 
-The 240-byte target engine context is not the same as the 20,136-byte host simulator structure. The host build embeds simulator state and reference images for fault experiments; AEGIS_TARGET_NO_SIM removes those members from the MCU ABI.
+## Current journal-v2 sizes
 
-## Reproduce the target structure sizes
+The current `aegis_fault_map_t` includes 16 saturating 16-bit erase-intent counters. Its expected C ABI size is 144 bytes (verify with the ARM target compiler before release). The target engine contains this map, so the prior 240-byte engine measurement is no longer valid; the expected size rises by at least 32 bytes, to approximately 272 bytes, subject to target ABI alignment and other source changes.
 
-The checked-in probe and script compile against the ARM target ABI without linking the probe into the firmware:
+The journal wire record is 160 bytes. Six slots consume 960 bytes of the 8,192-byte MB85RS64T (11.72%). The experiment harness now obtains the journal wire footprint from the compiled C library rather than hard-coding the old 6 × 128-byte value.
+
+## Required remeasurement
+
+Run these against the current `challenge` commit using the same ARM GNU toolchain used for the previous measurement:
 
 ~~~powershell
 python firmware/tools/check_target_size.py --toolchain-bin "D:/path/to/xpack/bin"
 ~~~
 
-Default budgets are 256 bytes for the engine context and 128 bytes for the fault map. The current result is 240 bytes and 112 bytes, respectively. The probe object is created in a temporary directory and is not linked into the firmware.
+Then rebuild the target ELF, regenerate the map and GCC `.su` files, and rerun:
+- static call-chain review, including indirect callback targets;
+- stack-budget analysis and interrupt nesting assumptions;
+- linker section/heap/syscall checks;
+- runtime stack watermark on an actual STM32L432KC.
 
-## Storage efficiency
-
-The Rev A demonstrator maps 16 NOR sectors of 4 KiB each (64 KiB total) to 16 logical blocks. Each logical record contains 256 bytes of payload, 32 bytes of SECDED and 4 bytes of CRC32C. The design therefore reserves 64 KiB of the 2-MiB NOR while exposing 4 KiB of logical payload capacity. This low density is an explicit simplicity/isolation trade-off: one logical block owns one erase sector. It is not an efficient general-purpose flash allocator.
-
-The target FRAM journal uses six 128-byte serialized records: 768 bytes of 8,192 bytes (9.375%). The host simulator stores six 112-byte C structures (672 bytes); do not confuse the host representation with the target wire format.
+Do not retain the old 240-byte engine / 112-byte map / 3,524-byte stack figures as current evidence.

@@ -501,3 +501,48 @@ The profile now names the current BOM part and uses W25Q16RV Rev J limits: 2 ms 
 **Important identity limitation:** JEDEC ID is a device-family identifier, not a complete orderable-part/lot/grade certificate. The profile's matching ID cannot independently prove the package suffix, temperature grade, automotive status or manufacturing lot. The exact MPN must remain controlled by the BOM, procurement records and receiving inspection. Winbond's exact product page lists W25Q16RVCNJM at 2.7–3.6 V, -40°C to +105°C, SOP-8 150 mil, with no built-in ECC, no automotive grade/status and no longevity date. Do not describe the part as automotive-qualified.
 
 The timing budget has also been recalculated for journal v2. A 160-byte FRAM journal record is written and read back; the lower-bound SPI transfer estimate is about 2.616 ms per replica at 1 MHz, or 7.848 ms for a three-replica commit. A normal relocation requires at least quarantine, erase-intent and mapping commits. Combined with the NOR sector-erase and page-program datasheet maxima, this creates a useful analytical budget, but not a measured watchdog-margin result. The complete health/recovery cycle still requires physical timing capture.
+
+
+## 22. Follow-up audit: wear-accounting and evidence consistency
+
+### Persistent erase-intent accounting is not full wear levelling
+
+The new counter policy selects the least-erased eligible *free spare* using persistent 16-bit counters. It does not rotate live data proactively, rebalance every sector in the 2-MiB array, estimate remaining physical life, or implement a general flash translation layer. Describe it as **wear-aware spare selection**, not full static/dynamic wear levelling.
+
+The Winbond W25Q16RV datasheet states a minimum 100,000 program/erase cycles and more than 20-year data retention under its stated conditions. The current prototype maps only 16 of the 512 available 4-KiB sectors (64 KiB of a 2-MiB device) to 16 logical blocks. The logical payload capacity is only 4 × 256 B active task data plus 4 × 256 B backups (2 KiB), while the reserved 16-sector physical region consumes 64 KiB. This is intentionally conservative for a small demonstrator, but it is not a capacity-efficient general storage manager. Future work should generalise the map to a larger sector pool and benchmark the metadata/boot-time cost before claiming product-level scalability.
+
+### FeRAM endurance is affected by reads
+
+RAMXEED states that MB85RS64T endurance is 10^13 total read/write operations per byte at +85°C. Its FAQ explicitly explains that FeRAM reads count toward the endurance budget because the read process is destructive and internally rewrites the data. The current journal load/verify path therefore consumes read endurance as well as write endurance. The number is extremely high for the current low-rate journal workload, but any service-life estimate must count both operations, hot metadata addresses, temperature and actual polling/boot frequency. Do not describe FeRAM reads as unlimited.
+
+### Manufacturer selection and qualification boundary
+
+Winbond's exact W25Q16RVCNJM page lists industrial production status, -40°C to +105°C, SOP-8 150 mil, no built-in ECC, no automotive grade/status and no committed longevity date. A product-family JEDEC ID is not proof of the exact suffix, lot or grade. Keep receiving inspection and BOM control as explicit manufacturing requirements. The selected memory and supervisor combination remains limited by the +85°C MB85RS64T/TPS3828 rating.
+
+The W25Q16RV datasheet states minimum 100k P/E cycles; this is a component specification, not a guarantee that the whole board or application reaches 100k cycles. The system's conservative erase-intent counter can over-count after a journal commit but before erase. It cannot detect all latent media degradation or replace actual read-disturb, retention and endurance qualification.
+
+### Physical manufacturing and consumer implications
+
+- **OEM/manufacturer:** require exact MPN and alternate approval, traceable lot/date codes, MSL/reflow handling, solderability, stencil/reflow profile, AOI, X-ray where warranted, ICT/flying-probe coverage, board-level functional test and serialized firmware/configuration. The FRAM datasheet recommends programming after reflow; pre-reflow programmed data may not be guaranteed. Factory provisioning must therefore occur after assembly/reflow.
+- **Field service:** provide an unambiguous fault code, failed block, relocation count, remaining spare count, firmware version and journal health; provide a service path for FRAM/NOR replacement and factory reprovisioning. Do not hide fail-closed states behind automatic resets.
+- **Consumer/operator:** the value is reduced avoidable downtime and controlled degradation, not a promise of no data loss. A failed metadata device, MCU, shared SPI bus, power rail or board-level fault remains a common-mode outage. Provide a clear data export/backup and replacement policy.
+- **India deployment:** ECMS and Semicon 2.0 strengthen the national electronics manufacturing/design ecosystem, but they do not make this imported NOR/FeRAM/supervisor BOM locally sourced. The practical India proposition is local firmware, PCB design/assembly, test fixtures, repairability and supply-chain diversification—not a claim of indigenous semiconductor fabrication. Qualification must be tied to the intended sector and environment (industrial, consumer, automotive); ambient heat, dust, humidity, brownout, surge, ESD and service logistics need application-specific tests.
+
+### Current implementation limits after journal-v2
+
+1. Journal format v2 is not backward-compatible with v1; require factory reprovisioning on this unassembled prototype and add transactional migration before any deployed upgrade.
+2. Persistent wear counters cover the 16 mapped logical sectors only and saturate at 65,535. They are conservative erase-intent counters, not measured device erase counters or a life prediction.
+3. Journal v2 changes target RAM usage. The old 240-byte target engine / 112-byte map / 3,524-byte stack figures are superseded until the ARM target is rebuilt.
+4. The experiment report previously hard-coded 6 × 128-byte journal storage. The harness now queries the compiled C library for the current wire footprint; regenerate and re-commit experiment outputs before using any plot or summary.
+5. No physical board has been assembled; physical erase counts, power-cut behavior, watchdog margin, thermal performance and electrical margins remain unverified.
+
+### Additional verified source material
+
+- RAMXEED MB85RS64T FAQ: read cycles count toward total read/write endurance because readout rewrites the cell: https://www.ramxeed.com/faq/
+- RAMXEED MB85RS64T datasheet: endurance at +85°C and retention conditions: https://www.ramxeed.com/assets/images/products/datasheet/FeRAM/s3/MB85RS64T-DS3v2-E.pdf
+- Renesas, *NOR Flash — Data Retention and Endurance*: temperature, rest periods, refresh and wear levelling considerations: https://www.renesas.com/en/document/apn/nor-flash-data-retention-and-endurance
+- Winbond W25Q16RV datasheet: minimum 100,000 P/E cycles and >20-year data retention under datasheet conditions: https://cdn.ozdisan.com/public/product/assets/W25Q16RV.pdf
+- Winbond technical FAQ: unstable SPI NOR reads may result from supply instability during programming, unexpected power loss during erase, or damaged flash; decoupling placement and power integrity matter: https://www.winbond.com/hq/support/faq/technical/?__locale=en
+- IPC-A-610J contents: assembly acceptability is distinct from PCB fabrication and process requirements: https://www.ipc.org/TOC/IPC-A-610J_TOC.pdf
+- Government of India PIB, ECMS progress: https://www.pib.gov.in/FactsheetDetails.aspx?ModuleId=16&NoteId=151016&id=151016&lang=1&reg=5
+- Government of India PIB, Semicon 2.0: https://www.pib.gov.in/PressReleasePage.aspx?PRID=2284796&lang=1&reg=3

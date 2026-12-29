@@ -93,6 +93,10 @@ uint32_t aegis_ffi_get_telemetry_pkt_size(void) {
     return (uint32_t)AEGIS_TELEMETRY_PKT_SIZE;
 }
 
+uint32_t aegis_ffi_get_journal_wire_bytes(void) {
+    return (uint32_t)(AEGIS_FRAM_SLOTS * AEGIS_JOURNAL_WIRE_BYTES);
+}
+
 
 /* Host experiment hooks: verify logical task contents against the factory image. */
 int aegis_ffi_verify_task_block(uint8_t task_id, uint8_t block_id) {
