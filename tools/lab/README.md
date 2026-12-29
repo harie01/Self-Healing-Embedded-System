@@ -34,6 +34,18 @@ The live fault lab supports factory initialisation, single-bit and double-bit tr
 
 The benchmark tab runs `tools/engineering/run_fault_campaign.py`: 2,304 single-bit SECDED positions, 2,556 double-bit SECDED pairs, 64 persistent single-bit stuck-at cases, one persistent double-bit case, and 15 power-cut mutation boundaries. Results are written to `results/local_lab/fault_campaign.json` and can be exported as JSON/CSV.
 
+## Generate benchmark graphs on your PC
+
+The repository's experiment suite produces actual plots, CSV and JSON from seeded runs of the compiled C engine. Run:
+
+~~~powershell
+python experiments\build_library.py
+python -m pip install matplotlib
+python experiments\run_experiments.py
+~~~
+
+The generated files are written to `results/plots/` (PNG), `results/data/` (CSV/JSON), `results/logs/` and `results/SUMMARY.md`. Open the PNG files in `results/plots/` to inspect survival-vs-fault-count, recovery-latency, power-loss/TMR and memory/telemetry-overhead graphs. These are model-derived simulation results; latency values are simulated storage timing, not measured MCU wall-clock timings. The script overwrites its generated result files, so commit or back up any result set you want to preserve before rerunning.
+
 ## Evidence boundary
 
 - The GUI executes the actual C99 engine and digital storage fault model. It is not an analog circuit simulator or STM32 instruction-set emulator.
