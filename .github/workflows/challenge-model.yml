@@ -58,3 +58,41 @@ jobs:
           test -s results/data/experiment_summary.json
           test -s results/SUMMARY.md
           test -s results/plots/survival_vs_faults.png
+
+  target-build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout SHA-256 repository
+        shell: bash
+        run: |
+          git init --object-format=sha256
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          git -c protocol.version=2 fetch --no-tags --depth=1 origin "${GITHUB_REF}"
+          git checkout --detach FETCH_HEAD
+
+      - name: Install ARM GNU toolchain and CMake
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc-arm-none-eabi binutils-arm-none-eabi libnewlib-arm-none-eabi libnewlib-nano-arm-none-eabi cmake ninja-build
+
+      - name: Build STM32L432KC firmware ELF
+        run: |
+          cmake -S firmware -B build/target -G Ninja \
+            -DCMAKE_TOOLCHAIN_FILE=firmware/cmake/arm-none-eabi.cmake \
+            -DCMAKE_BUILD_TYPE=Release
+          cmake --build build/target --parallel 2
+
+      - name: Verify ARM target structure budgets
+        shell: bash
+        run: |
+          TOOLCHAIN_BIN="$(dirname "$(command -v arm-none-eabi-gcc)")"
+          python firmware/tools/check_target_size.py --toolchain-bin "$TOOLCHAIN_BIN"
+
+      - name: Verify target ELF, linker sections, forbidden symbols and stack chains
+        shell: bash
+        run: |
+          TOOLCHAIN_BIN="$(dirname "$(command -v arm-none-eabi-gcc)")"
+          python firmware/tools/check_elf.py \
+            --elf build/target/aegismem_stm32l432.elf \
+            --build-dir build/target \
+            --toolchain-bin "$TOOLCHAIN_BIN"
