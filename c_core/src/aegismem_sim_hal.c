@@ -13,7 +13,13 @@ void aegis_hal_init(aegis_sim_hal_t *hal, uint32_t default_endurance) {
     memset(hal, 0, sizeof(*hal));
     uint32_t limit = (default_endurance == 0U) ? 100000U : default_endurance;
     for (uint8_t b = 0U; b < AEGIS_NUM_BLOCKS; ++b) {
+        /* A new NOR die powers up erased: all payload, ECC and CRC bits are 1. */
+        hal->blocks[b].stored_crc32c = UINT32_MAX;
         hal->blocks[b].max_erase_cycles = limit;
+        for (uint8_t w = 0U; w < AEGIS_BLOCK_WORDS; ++w) {
+            hal->blocks[b].words[w].data = UINT64_MAX;
+            hal->blocks[b].words[w].ecc = UINT8_MAX;
+        }
     }
     hal->power_cut_countdown = -1;
 }

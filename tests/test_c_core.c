@@ -38,6 +38,22 @@ static aegis_err_t tick_until_quiescent(aegis_engine_t *eng, aegis_telemetry_pkt
     return AEGIS_ERR_RECOVERY_PENDING;
 }
 
+static void test_simulator_nor_starts_in_erased_state(void) {
+    aegis_sim_hal_t hal;
+    aegis_ecc_word_t words[AEGIS_BLOCK_WORDS];
+    uint32_t stored_crc = 0U;
+
+    aegis_hal_init(&hal, 100000U);
+    ASSERT_TRUE(aegis_hal_read_block(&hal, 9U, words, &stored_crc) == AEGIS_OK,
+                "read freshly initialised spare");
+    ASSERT_TRUE(stored_crc == UINT32_MAX, "fresh NOR CRC bytes must read erased");
+    ASSERT_TRUE(hal.blocks[9U].erase_count == 0U, "fresh NOR must have zero erase cycles");
+    for (uint8_t w = 0U; w < AEGIS_BLOCK_WORDS; ++w) {
+        ASSERT_TRUE(words[w].data == UINT64_MAX && words[w].ecc == UINT8_MAX,
+                    "fresh NOR payload and ECC bytes must read all ones");
+    }
+}
+
 static void test_crc32c_known_vector(void) {
     /* Standard RFC 3720 / Castagnoli CRC32C check value for "123456789" is 0xE3069283 */
     const uint8_t msg[9] = {'1','2','3','4','5','6','7','8','9'};
@@ -212,6 +228,10 @@ static void test_permanent_stuck_at_isolate_and_relocate(void) {
 
     ASSERT_TRUE(eng.map.block_state[orig_blk] == BLOCK_DEAD, "orig block must be DEAD");
     ASSERT_TRUE(eng.map.tasks[0].active_block != orig_blk, "task 0 must relocate");
+    ASSERT_TRUE(eng.hal.blocks[eng.map.tasks[0].active_block].erase_count == 0U,
+                "pre-erased spare must be programmed without an unnecessary erase");
+    ASSERT_TRUE(eng.map.erase_count[eng.map.tasks[0].active_block] == 0U,
+                "pre-erased spare must not consume a persistent erase count");
     ASSERT_TRUE(eng.metrics.relocations_succeeded == 1U, "expected 1 relocation");
     ASSERT_TRUE(aegis_is_telemetry_alive(&eng), "telemetry must stay alive");
     ASSERT_TRUE(aegis_verify_telemetry(&pkt), "telemetry packet CRC valid");
@@ -332,6 +352,9 @@ static void test_cold_boot_resumes_relocation_from_persistent_nvm(void) {
     ASSERT_TRUE(aegis_hal_inject_stuck_at(&persistent_nvm, failed_active, 0U,
                                           0xFFFFFFFFFFFFFFFFULL, 0ULL) == AEGIS_OK,
                 "inject permanent active-block fault");
+    /* Model a previously programmed spare so recovery must commit erase intent before erasing it. */
+    persistent_nvm.blocks[9U].words[0].data &= ~1ULL;
+    persistent_nvm.blocks[9U].stored_crc32c = 0U;
     /* Three FRAM writes commit quarantine, three persist the erase intent, then NOR erase is torn. */
     aegis_hal_arm_power_cut(&persistent_nvm, 7);
     ASSERT_TRUE(aegis_engine_tick(&first_boot, &pkt) == AEGIS_ERR_POWER_CUT,
@@ -432,6 +455,9 @@ static void test_wear_out_endurance_triggers_isolation(void) {
     uint8_t worn_spare = 9U; /* First allocator candidate in the factory map. */
     /* Simulate a spare whose device-side P/E counter has reached its limit. */
     eng.hal.blocks[worn_spare].erase_count = 5U;
+    /* A worn but blank spare would not need another erase; make this one programmed. */
+    eng.hal.blocks[worn_spare].words[0].data &= ~1ULL;
+    eng.hal.blocks[worn_spare].stored_crc32c = 0U;
     uint64_t active_word = eng.hal.blocks[active].words[0].data;
     ASSERT_TRUE(active_word != 0U, "selected test word must contain at least one set bit");
     ASSERT_TRUE(aegis_hal_inject_stuck_at(&eng.hal, active, 0U, active_word, 0ULL) == AEGIS_OK,
@@ -826,14 +852,14 @@ static void test_persistent_erase_counts_drive_spare_selection(void) {
                 "relocation should succeed using least-worn spare");
     ASSERT_TRUE(eng.map.tasks[0].active_block == 11U,
                 "allocator must choose the lowest persistent erase count");
-    ASSERT_TRUE(eng.map.erase_count[11] == 2U,
-                "erase intent must increment before the physical erase");
+    ASSERT_TRUE(eng.map.erase_count[11] == 1U && eng.hal.blocks[11U].erase_count == 0U,
+                "already-erased spare must preserve wear history without a redundant erase");
 
     memset(&reboot, 0, sizeof(reboot));
     reboot.storage = eng.storage;
     ASSERT_TRUE(aegis_engine_boot_recover(&reboot) == AEGIS_OK,
                 "journal must reload persistent wear counters");
-    ASSERT_TRUE(reboot.map.erase_count[11] == 2U &&
+    ASSERT_TRUE(reboot.map.erase_count[11] == 1U &&
                 reboot.map.tasks[0].active_block == 11U,
                 "cold controller reconstruction must retain wear history and mapping");
 }

@@ -203,40 +203,60 @@ static aegis_err_t write_and_verify_block(aegis_engine_t *eng, uint8_t block_id,
     }
 
     /*
-     * Count an erase intent before touching NOR. Runtime relocation persists this
-     * increment first, so a reset after/during erase cannot lose the wear history.
-     * A cut after the journal commit but before the erase can over-count by one;
-     * that conservative bias is safer than under-counting wear.
+     * NOR is erased when every payload/ECC/CRC bit reads as 1. Inspect the
+     * destination before scheduling an erase: a factory-erased spare can be
+     * programmed directly, avoiding both erase latency and an unnecessary P/E
+     * cycle. A read error is never treated as an erased block.
      */
-    if (eng->map.erase_count[block_id] < UINT32_MAX) {
-        eng->map.erase_count[block_id]++;
-    }
-    if (durable_erase_intent) {
-        aegis_err_t journal_err = aegis_journal_commit_storage(&eng->storage, &eng->map);
-        if (journal_err == AEGIS_ERR_POWER_CUT) {
-            eng->metrics.power_cuts_survived++;
-        }
-        if (journal_err != AEGIS_OK) {
-            return journal_err; /* Never erase unless the intent has a durable quorum. */
-        }
-        eng->metrics.journal_commits++;
-
-        /* Verify the durable erase-intent through the normal 2-of-3 quorum
-         * decoder. Never mutate NOR unless this exact map is recoverable. */
-        aegis_fault_map_t committed_map;
-        aegis_err_t quorum_err = aegis_journal_load_storage(&eng->storage, &committed_map, NULL);
-        if (quorum_err != AEGIS_OK ||
-            committed_map.seq_num != eng->map.seq_num ||
-            aegis_journal_compute_crc(&committed_map) != aegis_journal_compute_crc(&eng->map)) {
-            return AEGIS_ERR_JOURNAL_CORRUPT;
-        }
-    }
-
-    aegis_err_t err = eng->storage.ops->erase_block(eng->storage.ctx, block_id);
+    aegis_err_t err = eng->storage.ops->read_block(eng->storage.ctx, block_id, readback, &rb_crc);
     if (err != AEGIS_OK) {
         return err;
     }
+    bool needs_erase = (rb_crc != UINT32_MAX);
+    for (uint8_t w = 0U; w < AEGIS_BLOCK_WORDS && !needs_erase; ++w) {
+        if (readback[w].data != UINT64_MAX || readback[w].ecc != UINT8_MAX) {
+            needs_erase = true;
+        }
+    }
 
+    if (needs_erase) {
+        /*
+         * Count an erase intent before touching NOR. Runtime relocation persists
+         * this increment first, so a reset after/during erase cannot lose wear
+         * history. A cut after quorum commit but before erase can over-count by
+         * one; conservative over-counting is safer than under-counting wear.
+         */
+        if (eng->map.erase_count[block_id] < UINT32_MAX) {
+            eng->map.erase_count[block_id]++;
+        }
+        if (durable_erase_intent) {
+            aegis_err_t journal_err = aegis_journal_commit_storage(&eng->storage, &eng->map);
+            if (journal_err == AEGIS_ERR_POWER_CUT) {
+                eng->metrics.power_cuts_survived++;
+            }
+            if (journal_err != AEGIS_OK) {
+                return journal_err; /* Never erase unless the intent has a durable quorum. */
+            }
+            eng->metrics.journal_commits++;
+
+            /* Verify the durable erase-intent through the normal 2-of-3 quorum
+             * decoder. Never mutate NOR unless this exact map is recoverable. */
+            aegis_fault_map_t committed_map;
+            aegis_err_t quorum_err = aegis_journal_load_storage(&eng->storage, &committed_map, NULL);
+            if (quorum_err != AEGIS_OK ||
+                committed_map.seq_num != eng->map.seq_num ||
+                aegis_journal_compute_crc(&committed_map) != aegis_journal_compute_crc(&eng->map)) {
+                return AEGIS_ERR_JOURNAL_CORRUPT;
+            }
+        }
+
+        err = eng->storage.ops->erase_block(eng->storage.ctx, block_id);
+        if (err != AEGIS_OK) {
+            return err;
+        }
+    }
+
+    /* If needs_erase is false, the destination is already in the NOR erased state. */
     err = eng->storage.ops->write_block(eng->storage.ctx, block_id, encoded, expected_crc);
     if (err != AEGIS_OK) {
         return err;
@@ -349,7 +369,7 @@ static aegis_err_t engine_provision_on_storage(aegis_engine_t *eng) {
     uint64_t image[AEGIS_BLOCK_WORDS];
     uint32_t crc;
 
-    /* Initialize the persistent map before provisioning so factory erase intents are counted. */
+    /* Initialize the map before provisioning; count only physical erases that are actually needed. */
     memset(&eng->map, 0, sizeof(eng->map));
     eng->map.magic = AEGIS_FAULT_MAP_MAGIC;
     eng->map.seq_num = 0U;
