@@ -1,4 +1,4 @@
-# AegisMem Engineering Console
+# AegisMem
 
 A React + TypeScript + Vite application intended for a Vercel project whose **Root Directory is `web`**. It is deliberately separate from the embedded firmware build and does not alter the existing C/STM32 toolchain.
 
@@ -36,7 +36,7 @@ Connect the GitHub repository and set the Vercel project's production branch to 
 
 ## Browser STEP viewer
 
-The viewer uses `@sunbox/occt-import-js` in a Web Worker to parse the committed STEP assembly locally. OCCT tessellates the source CAD geometry; Three.js handles camera orbit, pan, zoom and rendering. The source STEP remains available through the CAD file list. This is a geometry viewer, not a KiCad editor or an electrical simulator.
+The viewer uses `@sunbox/occt-import-js` in a Web Worker to parse the committed STEP assembly locally. KiCad STEP uses Z-up coordinates; the viewer preserves that axis convention and places its ground plane against the board underside. J1/J2 are the two 1×15 NUCLEO mating sockets. The NUCLEO-L432KC module itself is not part of this carrier-only STEP assembly, so the empty sockets are intentional—not missing or floating board components. OCCT tessellates the source CAD geometry; Three.js handles camera orbit, pan, zoom and rendering. The source STEP remains available through the CAD file list. This is a geometry viewer, not a KiCad editor or an electrical simulator.
 
 ## Simulation truth boundary
 
