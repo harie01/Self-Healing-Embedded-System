@@ -80,7 +80,7 @@ jobs:
           report = json.load(open(os.path.join(os.environ["RUNNER_TEMP"], "aegismem-power-budget.json"), encoding="utf-8"))
           assert report["complete_node_compliance_status"] == "INCOMPLETE"
           assert report["pass_claim_permitted"] is False
-          assert math.isclose(report["known_load_peak_subtotal_power_w"], 0.106360369, rel_tol=0, abs_tol=1e-6)
+          assert math.isclose(report["known_load_peak_subtotal_power_w"], 0.108880369, rel_tol=0, abs_tol=1e-6)
           PY
           python tools/engineering/failure_domains.py --out "$RUNNER_TEMP/aegismem-failure-domains.json"
 

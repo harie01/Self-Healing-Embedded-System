@@ -60,7 +60,7 @@ def run_dll(dll_path: str, netlist: Path, output: Path, vectors: list[str]) -> s
     def command(value: str):
         code = lib.ngSpice_Command(value.encode("utf-8"))
         if code:
-            raise RuntimeError(f"ngspice command failed ({code}): {value}\\n" + "".join(messages)[-5000:])
+            raise RuntimeError(f"ngspice command failed ({code}): {value}\n" + "".join(messages)[-5000:])
     output.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="aegismem_spice_") as td:
         temp = Path(td)
@@ -73,10 +73,10 @@ def run_dll(dll_path: str, netlist: Path, output: Path, vectors: list[str]) -> s
         command("set wr_singlescale")
         command("wrdata " + ngspice_path(temp_output) + " " + " ".join(vectors))
         log = "".join(messages)
-        if re.search(r"(?im)^\\s*(error|fatal error)\\s*:", log):
-            raise RuntimeError("ngspice reported an error:\\n" + log[-4000:])
+        if re.search(r"(?im)^\s*(error|fatal error)\s*:", log):
+            raise RuntimeError("ngspice reported an error:\n" + log[-4000:])
         if not temp_output.is_file() or temp_output.stat().st_size == 0:
-            raise RuntimeError("ngspice produced no data file. Output:\\n" + log[-4000:])
+            raise RuntimeError("ngspice produced no data file. Output:\n" + log[-4000:])
         shutil.copy2(temp_output, output)
     del callback, lib
     dll_dir.close()
@@ -85,7 +85,7 @@ def run_dll(dll_path: str, netlist: Path, output: Path, vectors: list[str]) -> s
 
 def run_exe(exe_path: str, netlist: Path, output: Path, vectors: list[str]) -> str:
     text = netlist.read_text(encoding="utf-8")
-    ends = list(re.finditer(r"(?im)^\\.end\\s*$", text))
+    ends = list(re.finditer(r"(?im)^\.end\s*$", text))
     if not ends:
         raise RuntimeError(f"netlist has no final .end: {netlist}")
     end = ends[-1]
@@ -94,14 +94,14 @@ def run_exe(exe_path: str, netlist: Path, output: Path, vectors: list[str]) -> s
         temp = Path(td)
         temp_output = temp / "output.dat"
         wrapped = temp / "batch.cir"
-        control = (".control\\nset noaskquit\\nset wr_singlescale\\nrun\\n"
+        control = (".control\nset noaskquit\nset wr_singlescale\nrun\n"
                    + "wrdata " + ngspice_path(temp_output) + " " + " ".join(vectors)
-                   + "\\nquit\\n.endc\\n.end\\n")
+                   + "\nquit\n.endc\n.end\n")
         wrapped.write_text(text[:end.start()] + control, encoding="utf-8")
         proc = subprocess.run([exe_path, "-b", str(wrapped)], cwd=temp, text=True,
                               capture_output=True, timeout=120)
         if proc.returncode or not temp_output.is_file() or temp_output.stat().st_size == 0:
-            raise RuntimeError(f"ngspice CLI failed ({proc.returncode}):\\n{proc.stdout[-3000:]}\\n{proc.stderr[-3000:]}")
+            raise RuntimeError(f"ngspice CLI failed ({proc.returncode}):\n{proc.stdout[-3000:]}\n{proc.stderr[-3000:]}")
         shutil.copy2(temp_output, output)
     return "ngspice CLI: " + exe_path
 
