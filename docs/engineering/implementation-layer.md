@@ -85,7 +85,7 @@ No FIT rates, failure probabilities, diagnostic coverage or independence factors
 
 Run: python tools/engineering/run_fault_campaign.py --out fault_campaign.json
 
-The host-compiled C-engine harness injects a single upset at each of the 72 payload/ECC bit positions in every one of the 32 words (2,304 independent initializations). It also exercises a double-bit event, an uncorrectable persistent stuck-at pattern, and selected power-cut points across relocation. Each case checks mapping change, source quarantine state, task image verification and telemetry availability.
+The host-compiled C-engine harness injects a single upset at each of the 72 payload/ECC bit positions in every one of the 32 words (2,304 independent initializations), every pair of two-bit positions in one 72-bit SECDED codeword (2,556 cases), persistent single-bit stuck-at faults at all 64 payload positions, a persistent double-bit stuck-at fault, and all 15 simulated mutation cut points spanning quarantine, journal intent, erase/program and map switch. Each case checks mapping change, source quarantine state, task image verification and telemetry availability.
 
 This is deterministic simulation against the same C engine, not a physical upset test. It does not establish radiation tolerance, real NOR brownout behavior, FRAM power-fail behavior, board-level power compliance or field reliability.
 
