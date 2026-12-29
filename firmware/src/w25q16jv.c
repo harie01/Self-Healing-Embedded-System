@@ -15,8 +15,8 @@ hw_status_t w25q16_init(w25q16_t *dev, const aegis_hw_ops_t *hw, uint8_t cs_port
     dev->hw = hw;
     dev->cs_port = cs_port;
     dev->cs_bit = cs_bit;
-    dev->page_prog_timeout_ms = 20U;      /* tPP max = 3 ms; bounded margin */
-    dev->sector_erase_timeout_ms = 600U;  /* tSE max = 400 ms; bounded margin */
+    dev->page_prog_timeout_ms = 20U;      /* W25Q16RV tPP max = 2 ms; conservative timeout */
+    dev->sector_erase_timeout_ms = 600U;  /* W25Q16RV tSE max = 240 ms; conservative timeout */
     cs_high(dev);
     return HW_OK;
 }
