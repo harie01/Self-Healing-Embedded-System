@@ -472,10 +472,10 @@ The first CI run on the v2 change compiled the strict C99 core, passed the Pytho
 The relocation power-cut test was also updated to cut after three quarantine-replica writes and three erase-intent-replica writes, at the NOR erase operation itself. This preserves coverage of a genuinely torn erase under the new transaction order.
 
 
-The follow-up CI run after updating the fixed commit-marker offset reached the C core suite and reported 31 passed / 1 failed. The single failure was a stale assertion in the cold-boot power-cut test: the injected stuck-at mask had been strengthened from 0xFF to all 64 bits, but the persistence assertion still expected the old 0xFF mask. The regression is being aligned to the injected fault value. The new persistent-wear selection test and the reclaimed-block pre-shed-commit test both passed in that run. Do not treat the journal-v3 integration as closed until the next full workflow succeeds.
+The follow-up CI run after updating the fixed commit-marker offset reached the C core suite and reported 31 passed / 1 failed. The single failure was a stale assertion in the cold-boot power-cut test: the injected stuck-at mask had been strengthened from 0xFF to all 64 bits, but the persistence assertion still expected the old 0xFF mask. The regression is being aligned to the injected fault value. The new persistent-wear selection test and the reclaimed-block pre-shed-commit test both passed in that run. Do not treat the then-current journal-v2 integration as closed until the next full workflow succeeds.
 
 
-## 20. Journal v3 and final software verification record
+## 20. Historical journal v2 software verification record (superseded by v3)
 
 The interim journal-v2 changes were validated by GitHub Actions run #100 at commit `d1b99550e6807f9a25bbc6f7ad0c7efd431f65bdb8887da9b18d859ffcd36a44`:
 
@@ -487,7 +487,7 @@ The interim journal-v2 changes were validated by GitHub Actions run #100 at comm
 - Release manifest integrity: passed.
 - M2 FFI harness: two-trial ABI smoke test passed; this is not the full archived M2 reproduction.
 
-The new regressions for pre-erase durable task shedding and persistent wear-aware spare selection both passed. The journal-v2 integration was closed for the host/virtual-HIL scope at that commit. It is not the current v3 verification record.
+The v2-era regressions for pre-erase durable task shedding and persistent wear-aware spare selection both passed. The journal-v2 integration was closed for the host/virtual-HIL scope at that commit. It is not the current v3 verification record.
 
 **Still open:** ARM runtime/factory images and stack analysis must be rebuilt after the map/journal structure change. Physical assembly, electrical measurements, real power-cut HIL, watchdog timing and environmental qualification remain unperformed. Software CI does not close these physical feasibility gates.
 
@@ -507,7 +507,7 @@ The timing budget has been recalculated for journal v3. A 192-byte FRAM journal 
 
 ### Persistent erase-intent accounting is not full wear levelling
 
-The new counter policy selects the least-erased eligible *free spare* using persistent 16-bit counters. It does not rotate live data proactively, rebalance every sector in the 2-MiB array, estimate remaining physical life, or implement a general flash translation layer. Describe it as **wear-aware spare selection**, not full static/dynamic wear levelling.
+The current counter policy selects the least-erased eligible *free spare* using persistent 32-bit counters and excludes candidates at or above the selected part's 100,000-cycle minimum. It does not rotate live data proactively, rebalance every sector in the 2-MiB array, estimate remaining physical life, or implement a general flash translation layer. Describe it as **wear-aware spare selection**, not full static/dynamic wear levelling.
 
 The Winbond W25Q16RV datasheet states a minimum 100,000 program/erase cycles and more than 20-year data retention under its stated conditions. The current prototype maps only 16 of the 512 available 4-KiB sectors (64 KiB of a 2-MiB device) to 16 logical blocks. The logical payload capacity is only 4 × 256 B active task data plus 4 × 256 B backups (2 KiB), while the reserved 16-sector physical region consumes 64 KiB. This is intentionally conservative for a small demonstrator, but it is not a capacity-efficient general storage manager. Future work should generalise the map to a larger sector pool and benchmark the metadata/boot-time cost before claiming product-level scalability.
 
@@ -530,9 +530,9 @@ The W25Q16RV datasheet states minimum 100k P/E cycles; this is a component speci
 
 ### Current implementation limits after journal-v3
 
-1. Journal format v2 is not backward-compatible with v1; require factory reprovisioning on this unassembled prototype and add transactional migration before any deployed upgrade.
+1. Journal format v3 is not backward-compatible with v1 or v2; require factory reprovisioning on this unassembled prototype and add transactional migration before any deployed upgrade.
 2. Persistent wear counters cover the 16 mapped logical sectors only and use 32-bit conservative erase-intent counts. Spare allocation excludes counters at or above the selected part's 100,000 P/E-cycle minimum. They are not measured device erase counters or a life prediction.
-3. Journal v2 changes target RAM usage. The old 240-byte target engine / 112-byte map / 3,524-byte stack figures are superseded until the ARM target is rebuilt.
+3. Journal v3 changes target RAM usage. The old 240-byte target engine / 112-byte map / 3,524-byte stack figures are superseded until the ARM target is rebuilt.
 4. The experiment harness queries the compiled C library for the current six-slot journal wire footprint (1,152 bytes); regenerate and re-commit experiment outputs before using any plot or summary.
 5. No physical board has been assembled; physical erase counts, power-cut behavior, watchdog margin, thermal performance and electrical margins remain unverified.
 
@@ -567,3 +567,21 @@ The v3 wire format is not backward-compatible with v1 or v2. Fresh provisioning 
 **Target RAM impact:** the fault-map C structure is expected to be 176 bytes and the target engine approximately 304 bytes, based on the previous target baseline plus the larger map. Re-run the ARM target size probe, ELF/map build and stack analysis before quoting current MCU resource figures.
 
 **Sources:** Winbond W25Q16RV datasheet (minimum 100,000 P/E cycles): https://cdn.ozdisan.com/public/product/assets/W25Q16RV.pdf. RAMXEED MB85RS64T endurance/read accounting: https://www.ramxeed.com/assets/images/products/datasheet/FeRAM/s3/MB85RS64T-DS3v2-E.pdf and https://www.ramxeed.com/faq/.
+
+
+## 24. Current v3 verification record — GitHub Actions run #109
+
+The current `challenge` HEAD `32a128f5af7521e3e965b06180d1175bf5046e8d2d08048444092f6a6a6b1d5b` passed GitHub Actions run #109: https://github.com/harie01/Self-Healing-Embedded-System/actions/runs/52424100348
+
+- Strict C99 core regression suite: **33 passed, 0 failed**.
+- Python unittest discovery: **51 tests, 0 failures, 1 skipped** because the archived M2 dataset was not available in the CI workspace.
+- Cross-platform engineering validation: **13 passed, 0 failed, 0 skipped**.
+- STM32L432 default-profile and NUCLEO-L432KC host driver profiles: passed.
+- Model-driven virtual SPI HIL using actual firmware drivers against stateful NOR/FRAM models: passed.
+- Rev B2-J release manifest integrity: passed.
+- The experiment harness compiled the current C library and reported host fault-map size **176 bytes**, target journal wire footprint **1,152 bytes**, and FRAM capacity **8,192 bytes**. These are host-ABI and wire-format sizes, not physical measurements.
+- Reproducible simulation/plots completed in CI. They remain software-model evidence, not hardware reliability or measured latency.
+
+The new wear-threshold regression passed: after all free candidates and the shed task's reclaimable block reach the selected NOR's 100,000-cycle minimum threshold, the engine does not bypass the limit through emergency reclaim; it quarantines the worn block and reports critical-task fail-closed.
+
+**Still unverified:** ARM-target structure probe/ELF/stack rebuild after v3, physical assembly, electrical bring-up, measured power, real power-cut HIL, watchdog timing margin, thermal/environmental testing, manufacturing qualification and field reliability. CI success does not close these gates.
