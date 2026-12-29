@@ -1,7 +1,7 @@
 # Verification matrix — current challenge branch
 
-**Current source baseline before this documentation commit:** `6ba4ab0095c5ca8480f685765842fa1bd8361aa13781b270c35616d43d2f9c90`.  
-**Latest completed CI evidence:** [run #136](https://github.com/harie01/Self-Healing-Embedded-System/actions/runs/52428936897), commit `5d8996cb189e5c9fed2c9cbc82f5bde2c5b099b3cb8a495aa6f7c70f23734538`. Follow-up audit commits changed the test runner to stop counting a checker-reported partial result as a full pass; check the CI run for the latest branch head before release.
+**Source commit validated by latest completed CI:** `6ba4ab0095c5ca8480f685765842fa1bd8361aa13781b270c35616d43d2f9c90`.  
+**Latest completed CI evidence:** [run #139](https://github.com/harie01/Self-Healing-Embedded-System/actions/runs/52441490851). Both validation and target-build jobs passed. The later commit `618ab069f98088ccd9c701b6d16f3cebfa9e12a718a45c62bedd67027b654f77` changes documentation only.
 
 A result is marked passed only when the complete stated check ran and its result was observed. Host tests, software simulation, virtual HIL, target cross-build, CAD checks and physical measurements are separate evidence classes.
 
@@ -10,9 +10,9 @@ A result is marked passed only when the complete stated check ran and its result
 | ID | Property | Latest observed result | Evidence class | Boundary |
 |---|---|---|---|---|
 | V-01 | Full pin-map net-to-pad validation | **SKIP / incomplete** in the standard runner when legacy Rev A XML netlist is absent | Host checker | Firmware package-pin constants can be checked, but that is not a full CSV/XML/net-to-pad pass. The runner was corrected to classify `RESULT: PARTIAL PASS` as SKIP. |
-| V-02 | C99 recovery engine | 34/34 passed in CI run #136 | Host test | Desktop GCC execution |
-| V-03 | C99 memory safety | ASan + UBSan 34/34 passed in CI run #136 | Host sanitizer | Does not prove absence of all defects |
-| V-04 | Python model and simulator regression | 51 tests, 1 skipped in CI run #136 | Host test / simulation | A local Windows run reported 51 tests with 5 skips; skip variance is environment-dependent and must be reconciled before calling the local and CI suites identical |
+| V-02 | C99 recovery engine | 34/34 passed in CI run #139 | Host test | Desktop GCC execution |
+| V-03 | C99 memory safety | ASan + UBSan 34/34 passed in CI run #139 | Host sanitizer | Does not prove absence of all defects |
+| V-04 | Python model and simulator regression | 51 tests, 1 skipped in CI run #139 | Host test / simulation | A local Windows run reported 51 tests with 5 skips; skip variance is environment-dependent and must be reconciled before calling the local and CI suites identical |
 | V-05 | Physical NOR geometry and power-cut model | 4/4 passed in local Windows validation | Host test / model | Models page/sector and operation-boundary cuts; not silicon behaviour |
 | V-06 | STM32L432 default-profile driver integration | 7/7 passed in local Windows validation and CI runner step passed | Host mock | Not executed on MCU |
 | V-07 | NUCLEO-L432KC profile | 8/8 passed in local Windows validation | Host mock | Not executed on MCU |

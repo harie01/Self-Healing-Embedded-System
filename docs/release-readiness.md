@@ -8,8 +8,8 @@ This record is aligned to the Rev B2-J carrier and journal-v3 firmware. Earlier 
 
 | Area | Evidence | Boundary |
 |---|---|---|
-| C99 recovery engine | 34/34 strict host tests; 34/34 ASan/UBSan in CI run #136 | Host execution and sanitizer evidence |
-| Python model and simulator | 51 tests, 1 skipped in CI run #136 | Software model only; local Windows run showed 5 skips, so environment skip variance remains |
+| C99 recovery engine | 34/34 strict host tests; 34/34 ASan/UBSan in CI run #139 | Host execution and sanitizer evidence |
+| Python model and simulator | 51 tests, 1 skipped in CI run #139 | Software model only; local Windows run showed 5 skips, so environment skip variance remains |
 | NOR geometry and power-cut model | 4/4 local tests | Model, not a real flash chip |
 | Firmware driver integration | 7/7 default profile; 8/8 NUCLEO profile in local run | Host-mocked SPI/GPIO/UART |
 | Virtual SPI HIL | 29 checks passed locally | Actual driver/adapter against stateful software models; not physical HIL |

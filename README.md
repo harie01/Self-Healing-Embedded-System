@@ -128,13 +128,13 @@ NOR and FRAM share SPI signals and use separate chip-select signals. Rev A, Rev 
 
 ## Verification status
 
-Latest completed CI evidence before the current audit fixes: [run #136](https://github.com/harie01/Self-Healing-Embedded-System/actions/runs/52428936897), commit `5d8996cb189e5c9fed2c9cbc82f5bde2c5b099b3cb8a495aa6f7c70f23734538`. This is a successful software/target-build run, not physical board qualification. Follow-up audit commits corrected the test runner's treatment of partial pin-map validation; their own CI run must be checked separately:
+Latest completed CI evidence for the corrected test runner: [run #139](https://github.com/harie01/Self-Healing-Embedded-System/actions/runs/52441490851), source commit `6ba4ab0095c5ca8480f685765842fa1bd8361aa13781b270c35616d43d2f9c90`. Both validation and target-build jobs passed. The subsequent commit `618ab069f98088ccd9c701b6d16f3cebfa9e12a718a45c62bedd67027b654f77` updates documentation only. This is software/target-build evidence, not physical board qualification:
 
 | Evidence | Result | Interpretation |
 |---|---:|---|
-| Strict C99 core tests | 34/34 passed; ASan/UBSan 34/34 | Core logic regression and host sanitizers |
+| H-03 full pin-map check | Skipped when legacy XML netlist is unavailable; firmware pin constants only are partial evidence | Full net-to-pad validation not claimed |\n| Strict C99 core tests | 34/34 passed; ASan/UBSan 34/34 | Core logic regression and host sanitizers |
 | Model-driven virtual SPI HIL | 29 checks passed in local Windows run | Actual drivers/adapter exercised against stateful software device models |
-| ARM firmware build | Passed in CI run #136 | STM32L432KC cross-compiled with GNU Arm Embedded GCC 14.2.1; `.text` 12,468 B, `.bss` 28 B, `.golden_core` 80 B; no heap symbols |
+| ARM firmware build | Passed in CI run #139 | STM32L432KC cross-compiled with GNU Arm Embedded GCC 14.2.1; `.text` 12,468 B, `.bss` 28 B, `.golden_core` 80 B; no heap symbols |
 | Rev B2-J ERC | 0 errors, 0 warnings | Schematic rule check |
 | Rev B2-J NUCLEO connector map | 16/16 assignments passed | KiCad `pcbnew` check against ST UM1956 Rev 6 |
 | Rev B2-J DRC | 0 violations, 0 unconnected pads, 0 footprint errors | PCB rule check under recorded configuration |
@@ -164,7 +164,7 @@ Interpret each plot with its associated dataset and experiment notes. Older plot
 
 ### ARM build and stack analysis
 
-CI run #136 cross-compiled the current STM32L432KC firmware with GNU Arm Embedded GCC 14.2.1 and passed target-structure, ELF, linker, no-heap and reviewed static stack-chain checks.
+CI run #139 cross-compiled the current STM32L432KC firmware with GNU Arm Embedded GCC 14.2.1 and passed target-structure, ELF, linker, no-heap and reviewed static stack-chain checks.
 
 - `aegis_engine_t`: 304 bytes (320-byte budget).
 - `aegis_fault_map_t`: 176 bytes (192-byte budget).
