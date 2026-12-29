@@ -564,7 +564,7 @@ static void test_golden_core_secded_scrub_and_unrecoverable_honesty(void) {
 
     /* 2. Permanent multi-bit stuck-at fault on Block 0 itself -> must honestly report SYS_CRASHED */
     ASSERT_TRUE(aegis_hal_inject_stuck_at(&eng.hal, AEGIS_GOLDEN_BLOCK_ID, 0U, 0xFFULL, 0ULL) == AEGIS_OK, "kill blk0");
-    ASSERT_TRUE(aegis_engine_tick(&eng, &pkt) == AEGIS_OK, "tick after blk0 permanent fault");
+    ASSERT_TRUE(aegis_engine_tick(&eng, &pkt) == AEGIS_ERR_CRITICAL_CRASH, "critical crash must be an explicit return status");
     ASSERT_TRUE(eng.map.sys_state == SYS_CRASHED, "destroyed Golden Core must report SYS_CRASHED honestly");
     ASSERT_TRUE(!aegis_is_telemetry_alive(&eng), "must NOT fake telemetry alive if Golden Core is destroyed");
 }
