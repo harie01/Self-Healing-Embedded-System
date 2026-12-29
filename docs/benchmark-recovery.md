@@ -1,3 +1,5 @@
+> **Status correction (2026-12-29):** Section 1 below records a historical reproduction claim, but it is not currently reproducible from this checkout. The expected archived DLL (SHA-256 `095d82b8...`) is missing, and the tracked 1,800/900 CSV files do not have the historical hashes cited below. The 900-row semantic comparison remains unverified. Do not cite the old section as a current verified reproduction. A separately versioned source-built benchmark is recorded at [M2 current-source benchmark provenance](audit/m2-current-source-benchmark-2026-12-29.md); it does not replace or repair the historical artifacts. Its exact archived source-built DLL and current campaigns can be checked with `python experiments/verify_m2_current_source.py --replay`.
+
 # Benchmark recovery and repeated-fault results
 
 Evidence class for everything in this document: **compiled host C-engine simulation**

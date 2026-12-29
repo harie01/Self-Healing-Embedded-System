@@ -1,56 +1,78 @@
-# Primary-Source Research, Failure Analysis & Engineering Gap
+# AegisMem ? Evidence-Bound Research and Feasibility Review
 
-**Project:** **AegisMem** — Deterministic, Zero-Heap, Dual-Tier Self-Healing Memory Architecture  
+**Status date:** 2026-12-29
+**Authoritative detailed review:** [Feasibility and Innovation Research Review](feasibility-innovation-research-review.md)
+**Current software evidence:** [M2 current-source benchmark provenance](audit/m2-current-source-benchmark-2026-12-29.md) and [journal power-cut audit](audit/journal-powercut-recovery-2026-12-29.md).
 
----
+> **Correction notice:** This document supersedes the earlier draft's broad claims. Do not cite its former claims of 2?12+ cascading-fault tolerance, 0.28 W peak power, ?2,460 BOM, 0% bricking across 300 torn writes, a hardware-probed 0xAA/0x55 discriminator, independent TMR devices, or hardware-write-protected Golden Core. Those claims were not established by the current evidence.
 
-## 1. Real-World Failure Evidence (Verified Primary Sources)
+## 1. What AegisMem actually is
 
-Permanent memory hardware failure in unreachable embedded systems is not theoretical—it has repeatedly crippled flagship deep-space and remote missions.
+AegisMem is a portable C99 firmware-level fault-containment and recovery manager for a small external non-volatile storage region. The demonstrator uses an STM32L432KC/NUCLEO-L432KC, W25Q16RV-family SPI NOR for payload blocks, MB85RS64T SPI FeRAM for journal metadata, and a TPS3828 external reset/watchdog supervisor. It is not a memory IC, internal-flash BISR, a general-purpose flash translation layer, or a certified safety subsystem.
 
-### Case Study 1: NASA Voyager 1 Flight Data Subsystem (FDS) Permanent Memory Chip Failure (2023–2024)
-- **What happened:** In November 2023, Voyager 1 began transmitting an unreadable, repeating binary pattern instead of valid science and engineering telemetry. In March 2024, JPL engineers sent a "poke" command to dump FDS memory and pinpointed the root cause: **a single permanently failed memory chip** holding roughly **3% of FDS memory**, including critical software code that packaged telemetry.
-- **How it was fixed:** Because the chip could not be repaired or swapped at >24 billion km from Earth, NASA engineers spent **five months** manually splitting the affected code into smaller chunks, relocating them into healthy sections of FDS memory, and updating all memory references—restoring engineering telemetry in April 2024 and all four science instruments by June 2024.
-- **Primary Sources:**
-  - NASA Voyager Blog (April 4, 2024): [Engineers Pinpoint Cause of Voyager 1 Issue, Are Working on Solution](https://blogs.nasa.gov/voyager/2024/04/04/engineers-pinpoint-cause-of-voyager-1-issue-are-working-on-solution/)
-  - NASA JPL News (April 22, 2024): [NASA's Voyager 1 Resumes Sending Engineering Updates to Earth](https://www.jpl.nasa.gov/news/nasas-voyager-1-resumes-sending-engineering-updates-to-earth/)
-  - NASA JPL News (June 13, 2024): [Voyager 1 Returning Science Data From All Four Instruments](https://www.jpl.nasa.gov/news/voyager-1-returning-science-data-from-all-four-instruments/)
-- **Design Decision Informed:** AegisMem automates exactly what JPL had to do manually over 5 months—**autonomous on-board permanent fault localization, bad-block isolation, and atomic task relocation**—while transmitting a compact **20-byte delta-telemetry packet** so ground operators stay informed even over slow/intermittent links.
+The defensible contribution is the bounded orchestration of integrity evidence, backup validation, persistent recovery intent, verified relocation, journal reconstruction and task-level fail-closed/crash policy on a constrained MCU. A critical task with no verified source is marked crashed; an explicit SYS_FAIL_CLOSED state is used for a different class of unrecoverable service condition, where diagnostics can remain alive. ECC, CRC, journaling, redundancy, watchdogs and block remapping are established techniques; AegisMem does not claim to invent them.
 
-### Case Study 2: NASA Mars Exploration Rover Opportunity Flash Memory Wear-Out & "Amnesia" (2014–2015)
-- **What happened:** After >10 years on Mars, one of Opportunity's **seven flash memory banks (Bank 7)** permanently degraded and stopped accepting writes. Attempting to use the failing bank caused **persistent computer resets and "amnesia" events**, forcing the rover into a degraded "no-flash" (RAM-only) mode until engineers uploaded a software patch to wall off Bank 7 completely.
-- **Primary Sources:**
-  - NASA JPL News (Dec 11, 2014): [Opportunity Working in No-Flash Mode for Now](https://www.jpl.nasa.gov/news/opportunity-working-in-no-flash-mode-for-now/)
-  - NASA JPL News (March 23, 2015): [NASA Reformats Memory of Longest-Running Mars Rover](https://www.jpl.nasa.gov/news/nasa-reformats-memory-of-longest-running-mars-rover/)
-- **Design Decision Informed:** Flash wear-out and stuck-at faults cause reset loops if the firmware keeps targeting the worn bank. AegisMem tracks **per-block erase wear** (preferring lowest-wear spares), isolates worn banks permanently in a **non-volatile TMR Fault Map**, and supports **graceful degraded operation** down to a protected **Golden Core** rather than crashing.
+## 2. Implemented mechanisms and precise boundaries
 
-### Case Study 3: Semiconductor & Academic Fault-Tolerance Literature
-- **Transient vs. Permanent Fault Discrimination & ECC Scrubbing:** Adaptive fault-tolerance literature highlights that naive block blacklisting on *transient* Single-Event Upsets (SEUs) prematurely exhausts spare memory, whereas ignoring *permanent* stuck-at faults traps systems in crash loops.
-  - Reference: *Electronics* (MDPI, 2020), [Proposal of an Adaptive Fault Tolerance Mechanism to Tolerate Intermittent Faults in RAM](https://www.mdpi.com/2079-9292/9/12/2074)
-- **Semiconductor Memory Physics (Verified Datasheets):**
-  - NOR Flash (e.g., [Winbond W25Q16JV](https://www.digikey.com/htmldatasheets/production/3221237/0/0/1/w25q16jv.html)) has ~100,000 erase cycles/sector and 45 ms typical 4-KB sector erase latency—making it poor for frequently updated metadata journals.
-  - SPI FRAM (e.g., [Fujitsu MB85RS64V](https://www.fujitsu.com/uk/Images/MB85RS64V.pdf)) provides **$10^{12}$ read/write cycles/byte** with zero erase wait time at 1.5 mA typ—making it ideal for a Triple-Modular-Redundant (TMR) Fault-Map Journal.
-  - Ultra-low-power MCU ([STMicroelectronics STM32L432KC](https://www.st.com/en/microcontrollers-microprocessors/stm32l432kc.html), 84 µA/MHz) + external watchdog supervisor ([TI TPS3823](https://www.ti.com/product/TPS3823), 1.6 s WDI) fit within the **2 W** design ceiling.
+| Mechanism | Current implementation | Evidence boundary / limitation |
+|---|---|---|
+| Data integrity | Extended Hamming SECDED over 64-bit words plus block CRC32C | Detects/corrects covered data faults; does not authenticate data or prove address/bus integrity. |
+| Recovery source | Backup is checked before destructive relocation | Backup and active payload share the same NOR die and failure domain. |
+| Transactional relocation | Durable intent, spare reservation/erase, program, readback verification and mapping commit | Host/model power-cut campaigns are not physical brownout tests. |
+| Journal | Three logical replicas, two alternating slots per replica; v3 record is 192 bytes, six slots use 1,152 bytes of 8-KiB FRAM | All replicas share one FeRAM die, SPI bus, MCU and supply; this is not independent physical TMR. |
+| Wear policy | Persistent 32-bit erase-intent counters; least-worn eligible spare selection; refuse at the selected 100,000-cycle policy threshold | Counters cover the prototype's mapped sectors; they are not silicon telemetry, remaining-life estimates or full-array wear levelling. |
+| Fault classification | Corrected SECDED plus independent CRC evidence can mark a block SUSPECT; uncorrectable integrity faults take a stricter quarantine path | A SUSPECT block is not proven transient and is not automatically requalified/reused. |
+| Service policy | Criticality-aware task state and explicit fail-closed when no trusted recovery path exists | Software state-machine evidence only; application safety analysis is still required. |
+| Watchdog gate | Firmware health policy only permits WDI service after successful health status | Host tests do not prove the assembled TPS3828 timing, pulse shape or recovery deadline. |
+| Fault history | Eight-entry fault-event ring in runtime memory | Volatile; it does not survive reset and is not a persistent forensic log. |
+| Telemetry | 20-byte binary health packet with integrity check | Encoding/host verification is not proof of UART link reliability or field diagnostic usability. |
+| Golden Core | Logical integrity anchor in external NOR Block 0 | Same NOR die as payload; not an independent boot ROM and not established as hardware write-protected. |
 
----
+## 3. Hardware and resource feasibility
 
-## 2. The Engineering Gap & What Is Genuinely New in AegisMem
+- **MCU:** STM32L432KC provides up to 256 KiB Flash and 64 KiB SRAM, Cortex-M4 up to 80 MHz, two SPI interfaces and a QSPI interface. The current firmware profile starts at 4 MHz MSI and uses 1 MHz SPI; headline MCU capability is not a measured project performance result.
+- **NOR:** W25Q16RVCNJM is a 16-Mbit (2-MiB), 2.7?3.6 V SPI NOR part. The exact datasheet revision and orderable suffix must govern page/erase timing and electrical limits. It has no built-in SECDED protection.
+- **FeRAM:** MB85RS64T is 64 Kbit (8 KiB), up to 10 MHz SPI, with a stated 10^13 total read/write endurance at +85 ?C. Reads count toward endurance because the read is destructive and internally rewritten; retention at +85 ?C is specified as 10 years in the current datasheet.
+- **Supervisor:** TPS3828 family is specified for -40 ?C to +85 ?C and includes watchdog/reset supervision. The selected 1.6 s watchdog figure is nominal; tolerance and board-level timing must be measured.
+- **Temperature intersection:** the current FeRAM and TPS3828 limits constrain the present subsystem to at most -40 ?C to +85 ?C, even though the NOR part has a higher upper rating.
+- **Timing:** current estimates use the firmware's 4 MHz / 1 MHz profile and datasheet maxima. They are analytical lower/upper bounds, not measured end-to-end recovery times or proven watchdog margin.
+- **Power and cost:** there is no assembled-board current measurement or complete, dated, supplier-backed BOM cost evidence. Do not claim a 0.28 W peak, a less-than-2 W pass, or a ?2,460 BOM.
+- **Manufacturing:** Rev B2-J is an unassembled carrier candidate. KiCad ERC/DRC and CAD checks do not replace independent Gerber/drill/BOM/connector/DFM review, assembly inspection or electrical bring-up. Fabrication remains on hold pending sign-off.
 
-Existing approaches leave a gap for low-power COTS nodes: watchdogs and static A/B bootloaders provide limited protection against permanent stuck-at faults, while radiation-hardened TMR hardware can exceed practical power and cost budgets. NAND flash translation layers protect *storage* rather than *live application data and recovery metadata*.
+## 4. Innovation: what is defensible
 
-| Capability | Standard Watchdog Timer | Static Dual-Bank A/B Bootloader | Radiation-Hardened TMR Hardware | NAND FTL Wear-Leveling | **AegisMem (Ours)** |
-| :--- | :---: | :---: | :---: | :---: | :---: |
-| **Survives 1 permanent stuck-at fault** | No (infinite crash loop) | Yes (1 static fallback) | Yes | Partial (data only) | **Yes (100% simulated)** |
-| **Survives cascading multi-block faults (2–12+)** | No | No (dies when backup fails) | Only up to hardware redundancy | Partial | **Yes (100% simulated via spare pool + shedding + Golden Core)** |
-| **Separates transient SEU from permanent stuck-at** | No | No | Hardware voting only | No (often retires healthy blocks) | **Yes (Hamming(72,64) SECDED + 0xAA/0x55 probe)** |
-| **Metadata anti-bricking under power loss** | N/A | Fragile boot-flag flip | Hardware-dependent | Vulnerable to torn FTL tables | **Yes (TMR FRAM Journal, 0% bricking in 300 torn-write trials)** |
-| **Priority-weighted task shedding + Golden Core** | No | No | Rare / custom | No | **Yes (CRITICAL > IMPORTANT > OPTIONAL -> Block 0 Golden Core)** |
-| **Power & COTS Cost** | < 0.2 W / Low | < 0.3 W / Low | 5–50+ W / $50k–$200k+ | 0.5–3 W / Medium | **~0.28 W peak (datasheet calc.) / ~₹2,460 BOM** |
+AegisMem's novelty claim should be limited to an auditable firmware recovery policy that combines: (1) word-level ECC and block-level integrity evidence; (2) recovery-source validation before destructive operations; (3) persistent intent and reboot reconstruction; (4) verified-spare relocation; (5) wear-aware spare choice; and (6) task-criticality-aware service degradation/fail-closed behaviour. The integration and bounded policy are the contribution?not a new ECC algorithm, TMR primitive, flash translation layer or watchdog concept.
 
-**Core Innovation Summary:** AegisMem unifies **six** normally separate reliability primitives into a single **zero-heap (`malloc`-free), deterministic C99 engine** sized for a 32-bit COTS microcontroller:
-1. **Dual-Tier Integrity:** Word-level **Hamming(72,64) SECDED** (fixes 1-bit SEUs on the fly, flags 2-bit errors) + block-level **CRC32C (Castagnoli)**.
-2. **Active Fault Discrimination:** Complementary `0xAA`/`0x55` stuck-at hardware probing prevents transient SEUs from wasting scarce spare blocks.
-3. **Heterogeneous Non-Volatile Memory Split:** High-endurance ($10^{12}$ cycle) **SPI FRAM** stores the **3-copy TMR Versioned Fault-Map Journal** (336 B), eliminating metadata wear-out and torn-write bricking.
-4. **Atomic Write-Verify-Switch Relocation:** Candidate spare blocks are written, read back word-for-word, and verified *before* updating the Relocation Table; secretly dead spares are rejected and blacklisted automatically.
-5. **Graceful Degradation & Immutable Golden Core:** Priority-weighted task shedding reclaims healthy blocks for critical tasks before falling back deterministically to a hardware write-protected Block 0 Golden Core.
-6. **20-Byte Binary Delta-Telemetry:** CRC32C-protected compact health frames fit comfortably over slow or intermittent deep-space/subsea links.
+Existing vendor EEPROM-emulation software already addresses page swapping, wear levelling and recovery after asynchronous reset/power loss (for example ST AN4894 Rev 12). Commercial NAND/FTL implementations also provide mature ECC, mapping, bad-block management and wear levelling. Comparisons must therefore be specific: show which application-level policy AegisMem adds, and do not imply that commodity flash controllers lack these mechanisms.
+
+The new 1,800/900 source-built M2 campaigns show 100% verified recovery for AegisMem and the software dual-bank baseline across the five recoverable scenarios. AegisMem is not faster in this model: p95 is roughly 140?273 ms versus 12?14.6 ms for dual bank, with 5?9 journal commits and 1?2 erases versus one commit and no erase. This is the measured complexity/latency/write-cost trade-off; it is not evidence of a success-rate advantage. The evidence and exact trial tables are in [the M2 provenance report](audit/m2-current-source-benchmark-2026-12-29.md).
+
+## 5. Historical claims that are not accepted as current evidence
+
+- **2?12+ cascading faults:** current M2 scenario set includes one- and two-critical-block cases; it does not establish arbitrary 12-fault tolerance.
+- **0% bricking / 300 torn-write trials:** use only the latest journal power-cut audit's exact scenario count and simulator boundary. Never generalise it to physical power loss.
+- **0xAA/0x55 hardware probe:** not part of the accepted current feature list; do not claim a physical diagnostic unless a real driver implementation and target test are produced.
+- **TMR independence:** three replicas on one FeRAM chip are logical replicas, not independent hardware copies.
+- **Golden Core:** a logical integrity anchor in the same NOR is not a physically independent immutable recovery root.
+- **Wear levelling:** the current code implements wear-aware spare selection for the mapped pool, not global/static/dynamic wear levelling across the full 2-MiB array.
+- **Telemetry:** a 20-byte packet is a protocol artifact, not a demonstrated deep-space/subsea link.
+- **Power/cost:** no verified board-level measurement or complete dated BOM currently supports numerical claims.
+
+## 6. Highest-value next engineering work
+
+1. Restore the exact historical M2 DLL and original raw CSV streams if available; otherwise preserve the historical data as unresolved and use the separately versioned current-source benchmark.
+2. Build physical NUCLEO + carrier prototype and test JEDEC/SFDP identity, NOR page/sector boundaries, FRAM RDID, rail transients, SPI timing and WDI/RESET behaviour.
+3. Run instrumented brownout/power-cut tests at every NOR and FRAM mutation boundary, including repeated interruption during boot recovery.
+4. Measure complete health-cycle worst-case time, current, watchdog margin and runtime stack watermark over voltage/temperature.
+5. Complete independent DFM, BOM exact-suffix/availability, connector and assembly review before fabrication.
+6. Add an independent recovery root/failure domain, persistent fault history and a broader sector pool only after their cost and failure-mode trade-offs are quantified.
+
+## 7. Primary references
+
+- [ST AN4894 Rev 12 ? EEPROM emulation on STM32 MCUs](https://www.st.com/resource/en/application_note/dm00311483.pdf)
+- [STM32L432KC product page and datasheet](https://www.st.com/en/microcontrollers-microprocessors/stm32l432kc.html)
+- [RAMXEED MB85RS64T datasheet](https://www.ramxeed.com/assets/images/products/datasheet/FeRAM/s3/MB85RS64T-DS3v2-E.pdf)
+- [RAMXEED MB85RS64T product family](https://www.ramxeed.com/products/feram/s3.html)
+- [TI TPS3828 product page and datasheet](https://www.ti.com/product/TPS3828)
+- [Winbond W25Q16RV datasheet](https://cdn.ozdisan.com/public/product/assets/W25Q16RV.pdf)
+- [Renesas NOR flash endurance and retention application note](https://www.renesas.com/en/document/apn/nor-flash-data-retention-and-endurance)

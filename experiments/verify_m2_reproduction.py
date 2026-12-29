@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Verify M2 campaign records and metadata against the preserved archive.
+"""Semantically verify M2 campaign records against the preserved archive.
 
-CSV schema and parsed row values are authoritative; raw byte hashes are reported
-separately so encoding/quoting/line-ending changes are not mistaken for behavioural
-differences. summary.json and REPORT.md are also compared.
+The exact archived DLL hash is mandatory. CSV schema and parsed row values are
+authoritative; raw byte hashes are reported separately, so exit status 0 means
+semantic row/summary/report equivalence, not byte-identical CSV reproduction.
 
-Exit status 0 = every archived campaign reproduces exactly.
+Exit status 0 = every selected archived campaign matches semantically.
 Runtime: several minutes (1,800 + 900 trials). Requires experiments/build_library.py.
 """
 from __future__ import annotations
@@ -113,7 +113,7 @@ def main() -> int:
                 failed = True
                 print(f"[FAIL] campaign {name}: " + "; ".join(problems))
             else:
-                print(f"[PASS] campaign {name}: parsed CSV records, summary and report match the archive")
+                print(f"[PASS:SEMANTIC] campaign {name}: parsed CSV records, summary and report match the archive")
     return 1 if failed else 0
 
 

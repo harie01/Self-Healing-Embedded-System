@@ -1,7 +1,7 @@
 # AegisMem Feasibility and Innovation Research Review
 
-**Review date:** 2026-12-29  
-**Baseline:** `challenge` at `277c8c12a912e3437faeacf5ea98fa1614f700e463fe77b2c8581fc426021000`  
+**Review date:** 2026-12-29
+**Baseline:** `challenge` at `d1abf6920013c98a43ce21549814174355db59c440c2459118d8fc4b200269ef`
 **Purpose:** Strengthen the Round 1 feasibility and innovation case using manufacturer documentation, established memory-reliability methods, current research, system-level failure analysis, manufacturing constraints and India deployment realities.
 
 > **Evidence rule:** This is a design/research review, not a qualification report. It does not certify the PCB, prove physical recovery, establish a safety integrity level, or turn simulated outcomes into field reliability data. Features marked **proposed** are not claimed as implemented.
@@ -378,7 +378,7 @@ A regression test was added to:
 5. verify the reclaimed task's data, CRC and erase count remain unchanged; and
 6. reconstruct the old mapping from the surviving journal quorum.
 
-**Code locations:** `c_core/src/aegismem_engine.c`, `tests/test_c_core.c`.  
+**Code locations:** `c_core/src/aegismem_engine.c`, `tests/test_c_core.c`.
 **Relevant commits:** engine fix `5e3740dfcb9925b1db7c6ea0eb799975a7e0a7aef982ca7c5d70f35a326e786f`; regression test `1b7da77751e70557e16c5cbe6f18949fff260302b1b1991eb12ddc43faeacf98`; test registration `f029837cc0983d5ea28ed9bf9763b61acc8d00a11d4e2436921f024f5c2e4c94`.
 
 **Verification status:** the source and regression test are committed. The CI run associated with the regression-test commit was cancelled by subsequent pushes before completion; therefore this specific new regression is **not yet recorded as passing**. A fresh non-cancelled workflow run is required before calling the correction verified.
@@ -621,3 +621,14 @@ Connected Windows run r3: **12 passed, 0 failed, 1 skipped** across the standard
 ST AN4894 Rev 12 documents CRC-based corruption detection, recovery after asynchronous reset/power failure, and page-level recovery logic for STM32 EEPROM emulation. It also warns that ECC does not reliably identify interrupted program/erase operations by itself. AegisMem's implementation is not a replacement for AN4894 and does not claim a new ECC technique; the implemented distinction is the system policy that uses corrected-codeword plus independent block-CRC evidence to choose a persistent SUSPECT state and a backup-based, journaled scrub transaction.
 
 Reference: ST AN4894 Rev 12, July 2026: https://www.st.com/resource/en/application_note/dm00311483.pdf
+
+
+## 26. Evidence status after M2 provenance recovery work
+
+The benchmark audit on 2026-12-29 found that the historical DLL expected at SHA-256 `095d82b8...` is absent from the current worktree, the second worktree checked, reachable Git history, unreachable Git objects and the available GitHub Actions artifacts. The tracked 1,800-row and 900-row CSV hashes also differ from the historical hashes cited in earlier reports. The historical 900-row semantic comparison is not verified from the current checkout.
+
+A separately versioned source-built campaign now exists under `results/m2/current_source_2026-12-29/`. It runs each trial through all bounded health cycles while the engine reports `AEGIS_ERR_RECOVERY_PENDING`, distinguishes explicit fail-closed from a hard crash, and does not count pending-bound exhaustion as success. Its compiler, source, binary and dataset hashes are recorded in `build_manifest.json`. This is a new baseline, not a reproduction of the missing historical DLL.
+
+The older `docs/research-and-gap.md` draft has been replaced with a corrected evidence-bound summary. Numerical power/cost claims, arbitrary 12-fault tolerance, independent TMR and physical 0xAA/0x55 diagnostic claims are not accepted without new measured evidence.
+
+The current M2 source-built results show equal 100% recovery success for AegisMem and the software dual-bank baseline on the five recoverable scenarios, but AegisMem incurs roughly 11.5?19x higher model-derived p95 recovery time and additional journal/erase operations. The differentiator is transactional power-cut integrity and recovery policy, not faster recovery. See the M2 audit report for the per-scenario measurements and evidence limits.

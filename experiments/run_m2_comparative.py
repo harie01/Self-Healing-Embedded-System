@@ -48,6 +48,12 @@ SCENARIOS = (
 )
 MODES = {0: "watchdog_only", 1: "dual_bank", 2: "aegismem"}
 U64_MASK = 0xFFFFFFFFFFFFFFFF
+AEGIS_ERR_RECOVERY_PENDING = -12
+AEGIS_SYS_NORMAL = 0
+AEGIS_SYS_CRASHED = 6
+AEGIS_SYS_FAIL_CLOSED = 7
+AEGIS_TASK_FAILED_CLOSED = 5
+MAX_HEALTH_CYCLES = 64
 
 INTERPRETATION_RULES = [
     "## Interpretation rules",
@@ -59,6 +65,21 @@ INTERPRETATION_RULES = [
     "- Erase delta counts modeled sector erases; it is not byte-write, energy or endurance measurement.",
     "- Watchdog-only and dual-bank are software baselines in this same C engine, not commercial product measurements."
 ]
+
+CURRENT_INTERPRETATION_RULES = [
+    "## Interpretation rules (complete-health-cycle campaign)",
+    "",
+    "- Successful recovery requires diagnostic telemetry, verified reference data for every targeted task, and no explicit fail-closed or hard-crash state.",
+    "- Explicit fail-closed means SYS_FAIL_CLOSED or TASK_FAILED_CLOSED. Diagnostics may remain alive in this state; this is not silent corruption.",
+    "- Hard crash means SYS_CRASHED or diagnostic telemetry unavailable.",
+    "- Silent corruption means diagnostics remain alive, target data fails reference verification, and the engine has not declared the target task/system fail-closed.",
+    "- active_and_backup_corrupt is deliberately unrecoverable; explicit fail-closed or hard crash is the correct outcome.",
+    "- Recovery-pending is a bounded multi-cycle state, not a final failure. A trial that exhausts 64 cycles is incomplete and must not be counted as a pass.",
+    "- Recovery latency is simulated engine time across all health cycles; it is not MCU wall-clock timing.",
+    "- Erase delta is a modeled sector-erase count, not a measured endurance or energy result.",
+    "- Watchdog-only and dual-bank are software baselines in the same C engine, not commercial product measurements.",
+]
+
 
 RAW_FIELDS = [
     "scenario", "mode_id", "architecture", "seed", "init_rc", "tick_rc", "sys_state",
@@ -189,7 +210,33 @@ def inject(lib, scenario, rng):
     return word, bit
 
 
-def trial(lib, scenario, mode, seed):
+def tick_until_quiescent(lib, max_cycles=MAX_HEALTH_CYCLES):
+    """Run bounded health cycles until a durable recovery transaction is complete."""
+    rc = AEGIS_ERR_RECOVERY_PENDING
+    for cycles in range(1, max_cycles + 1):
+        rc = int(lib.aegis_ffi_tick())
+        if rc != AEGIS_ERR_RECOVERY_PENDING:
+            return rc, cycles, False
+    return rc, max_cycles, rc == AEGIS_ERR_RECOVERY_PENDING
+
+
+def classify_current_outcome(sys_state, task_modes, telemetry_alive, data_ok, recovery_pending_exhausted=False):
+    """Separate explicit application fail-closed from a hard crash and silent corruption."""
+    fail_closed = (sys_state == AEGIS_SYS_FAIL_CLOSED or
+                   any(mode == AEGIS_TASK_FAILED_CLOSED for mode in task_modes.values()))
+    hard_crash = sys_state == AEGIS_SYS_CRASHED or not telemetry_alive
+    successful_recovery = (telemetry_alive and data_ok and not fail_closed and
+                           not hard_crash and not recovery_pending_exhausted)
+    silent_corruption = telemetry_alive and not data_ok and not fail_closed and not hard_crash
+    return {
+        "successful_recovery": bool(successful_recovery),
+        "fail_closed": bool(fail_closed),
+        "hard_crash": bool(hard_crash),
+        "silent_corruption": bool(silent_corruption),
+    }
+
+
+def trial(lib, scenario, mode, seed, complete_health_cycle=False):
     rng = random.Random(seed)
     init_rc = int(lib.aegis_ffi_init(mode, 100000))
     if init_rc:
@@ -197,29 +244,45 @@ def trial(lib, scenario, mode, seed):
     word, bit = inject(lib, scenario, rng)
     erase0 = erases(lib)
     time0 = int(lib.aegis_ffi_get_sim_time_us())
-    tick_rc = int(lib.aegis_ffi_tick())
+    if complete_health_cycle:
+        tick_rc, health_cycles, pending_exhausted = tick_until_quiescent(lib)
+    else:
+        tick_rc = int(lib.aegis_ffi_tick())
+        health_cycles = 1
+        pending_exhausted = tick_rc == AEGIS_ERR_RECOVERY_PENDING
     elapsed = int(lib.aegis_ffi_get_sim_time_us()) - time0
     m = metrics(lib)
     tasks = (0, 1) if scenario == "two_critical_blocks" else (0,)
     active = {str(t): int(lib.aegis_ffi_get_task_active_block(t)) for t in tasks}
     verified = {str(t): bool(lib.aegis_ffi_verify_task_block(t, active[str(t)])) for t in tasks}
+    task_modes = {str(t): int(lib.aegis_ffi_get_task_mode(t)) for t in tasks}
     alive = bool(lib.aegis_ffi_is_telemetry_alive())
     data_ok = all(verified.values())
-    return {
+    sys_state = int(lib.aegis_ffi_get_sys_state())
+    if complete_health_cycle:
+        outcome = classify_current_outcome(sys_state, task_modes, alive, data_ok, pending_exhausted)
+    else:
+        outcome = {
+            "successful_recovery": alive and data_ok,
+            "fail_closed": not alive,
+            "hard_crash": not alive,
+            "silent_corruption": alive and not data_ok,
+        }
+    result = {
         "scenario": scenario,
         "mode_id": mode,
         "architecture": MODES[mode],
         "seed": seed,
         "init_rc": init_rc,
         "tick_rc": tick_rc,
-        "sys_state": int(lib.aegis_ffi_get_sys_state()),
+        "sys_state": sys_state,
         "telemetry_alive": int(alive),
         "active_blocks": json.dumps(active, sort_keys=True),
         "verified_tasks": json.dumps(verified, sort_keys=True),
         "all_target_data_valid": int(data_ok),
-        "successful_recovery": int(alive and data_ok),
-        "fail_closed": int(not alive),
-        "silent_corruption": int(alive and not data_ok),
+        "successful_recovery": int(outcome["successful_recovery"]),
+        "fail_closed": int(outcome["fail_closed"]),
+        "silent_corruption": int(outcome["silent_corruption"]),
         "recoverable_scenario": int(scenario != "active_and_backup_corrupt"),
         "last_detect_us": int(m.last_detect_time_us),
         "last_recover_us": int(m.last_recover_time_us),
@@ -236,6 +299,14 @@ def trial(lib, scenario, mode, seed):
         "injection_word": word,
         "injection_bit_mask": f"0x{bit:016x}",
     }
+    if complete_health_cycle:
+        result.update({
+            "task_modes": json.dumps(task_modes, sort_keys=True),
+            "health_cycles": health_cycles,
+            "recovery_pending_exhausted": int(pending_exhausted),
+            "hard_crash": int(outcome["hard_crash"]),
+        })
+    return result
 
 
 def pct(values, q):
@@ -253,7 +324,8 @@ def summarize(rows):
     out = []
     for (scenario, arch), rs in sorted(groups.items()):
         n = len(rs)
-        latencies = [r["last_recover_us"] for r in rs if r["successful_recovery"]]
+        latency_key = "simulated_elapsed_us" if "health_cycles" in rs[0] else "last_recover_us"
+        latencies = [r[latency_key] for r in rs if r["successful_recovery"]]
         out.append({
             "scenario": scenario,
             "architecture": arch,
@@ -272,6 +344,13 @@ def summarize(rows):
             "mean_relocations": round(statistics.mean(r["relocations_succeeded"] for r in rs), 4),
             "mean_bad_spares_rejected": round(statistics.mean(r["bad_spares_rejected"] for r in rs), 4),
         })
+        if "health_cycles" in rs[0]:
+            out[-1].update({
+                "mean_health_cycles": round(statistics.mean(r["health_cycles"] for r in rs), 4),
+                "max_health_cycles": max(r["health_cycles"] for r in rs),
+                "recovery_pending_exhausted_count": sum(r["recovery_pending_exhausted"] for r in rs),
+                "hard_crash_count": sum(r["hard_crash"] for r in rs),
+            })
     return out
 
 
@@ -286,6 +365,9 @@ def write_report(out_dir, manifest, summary, rows):
         "| Scenario | Architecture | Recovery success | Fail-closed | Data verified | Silent corruption | p50 us | p95 us | Max us | Mean erase delta | Journal commits |",
         "|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
     ]
+    if manifest.get("complete_health_cycle"):
+        lines.insert(6, "- Health-cycle policy: repeat ticks while durable recovery returns AEGIS_ERR_RECOVERY_PENDING (-12), up to 64 cycles.")
+        lines.insert(7, "- Recovery latency: total simulated engine time across all health cycles; not MCU wall-clock measurement.")
     na = lambda v, f="{}": "n/a" if v is None else f.format(v)
     for s in summary:
         lines.append(
@@ -294,10 +376,17 @@ def write_report(out_dir, manifest, summary, rows):
             f"{na(s['latency_p50_us'])} | {na(s['latency_p95_us'])} | {na(s['latency_max_us'])} | "
             f"{s['mean_erase_count_delta']:.2f} | {s['mean_journal_commits']:.2f} |"
         )
-    lines += [""] + INTERPRETATION_RULES + ["", "## Artifacts", "",
+    rules = CURRENT_INTERPRETATION_RULES if manifest.get("complete_health_cycle") else INTERPRETATION_RULES
+    lines += [""] + rules + ["", "## Artifacts", "",
               "- raw_trials.csv: one row per trial and architecture.",
               "- summary.json: metrics, seed schedule, source/library hashes and environment.", ""]
-    (out_dir / "REPORT.md").write_text("\n".join(lines), encoding="utf-8")
+    if manifest.get("complete_health_cycle"):
+        exhausted = sum(r["recovery_pending_exhausted"] for r in rows)
+        lines += ["", "## Health-cycle accounting", "",
+                  f"- Maximum allowed cycles per trial: {manifest['max_health_cycles']}",
+                  f"- Trials that exhausted the pending-recovery bound: {exhausted}",
+                  "- A non-zero exhaustion count is an incomplete campaign outcome, not a recovery pass.", ""]
+    (out_dir / "REPORT.md").write_text("\n".join(lines), encoding="utf-8", newline="\n")
 
 
 def main():
@@ -305,6 +394,8 @@ def main():
     ap.add_argument("--trials", type=int, default=50)
     ap.add_argument("--seed", type=int, default=20261228)
     ap.add_argument("--out", type=Path, default=OUT, help="output directory (default results/m2)")
+    ap.add_argument("--complete-health-cycle", action="store_true",
+                    help="continue across bounded health cycles until recovery is no longer pending; creates a new schema/semantics")
     a = ap.parse_args()
     if not (1 <= a.trials <= 10000):
         ap.error("--trials must be 1..10000")
@@ -318,10 +409,12 @@ def main():
         for ti in range(a.trials):
             seed = a.seed + si * 100000 + ti
             for mode in MODES:
-                rows.append(trial(lib, scenario, mode, seed))
+                rows.append(trial(lib, scenario, mode, seed, complete_health_cycle=a.complete_health_cycle))
 
+    fieldnames = RAW_FIELDS + (["task_modes", "health_cycles", "recovery_pending_exhausted", "hard_crash"]
+                              if a.complete_health_cycle else [])
     with (out_dir / "raw_trials.csv").open("w", newline="", encoding="utf-8") as f:
-        w = csv.DictWriter(f, fieldnames=RAW_FIELDS)
+        w = csv.DictWriter(f, fieldnames=fieldnames, lineterminator="\n")
         w.writeheader()
         w.writerows(rows)
 
@@ -341,10 +434,21 @@ def main():
         "platform": platform.platform(),
         "summary": summary,
     }
-    (out_dir / "summary.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+    if a.complete_health_cycle:
+        manifest.update({
+            "complete_health_cycle": True,
+            "max_health_cycles": MAX_HEALTH_CYCLES,
+            "tick_policy": "repeat until tick result is not AEGIS_ERR_RECOVERY_PENDING (-12), bounded at 64 cycles",
+            "latency_basis": "simulated_elapsed_us across all health cycles; not MCU wall-clock time",
+        })
+    (out_dir / "summary.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8", newline="\n")
     write_report(out_dir, manifest, summary, rows)
     silent = sum(r["silent_corruption"] for r in rows)
     print(f"Completed {len(rows)} runs; silent corruption observations={silent}")
+    if a.complete_health_cycle:
+        exhausted = sum(r["recovery_pending_exhausted"] for r in rows)
+        crashes = sum(r["hard_crash"] for r in rows)
+        print(f"Health-cycle pending bound exhausted={exhausted}; hard crashes={crashes}")
     print(f"Report: {out_dir / 'REPORT.md'}")
 
 
