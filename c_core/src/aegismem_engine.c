@@ -695,8 +695,7 @@ aegis_err_t aegis_engine_tick(aegis_engine_t *eng, aegis_telemetry_pkt_t *out_pk
     eng->metrics.total_ticks++;
 
     bool critical_crashed = false;
-    aegis_err_t tick_err = (eng->map.sys_state == SYS_FAIL_CLOSED)
-                               ? AEGIS_ERR_NO_SPARE : AEGIS_OK;
+    aegis_err_t tick_err = AEGIS_OK;
 
     for (uint8_t t = 0U; t < AEGIS_MAX_TASKS; ++t) {
         aegis_reloc_entry_t *task = &eng->map.tasks[t];
@@ -817,6 +816,7 @@ aegis_err_t aegis_engine_tick(aegis_engine_t *eng, aegis_telemetry_pkt_t *out_pk
 
     if (critical_crashed) {
         eng->map.sys_state = SYS_CRASHED;
+        tick_err = AEGIS_ERR_CRITICAL_CRASH;
     } else if (eng->mode == AEGIS_MODE_AEGISMEM &&
                (eng->map.sys_state == SYS_GOLDEN_CORE_SAFE_MODE || eng->map.sys_state == SYS_FAIL_CLOSED)) {
         aegis_ecc_word_t gwords[AEGIS_BLOCK_WORDS];
@@ -852,6 +852,7 @@ aegis_err_t aegis_engine_tick(aegis_engine_t *eng, aegis_telemetry_pkt_t *out_pk
         }
         if (g_corrupt) {
             eng->map.sys_state = SYS_CRASHED;
+            tick_err = AEGIS_ERR_CRITICAL_CRASH;
         }
     }
 
