@@ -1,3 +1,5 @@
+> **HISTORICAL BASELINE — 2026-12-27.** This report describes an earlier architecture and earlier test counts. It is retained for provenance, not as the current acceptance record. The current Rev B2-J / journal-v3 status is in [release-readiness](release-readiness.md), [verification matrix](verification-matrix.md), and [live audit addendum](audit/live-readiness-2026-12-29.md). Do not use this historical report's component selections, file paths, test counts or implementation gaps as current facts.
+
 # AegisMem Engineering Acceptance Report
 
 **Repository:** `harie01/Self-Healing-Embedded-System`  

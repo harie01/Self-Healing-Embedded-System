@@ -128,13 +128,13 @@ NOR and FRAM share SPI signals and use separate chip-select signals. Rev A, Rev 
 
 ## Verification status
 
-Latest software CI: [run #100](https://github.com/harie01/Self-Healing-Embedded-System/actions/runs/52422606313), commit `d1b99550e6807f9a25bbc6f7ad0c7efd431f65bdb8887da9b18d859ffcd36a44`. Recorded software/CAD results only; not physical board qualification:
+Latest completed CI evidence before the current audit fixes: [run #136](https://github.com/harie01/Self-Healing-Embedded-System/actions/runs/52428936897), commit `5d8996cb189e5c9fed2c9cbc82f5bde2c5b099b3cb8a495aa6f7c70f23734538`. This is a successful software/target-build run, not physical board qualification. Follow-up audit commits corrected the test runner's treatment of partial pin-map validation; their own CI run must be checked separately:
 
 | Evidence | Result | Interpretation |
 |---|---:|---|
-| Strict C99 core tests | 32/32 passed | Core logic regression |
-| Model-driven virtual SPI HIL | 28/28 passed | Actual drivers/adapter exercised against stateful software device models |
-| ARM firmware build | Prior recorded pass; not rerun in this audit | Existing STM32L432KC / Cortex-M4 artifact; ARM GNU compiler unavailable in this environment |
+| Strict C99 core tests | 34/34 passed; ASan/UBSan 34/34 | Core logic regression and host sanitizers |
+| Model-driven virtual SPI HIL | 29 checks passed in local Windows run | Actual drivers/adapter exercised against stateful software device models |
+| ARM firmware build | Passed in CI run #136 | STM32L432KC cross-compiled with GNU Arm Embedded GCC 14.2.1; `.text` 12,468 B, `.bss` 28 B, `.golden_core` 80 B; no heap symbols |
 | Rev B2-J ERC | 0 errors, 0 warnings | Schematic rule check |
 | Rev B2-J NUCLEO connector map | 16/16 assignments passed | KiCad `pcbnew` check against ST UM1956 Rev 6 |
 | Rev B2-J DRC | 0 violations, 0 unconnected pads, 0 footprint errors | PCB rule check under recorded configuration |
@@ -146,7 +146,7 @@ Latest software CI: [run #100](https://github.com/harie01/Self-Healing-Embedded-
 
 ### Virtual SPI HIL coverage
 
-The 28-check harness compiles and exercises the actual NOR driver, FRAM driver, physical-storage adapter and recovery components against stateful host-side SPI models. Checks include device identification, read/write, page and erase behaviour, record serialization, Golden Core write protection, FRAM journal operations, interrupted NOR programming, stuck-BUSY timeout, transport errors and recovery after injected faults.
+The virtual SPI harness compiles and exercises the actual NOR driver, FRAM driver, physical-storage adapter and recovery components against stateful host-side SPI models. Checks include device identification, read/write, page and erase behaviour, record serialization, Golden Core write protection, FRAM journal operations, interrupted NOR programming, stuck-BUSY timeout, transport errors and recovery after injected faults.
 
 This is virtual HIL, not electrical HIL. It cannot prove signal integrity, real flash timing, power-rail behaviour, brownout response, physical watchdog wiring or connector mating.
 
@@ -164,13 +164,15 @@ Interpret each plot with its associated dataset and experiment notes. Older plot
 
 ### ARM build and stack analysis
 
-Compiler stack-usage and call-graph artifacts are under results/stack-analysis/.
+CI run #136 cross-compiled the current STM32L432KC firmware with GNU Arm Embedded GCC 14.2.1 and passed target-structure, ELF, linker, no-heap and reviewed static stack-chain checks.
 
+- `aegis_engine_t`: 304 bytes (320-byte budget).
+- `aegis_fault_map_t`: 176 bytes (192-byte budget).
+- `.text`: 12,468 bytes; `.golden_core`: 80 bytes; `.data`: 0 bytes; `.bss`: 28 bytes.
 - Main stack reservation: 8,192 bytes.
-- Largest recorded individual static function frame: 1,064 bytes.
-- 15 translation-unit stack-usage reports and call-graph files are retained.
-- Indirect calls, interrupt nesting and complete worst-case paths are not fully resolved.
-- Stack watermark source exists, but runtime watermark has not been measured on a physical target.
+- Conservative reviewed stack path: 3,660 bytes including SysTick and 104-byte FPU frame; 4,532 bytes remain within the reservation.
+- 96 compiler `.su` function records were analysed in this CI build.
+- This is static cross-build evidence. Interrupt nesting beyond the reviewed model and runtime stack watermark still require physical measurement.
 
 See [stack analysis](results/stack-analysis/README.md) and [stack function CSV](results/data/stack-usage-functions-2026-12-28.csv).
 

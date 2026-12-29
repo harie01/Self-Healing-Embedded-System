@@ -1,6 +1,6 @@
-# Datasheet Verification — AegisMem Rev A
+# Datasheet Verification — Historical Rev A baseline and current Rev B2-J addendum
 
-Status: PARTIAL. This is not fabrication sign-off. Facts below are limited to manufacturer material that has been inspected; unresolved suffix/revision details remain open.
+> **Revision warning:** This is a composite record. The initial Rev A component sections below are historical and are not the current NUCLEO carrier configuration. The current design is Rev B2-J: STM32L432KC / W25Q16RVCNJM / MB85RS64T / TPS3828-33DBVR. The later Rev B2-J sections below supersede the earlier Rev A component selection where they conflict. This document is not fabrication sign-off; exact received part markings, lots and physical behaviour remain unverified.
 
 ## U1 — STM32L432KCU6
 
