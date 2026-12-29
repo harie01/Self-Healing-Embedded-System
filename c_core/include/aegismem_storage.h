@@ -7,7 +7,7 @@
  * Layer boundaries:
  *   - Engine policy   (c_core/src/aegismem_engine.c) : detects, quarantines, relocates, degrades.
  *   - Journal codec   (c_core/src/aegismem_journal.c): versioned LE serialization, 2-of-3 quorum.
- *   - Storage backend (this interface)               : simulator HAL OR physical W25Q16JV/MB85RS64V.
+ *   - Storage backend (this interface)               : simulator HAL OR physical W25Q16RV/MB85RS64T.
  *   - MCU HAL         (firmware/include/stm32l432_hal_if.h): clocks, SysTick, GPIO, SPI, UART, ADC.
  *   - Device drivers  (w25q16jv.c, mb85rs64v.c)      : JEDEC/RDID, WEL, page/sector rules, timeouts.
  *
@@ -32,9 +32,9 @@ typedef struct aegis_storage_ops {
     aegis_err_t (*journal_read)(void *ctx, uint8_t slot, uint8_t *out_bytes, size_t len);
     aegis_err_t (*journal_write)(void *ctx, uint8_t slot, const uint8_t *in_bytes, size_t len);
 
-    /* Optional metadata/hooks (NULL-safe) */
+    /* Optional metadata/hooks (NULL-safe). Allocation policy uses persisted fault-map erase counters. */
     aegis_err_t (*journal_slot_is_blank)(void *ctx, uint8_t slot, bool *out_is_blank);
-    uint32_t    (*get_erase_count)(const void *ctx, uint8_t block_id);
+    uint32_t    (*get_erase_count)(const void *ctx, uint8_t block_id); /* legacy backend diagnostic hook */
     uint64_t    (*get_time_us)(const void *ctx);
     void        (*add_time_us)(void *ctx, uint64_t delta_us);
     void        (*reset_runtime)(void *ctx);
