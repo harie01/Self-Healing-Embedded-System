@@ -47,9 +47,9 @@ Use the actual order and explain the safety condition at each step:
 ### 5. Transaction safety improvement
 - A code review found that the critical spare-exhaustion path could reclaim a lower-priority task's active block before persisting the task-shed decision.
 - The engine commits the shed decision before destructive reuse.
-- A regression test injects power loss during that journal commit and checks that the old active data is not erased.
-- A separate test checks that a least-worn spare is selected from persistent counters and that the count survives a fresh controller reconstruction.
-- The most recent CI run still exposed one stale simulator assertion after changing the injected stuck-at mask; the next full run must close it before export.
+- Regression tests inject power loss during the shed-decision commit and verify that the old active data is not erased.
+- A separate test checks least-worn spare selection from persistent counters and verifies that the count survives fresh controller reconstruction.
+- Both tests pass in the latest 32/32 C suite (CI run #91).
 
 ### 6. Hardware feasibility and exact constraints
 - NOR: W25Q16RV, 256-byte page, 4-KiB sector, tPP 0.25 ms typical / 2 ms max, tSE 30 ms typical / 240 ms max (datasheet Rev J).
@@ -92,7 +92,7 @@ Do not claim new ECC, silicon repair, independent triplication or zero data loss
 
 ### 10. Feasibility gates and next milestone
 - Current: software and CAD prototype evidence.
-- Pending: fresh CI pass for new regression, exact device profile/geometry validation, physical assembly, power/current measurements, SPI waveform, watchdog timing, power-cut HIL and runtime stack watermark.
+- Pending: rerun ARM target/factory builds and stack analysis after journal v2; complete exact device-profile sign-off, physical assembly, power/current measurements, SPI waveform, watchdog timing, physical power-cut HIL and runtime stack watermark.
 - Next milestone: close the cold-boot/power-cut matrix and complete a controlled physical prototype bring-up.
 - Product qualification and safety certification are outside current evidence.
 
