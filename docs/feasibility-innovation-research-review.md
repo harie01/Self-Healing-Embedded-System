@@ -66,7 +66,7 @@ RAMXEED's MB85RS64T documentation lists 64 Kbit (8 KiB), SPI up to 10 MHz, 10^13
 
 ### 3.3 Current reset/watchdog supervisor: TI TPS3828-33DBVR
 
-TI lists the TPS3828-33DBVR as active, with a 3.3-V supervisor variant, open-drain active-low reset and a nominal 1.6-s watchdog timeout. Its listed temperature range is -40°C to +85°C.
+TI lists the TPS3828-33DBVR as active, with a 3.3-V supervisor variant and open-drain active-low reset. The Rev O datasheet specifies a 0.9-s minimum, 1.6-s nominal and 2.5-s maximum watchdog timeout. Its listed temperature range is -40°C to +85°C.
 
 **Implications**
 - The supervisor can reset a stalled MCU; it does not identify a defective NOR sector or verify recovery data.
@@ -151,11 +151,11 @@ The W25Q16RV is not byte-overwritable memory. Programming is page-bounded; erase
 
 ### 4.6 Watchdog and real-time feasibility
 
-A 1.6-s nominal watchdog is a component feature, not proof that every recovery sequence fits inside 1.6 s. Datasheet maxima, retries, three journal replicas, serial logging, boot reconstruction and brownout behaviour all matter.
+The 0.9-s minimum watchdog timeout is the timing constraint, not the 1.6-s nominal value. Datasheet maxima, retries, three journal replicas, serial logging, boot reconstruction and brownout behaviour all matter.
 
 **Proposed policy:** service the watchdog only at explicit, bounded progress checkpoints after durable transaction state has been written and validated. Each checkpoint must advance a monotonic recovery phase; impose a maximum recovery deadline and retry budget. Do not let a loop refresh the watchdog without changing persistent or verifiable progress. If recovery cannot finish within the permitted time, transition to a defined reset/retry or fail-closed state.
 
-Measure worst-case healthy and recovery cycle times with GPIO markers, logic analyser and UART logs. Use the minimum watchdog timeout over specified tolerance/voltage/temperature, not just the nominal 1.6 s.
+Measure worst-case healthy and recovery cycle times with GPIO markers, logic analyser and UART logs. Use the 0.9-s minimum watchdog timeout, then include MCU clock tolerance and board-level timing margin; do not design to the nominal 1.6 s.
 
 ### 4.7 ECC and CRC are not a complete memory diagnostic
 
@@ -401,7 +401,7 @@ The exact orderable suffix is listed in the manufacturer datasheet's marking exa
 
 ### TPS3828-33DBVR (Texas Instruments)
 
-TI lists this orderable part as active, catalog grade, -40°C to +85°C, with an open-drain reset output and a nominal 1.6-s watchdog timeout. TI's current product page showed an out-of-stock state at the time it was checked; availability is a point-in-time procurement observation, not a permanent lifecycle conclusion. Obtain a current distributor/manufacturer quote and check approved alternates before BOM release.
+TI lists this orderable part as active, catalog grade, -40°C to +85°C, with an open-drain reset output and a 0.9-s minimum / 1.6-s nominal / 2.5-s maximum watchdog timeout. TI's current product page showed an out-of-stock state at the time it was checked; availability is a point-in-time procurement observation, not a permanent lifecycle conclusion. Obtain a current distributor/manufacturer quote and check approved alternates before BOM release.
 
 ### System temperature implication
 
@@ -500,7 +500,7 @@ The profile now names the current BOM part and uses W25Q16RV Rev J limits: 2 ms 
 
 **Important identity limitation:** JEDEC ID is a device-family identifier, not a complete orderable-part/lot/grade certificate. The profile's matching ID cannot independently prove the package suffix, temperature grade, automotive status or manufacturing lot. The exact MPN must remain controlled by the BOM, procurement records and receiving inspection. Winbond's exact product page lists W25Q16RVCNJM at 2.7–3.6 V, -40°C to +105°C, SOP-8 150 mil, with no built-in ECC, no automotive grade/status and no longevity date. Do not describe the part as automotive-qualified.
 
-The timing budget has been recalculated for journal v3. A 192-byte FRAM journal record is written and read back; the lower-bound SPI transfer estimate is about 3.128 ms per replica at 1 MHz, or 9.384 ms for a three-replica commit. A normal relocation requires at least quarantine, erase-intent and mapping commits. Combined with the NOR sector-erase and page-program datasheet maxima, this creates a useful analytical budget, but not a measured watchdog-margin result. The complete health/recovery cycle still requires physical timing capture.
+The timing budget has been recalculated for journal v3 and the 2 MHz SPI1 profile. A 192-byte FRAM journal record plus readback requires 391 SPI bytes: 1.564 ms per replica and 4.692 ms for a three-replica commit, before GPIO/software overhead. A relocation to a verified-erased spare avoids the erase-intent commit; a programmed spare still requires quarantine, erase-intent and mapping commits. Combined with NOR sector-erase/page-program maxima and the 250 ms loop delay, this is an analytical budget, not a measured watchdog-margin result. The complete health/recovery cycle still requires physical timing capture.
 
 
 ## 22. Follow-up audit: wear-accounting and evidence consistency
@@ -562,7 +562,7 @@ These are **erase-intent counts**, not silicon telemetry. The count is durably i
 
 The v3 wire format is not backward-compatible with v1 or v2. Fresh provisioning is acceptable only for this unassembled prototype. Any deployed update requires a transactional migration and rollback plan.
 
-**Timing impact:** a 192-byte FRAM record plus readback requires 391 SPI bytes at 1 MHz (3.128 ms lower bound per replica, before GPIO/software overhead). Three replicas require at least 9.384 ms per journal commit. Three commits in a normal relocation require at least 28.152 ms of FRAM wire time, before NOR operations, ECC/CRC, polling and the main-loop delay. The 1.6-s watchdog is an analytical constraint only; physical timing is still required.
+**Timing impact:** a 192-byte FRAM record plus readback requires 391 SPI bytes at 2 MHz (1.564 ms lower bound per replica, before GPIO/software overhead). Three replicas require at least 4.692 ms per journal commit. Two commits for a blank pre-erased spare require at least 9.384 ms of FRAM wire time; a nonblank spare adds the durable erase-intent commit for at least 14.076 ms. These lower bounds exclude NOR operations, ECC/CRC, polling and the main-loop delay. The TPS382x 0.9-s minimum timeout is an analytical constraint only; physical timing is still required.
 
 **Target RAM impact:** the fault-map C structure is expected to be 176 bytes and the target engine approximately 304 bytes, based on the previous target baseline plus the larger map. Re-run the ARM target size probe, ELF/map build and stack analysis before quoting current MCU resource figures.
 

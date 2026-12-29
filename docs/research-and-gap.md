@@ -30,12 +30,12 @@ The defensible contribution is the bounded orchestration of integrity evidence, 
 
 ## 3. Hardware and resource feasibility
 
-- **MCU:** STM32L432KC provides up to 256 KiB Flash and 64 KiB SRAM, Cortex-M4 up to 80 MHz, two SPI interfaces and a QSPI interface. The current firmware profile starts at 4 MHz MSI and uses 1 MHz SPI; headline MCU capability is not a measured project performance result.
+- **MCU:** STM32L432KC provides up to 256 KiB Flash and 64 KiB SRAM, Cortex-M4 up to 80 MHz, two SPI interfaces and a QSPI interface. The current firmware profile starts at 4 MHz MSI and uses 2 MHz SPI1; headline MCU capability is not a measured project performance result.
 - **NOR:** W25Q16RVCNJM is a 16-Mbit (2-MiB), 2.7?3.6 V SPI NOR part. The exact datasheet revision and orderable suffix must govern page/erase timing and electrical limits. It has no built-in SECDED protection.
 - **FeRAM:** MB85RS64T is 64 Kbit (8 KiB), up to 10 MHz SPI, with a stated 10^13 total read/write endurance at +85 ?C. Reads count toward endurance because the read is destructive and internally rewritten; retention at +85 ?C is specified as 10 years in the current datasheet.
 - **Supervisor:** TPS3828 family is specified for -40 ?C to +85 ?C and includes watchdog/reset supervision. The selected 1.6 s watchdog figure is nominal; tolerance and board-level timing must be measured.
 - **Temperature intersection:** the current FeRAM and TPS3828 limits constrain the present subsystem to at most -40 ?C to +85 ?C, even though the NOR part has a higher upper rating.
-- **Timing:** current estimates use the firmware's 4 MHz / 1 MHz profile and datasheet maxima. They are analytical lower/upper bounds, not measured end-to-end recovery times or proven watchdog margin.
+- **Timing:** current estimates use the firmware's 4 MHz / 2 MHz profile and datasheet maxima. They are analytical lower/upper bounds, not measured end-to-end recovery times or proven watchdog margin.
 - **Power and cost:** there is no assembled-board current measurement or complete, dated, supplier-backed BOM cost evidence. Do not claim a 0.28 W peak, a less-than-2 W pass, or a ?2,460 BOM.
 - **Manufacturing:** Rev B2-J is an unassembled carrier candidate. KiCad ERC/DRC and CAD checks do not replace independent Gerber/drill/BOM/connector/DFM review, assembly inspection or electrical bring-up. Fabrication remains on hold pending sign-off.
 
