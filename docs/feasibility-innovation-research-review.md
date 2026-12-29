@@ -445,3 +445,28 @@ Items 1–4 are directly relevant to the current C engine and host fault model. 
 - Daxer, Nopel and Sigl, 2026 memory confidentiality/integrity: https://doi.org/10.1109/OJSSCS.2026.3693201
 - Government of India, Semicon 2.0: https://www.pib.gov.in/PressReleasePage.aspx?PRID=2284784&lang=1&reg=20
 - Government of India, Electronics Components Manufacturing Scheme: https://www.pib.gov.in/FactsheetDetails.aspx?ModuleId=16&NoteId=151016&id=151016&lang=1&reg=5
+
+
+## 18. Implementation update — persistent wear accounting
+
+The first target-backend audit found that the allocator's optional `get_erase_count` callback was implemented by the simulator but `NULL` in the physical STM32 storage adapter. As a result, the previous target fallback returned zero for every candidate and effectively chose by block order. Calling the whole system wear-aware would have overstated the physical implementation.
+
+This has now been changed in the C engine:
+
+- `aegis_fault_map_t` carries 16 saturating 16-bit per-block erase-intent counters.
+- Journal wire format is now version 2, 160 bytes per slot. The six FRAM slots consume 960 bytes of the 8-KiB device (11.72%).
+- The allocator reads the persisted counters from the fault map on both simulator and physical backends.
+- Factory provisioning counts the initial erase of each provisioned block in the map before the first journal commit.
+- Before each runtime relocation erase, the engine increments the candidate's counter and requires a successful journal quorum before issuing the NOR erase.
+- If power fails after the counter commit but before erase starts, the count may be one higher than the number of completed erase operations. This conservative over-count is intentional. It prevents a possibly-started erase from being lost from persistent wear history.
+- Counters saturate at 65,535; after saturation, candidates at the ceiling tie. This is a bounded balancing heuristic, not a remaining-life estimator or proof of physical wear state.
+
+**Compatibility:** journal v2 is not backward-compatible with v1 records. Because the carrier has not been assembled or field-provisioned, the current prototype can require fresh factory provisioning. A future deployed product must add a transactional v1→v2 migration or a documented service re-provisioning flow before upgrades are permitted.
+
+**New regression coverage:** a C test seeds unequal wear counters, confirms that the least-worn free block is selected, verifies the counter increments before erase, and reloads the counter from persistent journal state using a fresh engine object.
+
+## 19. Current verification after journal v2 integration
+
+The first CI run on the v2 change compiled the strict C99 core, passed the Python regression suite, and passed the new C core tests. It then exposed a stale fixed-offset assertion in the firmware-driver test: the test still flipped byte 127 as the commit marker, although v2 moved the marker to bytes 156–159. The test has been updated to corrupt byte 159. A subsequent full CI run is required before this integration is marked closed.
+
+The relocation power-cut test was also updated to cut after three quarantine-replica writes and three erase-intent-replica writes, at the NOR erase operation itself. This preserves coverage of a genuinely torn erase under the new transaction order.

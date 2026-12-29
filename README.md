@@ -71,6 +71,8 @@ Application / managed data
 
 ![Transactional recovery sequence](docs/figures/transactional-recovery.svg)
 
+The journal format is version 2: six 160-byte alternating FRAM slots (960 bytes total, 11.72% of the 8-KiB FRAM) carry the recovery map and 16 saturating 16-bit erase-intent counters. Runtime erase intents are journaled before NOR erase. A power cut after that metadata commit but before erase may conservatively over-count one attempted erase; it must never under-count an erase that may have started. Version-1 journal media is not migrated in place; existing provisioned media must be factory-reprovisioned before using this prototype revision. No physical board has been provisioned or deployed.
+
 The 80-byte Golden Core is an integrity anchor, not an executable bootloader. The project does not claim to repair arbitrary internal MCU flash.
 
 ## Hardware — Rev B2-J
@@ -206,6 +208,7 @@ Open the Rev B2-J project using its `.kicad_pro` file. Its release directory con
 
 - [System architecture](docs/system-architecture.md)
 - [Feasibility and innovation research review](docs/feasibility-innovation-research-review.md)
+- [Current presentation brief (provisional; organiser template still governs)](docs/presentation-brief.md)
 - [Engineering methodology](docs/engineering-methodology.md)
 - [Design overview](docs/design-overview.md)
 - [Verification matrix](docs/verification-matrix.md)

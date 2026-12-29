@@ -319,10 +319,10 @@ static void test_cold_boot_resumes_relocation_from_persistent_nvm(void) {
     uint64_t backup_word0 = persistent_nvm.blocks[persistent_backup].words[0].data;
 
     ASSERT_TRUE(aegis_hal_inject_stuck_at(&persistent_nvm, failed_active, 0U,
-                                          0xFFULL, 0ULL) == AEGIS_OK,
+                                          0xFFFFFFFFFFFFFFFFULL, 0ULL) == AEGIS_OK,
                 "inject permanent active-block fault");
-    /* Three FRAM replica writes commit the quarantine intent; the next erase is torn. */
-    aegis_hal_arm_power_cut(&persistent_nvm, 4);
+    /* Three FRAM writes commit quarantine, three persist the erase intent, then NOR erase is torn. */
+    aegis_hal_arm_power_cut(&persistent_nvm, 7);
     ASSERT_TRUE(aegis_engine_tick(&first_boot, &pkt) == AEGIS_ERR_POWER_CUT,
                 "power cut must interrupt spare erase");
 

@@ -24,7 +24,7 @@
 #define PHYS_NOR_BASE_SECTOR         0U
 #define PHYS_NOR_SECTOR_STRIDE       1U
 #define PHYS_FRAM_JOURNAL_BASE_ADDR  0x0000U
-#define PHYS_FRAM_SLOT_STRIDE        AEGIS_JOURNAL_WIRE_BYTES /* 128 B */
+#define PHYS_FRAM_SLOT_STRIDE        AEGIS_JOURNAL_WIRE_BYTES /* 160 B */
 
 typedef struct {
     w25q16_t    *nor;

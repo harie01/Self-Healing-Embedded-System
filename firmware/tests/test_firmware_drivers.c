@@ -443,7 +443,7 @@ static void test_journal_wire_rejects_bad_version_and_marker(void) {
     wire[4] = AEGIS_JOURNAL_FORMAT_VERSION;
 
     /* Bad commit marker rejected */
-    wire[127] ^= 0xFFU;
+    wire[159] ^= 0xFFU;
     TEST_CHECK(aegis_journal_decode_wire(wire, &decoded) == AEGIS_ERR_JOURNAL_CORRUPT, "reject missing commit marker");
 }
 
