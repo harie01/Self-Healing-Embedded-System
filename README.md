@@ -14,6 +14,18 @@ For Vercel, connect this repository, set the production branch to `challenge`, a
 
 > **Evidence boundary:** Core logic, host driver integration, model-driven virtual SPI tests, an ARM target build and KiCad ERC/DRC checks have been exercised. The carrier PCB has not been physically assembled or electrically validated. Virtual HIL is not physical HIL. Runtime stack watermarking has not been measured on a physical MCU.
 
+## Local interactive simulation workstation
+
+A Tkinter desktop GUI is available for running the actual C99 engine on your PC. It compiles the shared C engine, exposes controlled transient/stuck-at/power-cut scenarios, shows the live 16-block allocation/state and engine counters, and runs the reproducible 4,940-case fault campaign with JSON/CSV export.
+
+Run from the repository root on Windows PowerShell:
+
+~~~powershell
+python tools\\lab\\aegismem_lab.py
+~~~
+
+Requirements: Python 3.10+, Tkinter and GCC (MSYS2 UCRT64 GCC on Windows). See [Local Engineering Lab](tools/lab/README.md) for setup and the exact simulation/evidence boundary. This is host execution of the C engine and digital storage model, not MCU instruction-set emulation, analog SPICE, or physical hardware testing.
+
 ## At a glance
 
 | Item | Current design |
