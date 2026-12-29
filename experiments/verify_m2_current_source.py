@@ -50,7 +50,7 @@ def compare_campaign(archive: Path, regenerated: Path):
     return problems
 
 
-def verify_bundle():
+def verify_bundle(verify_sources: bool = True):
     problems = []
     if not MANIFEST.is_file():
         return [f"missing build manifest: {MANIFEST}"]
@@ -60,10 +60,11 @@ def verify_bundle():
         problems.append(f"missing archived source-built DLL: {library}")
     elif sha256(library) != manifest["build"]["library_sha256"]:
         problems.append("archived source-built DLL SHA-256 mismatch")
-    for relative, expected in manifest["build"]["source_sha256"].items():
-        path = ROOT / relative
-        if not path.is_file() or sha256(path) != expected:
-            problems.append(f"source hash mismatch or missing file: {relative}")
+    if verify_sources:
+        for relative, expected in manifest["build"]["source_sha256"].items():
+            path = ROOT / relative
+            if not path.is_file() or sha256(path) != expected:
+                problems.append(f"source hash mismatch or missing file: {relative}")
     for key, folder in CAMPAIGNS.items():
         record = manifest["campaigns"][key]
         for filename, hash_key in (("raw_trials.csv", "raw_trials_sha256"),
@@ -105,12 +106,17 @@ def replay_bundle():
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--replay", action="store_true", help="rerun 2,700 trials using the exact archived source-built DLL")
+    parser.add_argument("--historical", action="store_true",
+                        help="verify the archived DLL and datasets without comparing old source hashes to the current checkout")
     args = parser.parse_args()
-    problems = verify_bundle()
+    problems = verify_bundle(verify_sources=not args.historical)
     if problems:
         for problem in problems: print("[FAIL]", problem)
         return 1
-    print("[PASS:ARTIFACTS] DLL, source files, raw CSVs, summaries and reports match the build manifest")
+    if args.historical:
+        print("[PASS:HISTORICAL] archived DLL, raw CSVs, summaries and reports match; recorded source hashes are retained as historical metadata")
+    else:
+        print("[PASS:ARTIFACTS] DLL, source files, raw CSVs, summaries and reports match the build manifest")
     if args.replay:
         problems = replay_bundle()
         if problems:

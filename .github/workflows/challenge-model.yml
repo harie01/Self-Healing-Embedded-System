@@ -52,11 +52,17 @@ jobs:
       - name: Exercise comparative M2 FFI harness (ABI smoke test)
         run: python experiments/run_m2_comparative.py --trials 2 --out "$RUNNER_TEMP/m2-abi-smoke"
 
-      - name: Verify current-source M2 benchmark provenance
-        run: python experiments/verify_m2_current_source.py
+      - name: Verify preserved historical M2 benchmark archive
+        run: python experiments/verify_m2_current_source.py --historical
 
       - name: Exercise complete-health-cycle M2 FFI harness
         run: python experiments/run_m2_comparative.py --complete-health-cycle --trials 2 --out "$RUNNER_TEMP/m2-complete-cycle-smoke"
+
+      - name: Run provenance-checked current-source M2 campaign (100 trials per scenario)
+        run: |
+          python experiments/run_m2_comparative.py --complete-health-cycle --trials 100 --seed 20261229 --out "$RUNNER_TEMP/m2-current-source"
+          python experiments/manifest_m2_live_campaign.py --dir "$RUNNER_TEMP/m2-current-source"
+          python experiments/verify_m2_live_campaign.py --dir "$RUNNER_TEMP/m2-current-source"
 
       - name: Run reproducible M3 sequential-fault campaign (100 paired trials per fault depth)
         run: |
@@ -98,6 +104,10 @@ jobs:
             ${{ runner.temp }}/aegismem-power-budget.json
             ${{ runner.temp }}/aegismem-failure-domains.json
             ${{ runner.temp }}/m2-abi-smoke/REPORT.md
+            ${{ runner.temp }}/m2-current-source/raw_trials.csv
+            ${{ runner.temp }}/m2-current-source/summary.json
+            ${{ runner.temp }}/m2-current-source/REPORT.md
+            ${{ runner.temp }}/m2-current-source/build_manifest.json
             ${{ runner.temp }}/m3-current-source/raw_trials.csv
             ${{ runner.temp }}/m3-current-source/summary.json
           if-no-files-found: ignore
