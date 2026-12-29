@@ -93,15 +93,15 @@ The journal format is version 3: six 192-byte alternating FRAM slots (1,152 byte
 
 The 80-byte Golden Core is an integrity anchor, not an executable bootloader. The project does not claim to repair arbitrary internal MCU flash.
 
-## Hardware — Rev B2-J
+## Hardware
 
-The current carrier is intended to plug into a NUCLEO-L432KC. The NUCLEO supplies the MCU, ST-LINK/debug interface and USB connectivity; the carrier adds external memory and supervision.
+The AegisMem carrier is intended to plug into a separate NUCLEO-L432KC. The NUCLEO supplies the MCU, ST-LINK/debug interface and USB connectivity; the carrier adds external memory and supervision. The product name is AegisMem; B2-J is the current engineering revision, not part of the product name.
 
 **Board:** 62.1 × 48.1 mm · 2 copper layers · 31 footprints
 
 ### PCB design files and 3D model
 
-The current editable design is Rev B2-J. The release directory contains the STEP assembly, board-layer PDF, Gerbers, drill files, placement data and verification reports.
+The current editable design is engineering revision B2-J. The release directory contains the STEP assembly, board-layer PDF, Gerbers, drill files, placement data and verification reports. J1/J2 are female mating sockets; the separate NUCLEO-L432KC module is not included in the carrier-only STEP assembly.
 
 ### KiCad sources and evidence
 
