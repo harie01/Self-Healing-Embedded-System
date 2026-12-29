@@ -1,0 +1,50 @@
+name: Web console build
+
+on:
+  push:
+    branches: [challenge]
+    paths:
+      - "web/**"
+      - ".github/workflows/web-console.yml"
+  pull_request:
+    branches: [challenge]
+    paths:
+      - "web/**"
+      - ".github/workflows/web-console.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: web-console-${{ github.ref }}-${{ github.sha }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout SHA-256 repository
+        shell: bash
+        run: |
+          git init --object-format=sha256
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          git -c protocol.version=2 fetch --no-tags --depth=1 origin "${GITHUB_REF}"
+          git checkout --detach FETCH_HEAD
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install web dependencies
+        working-directory: web
+        run: npm install --no-audit --no-fund
+      - name: Type-check and build production bundle
+        working-directory: web
+        run: npm run build
+      - name: Verify public project manifests
+        working-directory: web
+        run: |
+          node -e "const fs=require('node:fs'); for (const p of ['public/data/project.json','public/data/evidence.json']) JSON.parse(fs.readFileSync(p,'utf8'));"
+          test -s public/vendor/occt-import-js/occt-import-js.wasm
+          test -s public/vendor/occt-import-js/occt-import-js-worker.js
+          test -s dist/index.html

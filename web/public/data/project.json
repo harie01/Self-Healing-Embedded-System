@@ -1,0 +1,111 @@
+{
+  "schema_version": "1.0.0",
+  "project": {
+    "name": "AegisMem",
+    "full_name": "Self-Healing Embedded Memory System",
+    "designation": "MEYPPOR / AegisMem M1",
+    "repository": "https://github.com/harie01/Self-Healing-Embedded-System",
+    "branch": "challenge",
+    "branch_api": "https://api.github.com/repos/harie01/Self-Healing-Embedded-System/branches/challenge",
+    "raw_base": "https://raw.githubusercontent.com/harie01/Self-Healing-Embedded-System/challenge",
+    "description": "Embedded persistent-memory integrity, fault containment and recovery prototype.",
+    "status": "engineering-prototype",
+    "physical_validation": "not-performed",
+    "claims_policy": "Separate host simulation, virtual SPI tests, ARM cross-build, CAD checks and physical measurements. Never infer physical validation from software or CAD evidence."
+  },
+  "hardware": {
+    "revision": "Rev B2-J",
+    "board": "NUCLEO-L432KC carrier",
+    "dimensions_mm": {
+      "width": 62.1,
+      "height": 48.1
+    },
+    "copper_layers": 2,
+    "footprint_count": 31,
+    "cad": {
+      "pcb": "hardware/kicad/aegismem-nucleo-carrier-rev-b2j/aegismem-nucleo-carrier.kicad_pcb",
+      "schematic": "hardware/kicad/aegismem-nucleo-carrier-rev-b2j/aegismem-nucleo-carrier.kicad_sch",
+      "project": "hardware/kicad/aegismem-nucleo-carrier-rev-b2j/aegismem-nucleo-carrier.kicad_pro",
+      "step": "hardware/kicad/aegismem-nucleo-carrier-rev-b2j/release/assembly.step",
+      "board_layers_pdf": "hardware/kicad/aegismem-nucleo-carrier-rev-b2j/release/board-layers.pdf",
+      "schematic_pdf": "hardware/kicad/aegismem-nucleo-carrier-rev-b2j/release/schematic.pdf",
+      "gerbers": "hardware/kicad/aegismem-nucleo-carrier-rev-b2j/release/gerbers/",
+      "drill": "hardware/kicad/aegismem-nucleo-carrier-rev-b2j/release/drill/",
+      "bom": "hardware/kicad/aegismem-nucleo-carrier-rev-b2j/bom.csv",
+      "release_manifest": "hardware/kicad/aegismem-nucleo-carrier-rev-b2j/release/manifest.md",
+      "fabrication_hold_notice": "hardware/kicad/aegismem-nucleo-carrier-rev-b2j/release/DO_NOT_FABRICATE_WITHOUT_SIGNOFF.txt"
+    },
+    "verification": {
+      "erc_errors": 0,
+      "erc_warnings": 0,
+      "drc_violations": 0,
+      "unconnected_pads": 0,
+      "footprint_errors": 0,
+      "nucleo_connector_assignments_passed": 16,
+      "nucleo_connector_assignments_total": 16,
+      "note": "Reported CAD checks only; not physical fit, electrical or manufacturing qualification."
+    },
+    "physical_status": "not-assembled-not-electrically-validated"
+  },
+  "firmware": {
+    "mcu": "STM32L432KC",
+    "board_profile": "AEGIS_BOARD_NUCLEO_L432KC",
+    "uart": {
+      "peripheral": "USART2",
+      "tx": "PA2",
+      "rx": "PA15",
+      "purpose": "ST-LINK VCP"
+    },
+    "pins": {
+      "nor_cs": "PA4",
+      "spi_sck": "PA5",
+      "spi_miso": "PA6",
+      "spi_mosi": "PA7",
+      "fram_cs": "PB0",
+      "watchdog_input": "PB1",
+      "fault_led": "PA0",
+      "recovery_led": "PA1"
+    },
+    "build_workflow": ".github/workflows/challenge-model.yml"
+  },
+  "storage": {
+    "nor": "W25Q16RVCNJM",
+    "fram": "MB85RS64T",
+    "supervisor": "TPS3828-33"
+  },
+  "evidence": {
+    "fault_campaign": {
+      "path": "tools/engineering/run_fault_campaign.py",
+      "description": "C-engine fault campaign source; host-compiled FFI, not physical hardware."
+    },
+    "experiments_summary": "results/SUMMARY.md",
+    "experiment_json": "results/data/experiment_summary.json",
+    "plots": [
+      "results/plots/survival_vs_faults.png",
+      "results/plots/recovery_latency_dist.png",
+      "results/plots/power_loss_integrity.png",
+      "results/plots/memory_and_telemetry_overhead.png"
+    ],
+    "power_budget": {
+      "path": "hardware/power_budget_rev_b2j.json",
+      "status": "incomplete",
+      "pass_claim_permitted": false
+    },
+    "failure_domains": "tools/engineering/failure_domains.py",
+    "audit": "docs/audit/live-readiness-2026-12-29.md"
+  },
+  "simulation": {
+    "current_browser_wasm_status": "feasibility-harness-only",
+    "wasm_source": "simulation/wasm-feasibility/",
+    "current_api": "narrow deterministic smoke-test API; not yet a stable public simulator ABI",
+    "browser_demo": "simulation/wasm-feasibility/browser_smoke.html",
+    "limitations": "The current WASM wrapper does not expose the full memory map, block contents, ECC/CRC state, journal replicas or event stream. A UI must not fabricate these."
+  },
+  "links": {
+    "source": "https://github.com/harie01/Self-Healing-Embedded-System/tree/challenge",
+    "actions": "https://github.com/harie01/Self-Healing-Embedded-System/actions",
+    "hardware": "https://github.com/harie01/Self-Healing-Embedded-System/tree/challenge/hardware/kicad/aegismem-nucleo-carrier-rev-b2j",
+    "results": "https://github.com/harie01/Self-Healing-Embedded-System/tree/challenge/results",
+    "docs": "https://github.com/harie01/Self-Healing-Embedded-System/tree/challenge/docs"
+  }
+}

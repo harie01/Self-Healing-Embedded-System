@@ -1,0 +1,114 @@
+{
+  "schema_version": "1.0.0",
+  "evidence_classification": {
+    "host_unit_tests": "software-test",
+    "c_engine_fault_campaign": "host-compiled-c-engine-via-ffi",
+    "virtual_spi_hil": "stateful-software-device-model",
+    "arm_target_build": "cross-compilation-and-link-validation",
+    "kicad_erc_drc": "cad-rule-check",
+    "physical_hardware": "not-tested"
+  },
+  "latest_fault_campaign": {
+    "total_cases": 4940,
+    "categories": [
+      {
+        "name": "SECDED single-bit positions across 32 words",
+        "cases": 2304
+      },
+      {
+        "name": "All two-bit position pairs in 72-bit SECDED codeword",
+        "cases": 2556
+      },
+      {
+        "name": "Persistent single-bit stuck-at positions, both polarities",
+        "cases": 64
+      },
+      {
+        "name": "Persistent double-bit stuck-at",
+        "cases": 1
+      },
+      {
+        "name": "Power-cut mutation boundaries",
+        "cases": 15
+      }
+    ],
+    "execution": "Host-compiled actual C engine through FFI",
+    "physical_hardware": false,
+    "interpretation": "Test-case coverage count, not a field reliability percentage."
+  },
+  "power_budget": {
+    "status": "INCOMPLETE",
+    "known_load_peak_subtotal_current_mA": 29.544547,
+    "known_load_peak_subtotal_power_W": 0.106360369,
+    "complete_node_compliance": "not-established",
+    "physical_measurements": "not-performed",
+    "pass_claim_permitted": false
+  },
+  "hardware_release": {
+    "revision": "Rev B2-J",
+    "erc": {
+      "errors": 0,
+      "warnings": 0
+    },
+    "drc": {
+      "violations": 0,
+      "unconnected_pads": 0,
+      "footprint_errors": 0
+    },
+    "nucleo_pin_map": {
+      "passed": 16,
+      "total": 16
+    },
+    "fabrication_signoff": "pending",
+    "assembly": "not-performed",
+    "electrical_bringup": "not-performed"
+  },
+  "known_failure_domains": [
+    {
+      "domain": "MCU",
+      "capabilities_lost": 6,
+      "total_capabilities": 6
+    },
+    {
+      "domain": "shared 3.3V rail",
+      "capabilities_lost": 6,
+      "total_capabilities": 6
+    },
+    {
+      "domain": "SPI bus",
+      "capabilities_lost": 4,
+      "total_capabilities": 6
+    },
+    {
+      "domain": "NOR die",
+      "capabilities_lost": 3,
+      "total_capabilities": 6
+    },
+    {
+      "domain": "FRAM die",
+      "capabilities_lost": 2,
+      "total_capabilities": 6
+    },
+    {
+      "domain": "supervisor",
+      "capabilities_lost": 1,
+      "total_capabilities": 6
+    },
+    {
+      "domain": "UART path",
+      "capabilities_lost": 1,
+      "total_capabilities": 6
+    }
+  ],
+  "common_mode_risks": [
+    "Three logical journal replicas share one physical FRAM device.",
+    "Active, backup and Golden Core images share one physical NOR device.",
+    "MCU, 3.3 V rail and SPI bus remain shared single points of failure."
+  ],
+  "source_files": {
+    "fault_campaign": "tools/engineering/run_fault_campaign.py",
+    "power_budget": "hardware/power_budget_rev_b2j.json",
+    "failure_domains": "tools/engineering/failure_domains.py",
+    "results_summary": "results/SUMMARY.md"
+  }
+}
