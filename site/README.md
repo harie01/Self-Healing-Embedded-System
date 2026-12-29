@@ -1,5 +1,5 @@
-# AegisMem project site
+# Legacy static project page
 
-Static project page. No JavaScript framework, package installation or build step is required.
+This folder contains the earlier static HTML showcase and is retained for historical reference. It predates the current Rev B2-J carrier and must not be treated as the live project console.
 
-For Vercel, set the project root directory to site and use no build command. The page reads board renders and plots from the challenge branch raw GitHub URLs. Publish the site only after the corresponding source assets are present on that branch.
+Use the React + TypeScript engineering console in [../web/](../web/README.md). For Vercel, set the project Root Directory to `web`, the install command to `npm install`, the build command to `npm run build`, and the output directory to `dist`. Deploy the `challenge` branch.
