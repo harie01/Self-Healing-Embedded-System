@@ -8,6 +8,7 @@
 	)
 	(paper "A4")
 	(title_block
+		(title "AegisMem")
 		(rev "B2-J")
 	)
 	(layers
@@ -5960,14 +5961,14 @@
 			)
 		)
 	)
-	(gr_text "AEGISMEM NUCLEO-L432KC CARRIER REV B2-J"
+	(gr_text "AEGISMEM"
 		(at 31 2.2 0)
 		(layer "F.SilkS")
 		(uuid "04675635-c3fe-457b-b0e9-b9003e2a2afd")
 		(effects
 			(font
-				(size 1.05 1.05)
-				(thickness 0.15)
+				(size 1.5 1.5)
+				(thickness 0.20)
 			)
 		)
 	)
