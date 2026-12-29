@@ -42,6 +42,7 @@ FW_DRIVER_SRCS = [
     "firmware/src/w25q16jv.c",
     "firmware/src/mb85rs64v.c",
     "firmware/src/watchdog.c",
+    "firmware/src/health_policy.c",
     "firmware/src/uart_diag.c",
     "firmware/src/env_monitor.c",
     "firmware/src/aegismem_phys_hal.c",
