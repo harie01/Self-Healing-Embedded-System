@@ -24,6 +24,7 @@ static bool check_power_cut(aegis_sim_hal_t *hal) {
         if (hal->power_cut_countdown == 0) {
             hal->power_cut_countdown = -1;
             hal->power_cuts_triggered++;
+            hal->power_cuts_total++;
             return true;
         }
     }
@@ -204,6 +205,15 @@ void aegis_hal_arm_power_cut(aegis_sim_hal_t *hal, int32_t ops_until_cut) {
         return;
     }
     hal->power_cut_countdown = ops_until_cut;
+    hal->power_cut_survive_reset = false;
+}
+
+void aegis_hal_arm_power_cut_after_reset(aegis_sim_hal_t *hal, int32_t ops_until_cut) {
+    if (hal == NULL) {
+        return;
+    }
+    hal->power_cut_countdown = ops_until_cut;
+    hal->power_cut_survive_reset = true;
 }
 
 /* ---- Backend-neutral storage adapter (Package A) ---- */
@@ -284,8 +294,13 @@ static void sim_add_time_us(void *ctx, uint64_t delta_us) {
 static void sim_reset_runtime(void *ctx) {
     aegis_sim_hal_t *hal = (aegis_sim_hal_t *)ctx;
     if (hal != NULL) {
-        hal->power_cut_countdown = -1;
+        if (!hal->power_cut_survive_reset) {
+            hal->power_cut_countdown = -1;
+        }
+        /* A survive-reset arm applies to exactly this reset, not later boots. */
+        hal->power_cut_survive_reset = false;
         hal->power_cuts_triggered = 0U;
+        /* power_cuts_total intentionally survives to make reboot-phase cuts observable. */
         hal->sim_time_us = 0U;
     }
 }

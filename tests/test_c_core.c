@@ -512,10 +512,160 @@ static void test_journal_seq_num_wraparound(void) {
     ASSERT_TRUE(eng.map.seq_num == 0xFFFFFFFFU, "old quorum wins after interrupted wrap commit");
 
     eng.map.sys_state = SYS_DEGRADED;
-    ASSERT_TRUE(aegis_journal_commit(&eng.hal, &eng.map) == AEGIS_OK, "complete generation wrap commit");
-    ASSERT_TRUE(eng.map.seq_num == 0U, "generation must wrap to zero");
-    ASSERT_TRUE(aegis_engine_boot_recover(&eng) == AEGIS_OK, "boot wrapped generation");
-    ASSERT_TRUE(eng.map.seq_num == 0U, "serial arithmetic must select wrapped generation");
+    ASSERT_TRUE(aegis_journal_commit(&eng.hal, &eng.map) == AEGIS_OK, "complete generation after interrupted wrap commit");
+    ASSERT_TRUE(eng.map.seq_num == 1U, "orphaned generation zero must not be reused");
+    ASSERT_TRUE(aegis_engine_boot_recover(&eng) == AEGIS_OK, "boot generation after wrap");
+    ASSERT_TRUE(eng.map.seq_num == 1U, "serial arithmetic must select generation one");
+}
+
+static void test_journal_sequence_not_reused_after_repeated_torn_commits(void) {
+    for (int32_t a = 1; a <= 3; ++a) {
+        for (int32_t b = 1; b <= 3; ++b) {
+            aegis_engine_t eng;
+            aegis_fault_map_t loaded;
+            ASSERT_TRUE(aegis_engine_init(&eng, AEGIS_MODE_AEGISMEM, 100000U) == AEGIS_OK, "init");
+            uint32_t initial = eng.map.seq_num;
+            eng.map.sys_state = SYS_DEGRADED;
+            eng.map.fail_count[15] = 1U;
+            aegis_hal_arm_power_cut(&eng.hal, a);
+            ASSERT_TRUE(aegis_journal_commit(&eng.hal, &eng.map) == AEGIS_ERR_POWER_CUT, "first torn commit");
+            ASSERT_TRUE(eng.hal.power_cuts_total == 1U, "first cut fired");
+            ASSERT_TRUE(aegis_engine_boot_recover(&eng) == AEGIS_OK, "reboot after first cut");
+            eng.map.sys_state = SYS_DEGRADED;
+            eng.map.fail_count[15] = 2U;
+            aegis_hal_arm_power_cut(&eng.hal, b);
+            ASSERT_TRUE(aegis_journal_commit(&eng.hal, &eng.map) == AEGIS_ERR_POWER_CUT, "second torn commit");
+            ASSERT_TRUE(eng.hal.power_cuts_total == 2U, "second cut fired");
+            aegis_err_t second_boot_rc = aegis_engine_boot_recover(&eng);
+            if (second_boot_rc != AEGIS_OK) {
+                fprintf(stderr, "journal regression a=%ld b=%ld boot_rc=%d total=%lu\\n",
+                        (long)a, (long)b, (int)second_boot_rc,
+                        (unsigned long)eng.hal.power_cuts_total);
+                for (uint8_t slot = 0U; slot < AEGIS_FRAM_SLOTS; ++slot) {
+                    aegis_fault_map_t slot_map;
+                    aegis_err_t slot_rc = aegis_journal_decode_wire(eng.hal.fram_slots[slot].raw,
+                                                                     &slot_map);
+                    fprintf(stderr, "slot=%u init=%u decode=%d seq=%lu state=%u fail15=%u\\n",
+                            (unsigned)slot, (unsigned)eng.hal.fram_slots[slot].initialized,
+                            (int)slot_rc, (unsigned long)slot_map.seq_num,
+                            (unsigned)slot_map.sys_state, (unsigned)slot_map.fail_count[15]);
+                }
+            }
+            ASSERT_TRUE(second_boot_rc == AEGIS_OK, "reboot after second cut");
+            ASSERT_TRUE(aegis_journal_load(&eng.hal, &loaded, NULL) == AEGIS_OK, "quorum survives two cuts");
+            eng.map.sys_state = SYS_DEGRADED;
+            eng.map.fail_count[15] = 3U;
+            ASSERT_TRUE(aegis_journal_commit(&eng.hal, &eng.map) == AEGIS_OK, "third commit succeeds");
+            uint32_t expected_sequence;
+            if (a == 1) {
+                expected_sequence = initial + 1U + ((b >= 2) ? 1U : 0U);
+            } else if (a == 2) {
+                /* The single orphan is overwritten during the one-write quorum heal. */
+                expected_sequence = initial + 1U + ((b >= 3) ? 2U : 0U);
+            } else {
+                /* The first commit already has quorum; the heal only restores replica three. */
+                expected_sequence = initial + 2U + ((b >= 3) ? 1U : 0U);
+            }
+            if (eng.map.seq_num != expected_sequence) {
+                fprintf(stderr, "sequence accounting a=%ld b=%ld initial=%lu actual=%lu expected=%lu\\n",
+                        (long)a, (long)b, (unsigned long)initial,
+                        (unsigned long)eng.map.seq_num, (unsigned long)expected_sequence);
+            }
+            ASSERT_TRUE(eng.map.seq_num == expected_sequence, "orphan generations are consumed, not reused");
+            ASSERT_TRUE(aegis_engine_boot_recover(&eng) == AEGIS_OK, "final reboot");
+            ASSERT_TRUE(eng.map.seq_num == expected_sequence && eng.map.sys_state == SYS_DEGRADED,
+                        "latest committed record is authoritative");
+        }
+    }
+}
+
+static void test_power_cut_recovery_data_integrity_campaign(void) {
+    uint32_t first_boundaries = 0U, boot_boundaries = 0U, cases = 0U;
+    for (int32_t first_cut = 1; first_cut <= 32; ++first_cut) {
+        bool first_fired = false;
+        for (int32_t boot_cut = 1; boot_cut <= 32; ++boot_cut) {
+            aegis_sim_hal_t nvm;
+            aegis_engine_t first, rebooted;
+            aegis_telemetry_pkt_t pkt;
+            aegis_fault_map_t durable;
+            aegis_ecc_word_t reference[AEGIS_BLOCK_WORDS], source_snapshot[AEGIS_BLOCK_WORDS];
+            uint8_t source, backup;
+            uint32_t reference_crc, source_crc, source_erases;
+            ASSERT_TRUE(aegis_engine_factory_init_with_hal(&first, AEGIS_MODE_AEGISMEM, &nvm, 100000U) == AEGIS_OK,
+                        "factory provision");
+            source = first.map.tasks[0].active_block;
+            backup = first.map.tasks[0].backup_block;
+            memcpy(reference, nvm.blocks[backup].words, sizeof(reference));
+            reference_crc = nvm.blocks[backup].stored_crc32c;
+            ASSERT_TRUE(aegis_hal_inject_stuck_at(&nvm, source, 0U, UINT64_MAX, 0ULL) == AEGIS_OK,
+                        "damage active block");
+            memcpy(source_snapshot, nvm.blocks[source].words, sizeof(source_snapshot));
+            source_crc = nvm.blocks[source].stored_crc32c;
+            source_erases = nvm.blocks[source].erase_count;
+            aegis_hal_arm_power_cut(&nvm, first_cut);
+            (void)aegis_engine_tick(&first, &pkt);
+            if (nvm.power_cuts_total == 0U) break;
+            first_fired = true;
+            ASSERT_TRUE(nvm.power_cuts_total == 1U, "first cut really fired");
+            ASSERT_TRUE(aegis_journal_load(&nvm, &durable, NULL) == AEGIS_OK, "first-cut quorum");
+            if (durable.tasks[0].active_block == source) {
+                ASSERT_TRUE(memcmp(nvm.blocks[source].words, source_snapshot, sizeof(source_snapshot)) == 0 &&
+                            nvm.blocks[source].stored_crc32c == source_crc &&
+                            nvm.blocks[source].erase_count == source_erases,
+                            "old authoritative source is preserved before publication");
+            } else {
+                uint8_t published = durable.tasks[0].active_block;
+                ASSERT_TRUE(memcmp(nvm.blocks[published].words, reference, sizeof(reference)) == 0 &&
+                            nvm.blocks[published].stored_crc32c == reference_crc,
+                            "published destination is verified");
+            }
+            uint32_t before = nvm.power_cuts_total;
+            aegis_hal_arm_power_cut_after_reset(&nvm, boot_cut);
+            aegis_err_t rc = aegis_engine_cold_boot(&rebooted, AEGIS_MODE_AEGISMEM, &nvm);
+            bool boot_fired = nvm.power_cuts_total > before;
+            ++cases;
+            if (boot_fired) {
+                ++boot_boundaries;
+                ASSERT_TRUE(rc == AEGIS_ERR_POWER_CUT, "boot cut status");
+                aegis_err_t quorum_rc = aegis_journal_load(&nvm, &durable, NULL);
+                if (quorum_rc != AEGIS_OK) {
+                    fprintf(stderr, "  diagnostic first_cut=%ld boot_cut=%ld boot_rc=%d total_cuts=%lu\\n",
+                           (long)first_cut, (long)boot_cut, (int)rc,
+                           (unsigned long)nvm.power_cuts_total);
+                    for (uint8_t slot = 0U; slot < AEGIS_FRAM_SLOTS; ++slot) {
+                        aegis_fault_map_t slot_map;
+                        aegis_err_t slot_rc = aegis_journal_decode_wire(nvm.fram_slots[slot].raw,
+                                                                         &slot_map);
+                        fprintf(stderr, "  slot=%u initialized=%u decode=%d seq=%lu state=%u\\n",
+                               (unsigned)slot, (unsigned)nvm.fram_slots[slot].initialized,
+                               (int)slot_rc, (unsigned long)slot_map.seq_num,
+                               (unsigned)slot_map.sys_state);
+                    }
+                }
+                ASSERT_TRUE(quorum_rc == AEGIS_OK, "second-cut quorum");
+                rc = aegis_engine_cold_boot(&rebooted, AEGIS_MODE_AEGISMEM, &nvm);
+            } else {
+                /* A countdown beyond boot's mutation count must not spill into settle ticks. */
+                aegis_hal_arm_power_cut(&nvm, -1);
+            }
+            if (rc == AEGIS_ERR_RECOVERY_PENDING) rc = tick_until_quiescent(&rebooted, &pkt);
+            ASSERT_TRUE(rc == AEGIS_OK, "recovery settles");
+            uint8_t active = rebooted.map.tasks[0].active_block;
+            ASSERT_TRUE(active != source, "replacement mapping published");
+            ASSERT_TRUE(memcmp(nvm.blocks[active].words, reference, sizeof(reference)) == 0 &&
+                        nvm.blocks[active].stored_crc32c == reference_crc,
+                        "post-reboot authoritative data equals trusted backup");
+            ASSERT_TRUE(aegis_engine_check_invariants(&rebooted) == AEGIS_OK, "mapping invariants");
+            ASSERT_TRUE(aegis_is_telemetry_alive(&rebooted), "telemetry alive");
+            if (!boot_fired) break;
+        }
+        if (!first_fired) break;
+        ++first_boundaries;
+    }
+    ASSERT_TRUE(first_boundaries > 0U, "first-cut sweep exercised");
+    ASSERT_TRUE(boot_boundaries > 0U, "boot-phase cut sweep exercised");
+    printf("  data-safe power-cut campaign: %u first boundaries, %u boot interruptions, %u cases\n",
+           first_boundaries, boot_boundaries, cases);
 }
 
 static void test_journal_uninitialized_padding_normalized(void) {
@@ -997,6 +1147,7 @@ int main(void) {
     RUN_TEST(test_hamming7264_double_bit_detection);
     RUN_TEST(test_tmr_journal_requires_two_replica_quorum);
     RUN_TEST(test_journal_power_cut_preserves_old_quorum);
+    RUN_TEST(test_journal_sequence_not_reused_after_repeated_torn_commits);
     RUN_TEST(test_journal_refuses_to_reinitialize_corrupt_nonblank_media);
     RUN_TEST(test_journal_rejects_overlapping_task_mappings);
     RUN_TEST(test_fault_recovery_uses_verified_persistent_backup);
@@ -1005,6 +1156,7 @@ int main(void) {
     RUN_TEST(test_secretly_dead_spare_rejected_safely);
     RUN_TEST(test_nor_page_program_interruption_boundaries);
     RUN_TEST(test_power_cut_anti_bricking_at_every_step);
+    RUN_TEST(test_power_cut_recovery_data_integrity_campaign);
     RUN_TEST(test_cold_boot_resumes_relocation_from_persistent_nvm);
     RUN_TEST(test_optional_task_loss_sheds_without_bricking);
     RUN_TEST(test_cascading_exhaustion_fails_closed_not_golden);

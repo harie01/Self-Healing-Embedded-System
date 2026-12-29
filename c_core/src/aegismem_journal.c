@@ -190,6 +190,58 @@ static int compare_generation(uint32_t a, uint32_t b) {
     return (delta < 0x80000000U) ? 1 : -1;
 }
 
+/*
+ * read_replica() has already selected the newest valid slot in each replica.
+ * The global newest among those three is therefore the newest valid record in
+ * all six physical slots, without issuing a second FRAM read sweep.
+ */
+static aegis_err_t find_newest_valid_generation(
+        const journal_replica_t replicas[AEGIS_TMR_COPIES],
+        const bool any_valid[AEGIS_TMR_COPIES],
+        uint32_t *out_sequence) {
+    int newest = -1;
+
+    if (replicas == NULL || any_valid == NULL || out_sequence == NULL) {
+        return AEGIS_ERR_INVALID_ARG;
+    }
+
+    for (uint8_t i = 0U; i < AEGIS_TMR_COPIES; ++i) {
+        if (any_valid[i] && !replicas[i].valid) {
+            return AEGIS_ERR_JOURNAL_CORRUPT;
+        }
+        if (!replicas[i].valid) {
+            continue;
+        }
+        bool dominates_all = true;
+        for (uint8_t j = 0U; j < AEGIS_TMR_COPIES; ++j) {
+            if (!replicas[j].valid) {
+                continue;
+            }
+            int order = compare_generation(replicas[i].map.seq_num,
+                                           replicas[j].map.seq_num);
+            if (order == 2) {
+                return AEGIS_ERR_JOURNAL_CORRUPT;
+            }
+            if (order == -1) {
+                dominates_all = false;
+            }
+        }
+        if (dominates_all) {
+            if (newest >= 0 &&
+                replicas[(uint8_t)newest].map.seq_num != replicas[i].map.seq_num) {
+                return AEGIS_ERR_JOURNAL_CORRUPT;
+            }
+            newest = (int)i;
+        }
+    }
+
+    if (newest < 0) {
+        return AEGIS_ERR_JOURNAL_CORRUPT;
+    }
+    *out_sequence = replicas[(uint8_t)newest].map.seq_num;
+    return AEGIS_OK;
+}
+
 static uint8_t replica_slot(uint8_t replica, uint8_t slot_in_replica) {
     return (uint8_t)(replica * AEGIS_JOURNAL_SLOTS_PER_REPLICA + slot_in_replica);
 }
@@ -281,17 +333,25 @@ static void read_replica(const aegis_storage_t *storage, uint8_t replica,
     }
 }
 
-aegis_err_t aegis_journal_load_storage(const aegis_storage_t *storage,
-                                       aegis_fault_map_t *out_map,
-                                       uint32_t *healed_slots) {
-    if (storage == NULL || storage->ops == NULL || storage->ops->journal_read == NULL || out_map == NULL) {
+static aegis_err_t load_storage_internal(
+        const aegis_storage_t *storage,
+        aegis_fault_map_t *out_map,
+        uint32_t *healed_slots,
+        journal_replica_t out_replicas[AEGIS_TMR_COPIES],
+        bool out_any_valid[AEGIS_TMR_COPIES]) {
+    if (storage == NULL || storage->ops == NULL ||
+        storage->ops->journal_read == NULL || out_map == NULL) {
         return AEGIS_ERR_INVALID_ARG;
     }
 
     journal_replica_t replicas[AEGIS_TMR_COPIES];
-    bool any_valid = false;
+    bool any_valid[AEGIS_TMR_COPIES] = { false, false, false };
+    if (healed_slots != NULL) {
+        *healed_slots = 0U;
+    }
+
     for (uint8_t r = 0U; r < AEGIS_TMR_COPIES; ++r) {
-        read_replica(storage, r, &replicas[r], &any_valid);
+        read_replica(storage, r, &replicas[r], &any_valid[r]);
     }
 
     int winner = -1;
@@ -306,7 +366,8 @@ aegis_err_t aegis_journal_load_storage(const aegis_storage_t *storage,
             }
         }
         if (votes >= 2U) {
-            if (winner >= 0 && !maps_equal(&replicas[(uint8_t)winner].map, &replicas[i].map)) {
+            if (winner >= 0 &&
+                !maps_equal(&replicas[(uint8_t)winner].map, &replicas[i].map)) {
                 return AEGIS_ERR_JOURNAL_CORRUPT;
             }
             winner = (int)i;
@@ -314,28 +375,80 @@ aegis_err_t aegis_journal_load_storage(const aegis_storage_t *storage,
     }
 
     if (winner < 0) {
-        (void)any_valid;
-        if (healed_slots != NULL) {
-            *healed_slots = 0U;
-        }
         return AEGIS_ERR_JOURNAL_CORRUPT;
     }
 
     *out_map = replicas[(uint8_t)winner].map;
-    if (healed_slots != NULL) {
-        *healed_slots = 0U;
+    if (out_replicas != NULL && out_any_valid != NULL) {
+        for (uint8_t r = 0U; r < AEGIS_TMR_COPIES; ++r) {
+            out_replicas[r] = replicas[r];
+            out_any_valid[r] = any_valid[r];
+        }
     }
     return AEGIS_OK;
 }
 
-static int choose_inactive_slot(const aegis_storage_t *storage, uint8_t replica) {
-    journal_replica_t current;
-    bool any_valid = false;
-    read_replica(storage, replica, &current, &any_valid);
-    if (!current.valid) {
-        return any_valid ? -1 : 0;
+aegis_err_t aegis_journal_load_storage(const aegis_storage_t *storage,
+                                       aegis_fault_map_t *out_map,
+                                       uint32_t *healed_slots) {
+    return load_storage_internal(storage, out_map, healed_slots, NULL, NULL);
+}
+
+/*
+ * Restore one physical replica to the current quorum record before publishing
+ * a new generation. A newer unquorate record is replaced in its slot; a lagging
+ * replica is updated in its inactive slot. The current two-vote quorum is thus
+ * retained if this repair is interrupted.
+ */
+static aegis_err_t heal_replica_to_map(const aegis_storage_t *storage,
+                                       uint8_t replica,
+                                       journal_replica_t *state,
+                                       bool any_valid,
+                                       const aegis_fault_map_t *committed,
+                                       const uint8_t committed_wire[AEGIS_JOURNAL_WIRE_BYTES]) {
+    int target;
+    uint8_t physical_slot;
+    uint8_t verify[AEGIS_JOURNAL_WIRE_BYTES];
+    aegis_fault_map_t decoded;
+
+    if (state->valid && maps_equal(&state->map, committed)) {
+        return AEGIS_OK;
     }
-    return (int)(1U - current.slot);
+    if (!state->valid) {
+        if (any_valid) {
+            return AEGIS_ERR_JOURNAL_CORRUPT;
+        }
+        target = 0;
+    } else {
+        int order = compare_generation(state->map.seq_num, committed->seq_num);
+        if (order == 2) {
+            return AEGIS_ERR_JOURNAL_CORRUPT;
+        }
+        target = (order >= 0) ? (int)state->slot : (int)(1U - state->slot);
+    }
+
+    physical_slot = replica_slot(replica, (uint8_t)target);
+    aegis_err_t write_err = storage->ops->journal_write(storage->ctx, physical_slot,
+                                                         committed_wire,
+                                                         AEGIS_JOURNAL_WIRE_BYTES);
+    if (write_err != AEGIS_OK) {
+        return write_err;
+    }
+
+    aegis_err_t read_err = storage->ops->journal_read(storage->ctx, physical_slot,
+                                                       verify, sizeof(verify));
+    if (read_err != AEGIS_OK || memcmp(committed_wire, verify, sizeof(verify)) != 0) {
+        return AEGIS_ERR_WRITE_VERIFY_FAIL;
+    }
+    if (aegis_journal_decode_wire(verify, &decoded) != AEGIS_OK ||
+        !maps_equal(&decoded, committed)) {
+        return AEGIS_ERR_WRITE_VERIFY_FAIL;
+    }
+
+    state->valid = true;
+    state->slot = (uint8_t)target;
+    state->map = *committed;
+    return AEGIS_OK;
 }
 
 aegis_err_t aegis_journal_commit_storage(const aegis_storage_t *storage,
@@ -347,12 +460,40 @@ aegis_err_t aegis_journal_commit_storage(const aegis_storage_t *storage,
     }
 
     aegis_fault_map_t current;
-    aegis_err_t load_err = aegis_journal_load_storage(storage, &current, NULL);
+    journal_replica_t replicas[AEGIS_TMR_COPIES];
+    bool replica_any_valid[AEGIS_TMR_COPIES] = { false, false, false };
+    aegis_err_t load_err = load_storage_internal(storage, &current, NULL,
+                                                   replicas, replica_any_valid);
     bool blank = true;
 
     if (load_err == AEGIS_OK) {
-        map->seq_num = current.seq_num + 1U;
+        uint32_t newest_sequence = 0U;
+        uint8_t committed_wire[AEGIS_JOURNAL_WIRE_BYTES];
+        aegis_err_t scan_err = find_newest_valid_generation(replicas,
+                                                             replica_any_valid,
+                                                             &newest_sequence);
+        if (scan_err != AEGIS_OK) {
+            return scan_err;
+        }
+        aegis_err_t encode_current = aegis_journal_encode_wire(&current, committed_wire);
+        if (encode_current != AEGIS_OK) {
+            return encode_current;
+        }
+        /* Heal only divergent replicas; the normal steady-state path adds no FRAM writes. */
+        for (uint8_t replica = 0U; replica < AEGIS_TMR_COPIES; ++replica) {
+            aegis_err_t heal_err = heal_replica_to_map(storage, replica,
+                                                        &replicas[replica],
+                                                        replica_any_valid[replica],
+                                                        &current, committed_wire);
+            if (heal_err != AEGIS_OK) {
+                return heal_err;
+            }
+        }
+        map->seq_num = newest_sequence + 1U;
     } else {
+        if (load_err != AEGIS_ERR_JOURNAL_CORRUPT) {
+            return load_err;
+        }
         for (uint8_t slot = 0U; slot < AEGIS_FRAM_SLOTS; ++slot) {
             if (storage->ops->journal_slot_is_blank != NULL) {
                 bool is_blank = false;
@@ -399,12 +540,9 @@ aegis_err_t aegis_journal_commit_storage(const aegis_storage_t *storage,
     aegis_err_t last_error = AEGIS_ERR_JOURNAL_CORRUPT;
 
     for (uint8_t replica = 0U; replica < AEGIS_TMR_COPIES; ++replica) {
-        int target = choose_inactive_slot(storage, replica);
-        if (target < 0) {
-            last_error = AEGIS_ERR_JOURNAL_CORRUPT;
-            continue;
-        }
-
+        int target = (load_err == AEGIS_OK)
+                         ? (int)(1U - replicas[replica].slot)
+                         : 0;
         uint8_t physical_slot = replica_slot(replica, (uint8_t)target);
         aegis_err_t err = storage->ops->journal_write(storage->ctx, physical_slot, wire, sizeof(wire));
         if (err == AEGIS_OK) {

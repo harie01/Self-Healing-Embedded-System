@@ -48,7 +48,9 @@ typedef struct {
     aegis_sim_fram_slot_t fram_slots[AEGIS_FRAM_SLOTS];
     /* Power-cut fault injection: >0 decrements on each write/erase; at 0 triggers torn write */
     int32_t               power_cut_countdown;
-    uint32_t              power_cuts_triggered;
+    uint32_t              power_cuts_triggered; /* Current runtime; reset on simulated reboot. */
+    uint32_t              power_cuts_total;     /* Monotonic across simulated reboots. */
+    bool                  power_cut_survive_reset;
     uint64_t              sim_time_us;
 } aegis_sim_hal_t;
 
@@ -72,6 +74,8 @@ aegis_err_t aegis_hal_inject_transient_flip(aegis_sim_hal_t *hal, uint8_t block_
                                             uint64_t data_flip_mask, uint8_t ecc_flip_mask);
 aegis_err_t aegis_hal_inject_fram_corrupt(aegis_sim_hal_t *hal, uint8_t slot, size_t byte_offset, uint8_t xor_mask);
 void        aegis_hal_arm_power_cut(aegis_sim_hal_t *hal, int32_t ops_until_cut);
+/* Arm a cut that survives the next simulated reset and fires during boot recovery. */
+void        aegis_hal_arm_power_cut_after_reset(aegis_sim_hal_t *hal, int32_t ops_until_cut);
 
 /* Bind the simulator HAL to the backend-neutral storage interface (Package A). */
 void        aegis_sim_hal_bind_storage(aegis_sim_hal_t *hal, aegis_storage_t *out_storage);

@@ -212,3 +212,13 @@ Findings and status:
 
 Current test status: C engine 30/30 (strict `-Werror`), health policy checks pass, firmware driver
 tests 6/6, ARM build 12,092 B text / 28 B BSS, Python 51/51, M2 reproduction pass.
+
+## 9. 2026-12-29 M2 artifact-provenance correction
+
+The historical table in section 1 records hashes of regenerated campaign output. The current
+tracked 1,800-trial and 900-trial CSVs have different byte hashes. The supplied prior-session
+comparison reports zero parsed-row differences for the 1,800-trial output, but the archived DLL
+and original byte stream are not present in this checkout, so the exact serialization difference
+cannot be established here. The 900-trial semantic comparison remains unverified. See
+docs/audit/m2-artifact-provenance-2026-12-29.md; do not treat the old byte-identical claim as
+re-verified until the archived binary and source artifacts are restored.
