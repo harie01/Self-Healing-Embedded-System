@@ -1,6 +1,6 @@
 ﻿#include "board_pins.h"
 #include "stm32l432_hal_if.h"
-#include "w25q16jv.h"
+#include "w25q16rv.h"
 #include "mb85rs64v.h"
 #include "aegismem_phys_hal.h"
 #include "aegismem_engine.h"

@@ -17,7 +17,7 @@ hw_status_t w25q16_init(w25q16_t *dev, const aegis_hw_ops_t *hw, uint8_t cs_port
     dev->cs_port = cs_port;
     dev->cs_bit = cs_bit;
     dev->page_prog_timeout_ms = 20U;      /* W25Q16RV tPP max = 2 ms; conservative timeout */
-    dev->sector_erase_timeout_ms = 600U;  /* W25Q16RV tSE max = 240 ms; conservative timeout */
+    dev->sector_erase_timeout_ms = 300U;  /* 240 ms datasheet max + 60 ms margin; below watchdog minimum */
     cs_high(dev);
 
     /* W25Q16RV specifies a 5 ms post-power-up write inhibit. The MCU may also
@@ -104,6 +104,10 @@ hw_status_t w25q16_write_enable(w25q16_t *dev) {
     if (!dev) {
         return HW_ERR_INVALID;
     }
+    st = w25q16_wait_ready(dev, dev->sector_erase_timeout_ms);
+    if (st != HW_OK) {
+        return st;
+    }
     cs_low(dev);
     st = dev->hw->spi_transfer(dev->hw->ctx, &cmd, NULL, 1U);
     cs_high(dev);
@@ -126,6 +130,10 @@ hw_status_t w25q16_read(w25q16_t *dev, uint32_t addr, uint8_t *out_buf, size_t l
     }
     if ((addr >= W25Q16_TOTAL_BYTES) || (len > (size_t)(W25Q16_TOTAL_BYTES - addr))) {
         return HW_ERR_INVALID;
+    }
+    st = w25q16_wait_ready(dev, dev->sector_erase_timeout_ms);
+    if (st != HW_OK) {
+        return st;
     }
     hdr[0] = W25Q16_CMD_READ_DATA;
     hdr[1] = (uint8_t)((addr >> 16) & 0xFFU);

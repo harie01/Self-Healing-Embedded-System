@@ -2,7 +2,7 @@
 #define AEGIS_W25Q16RV_H
 
 /*
- * 16-Mbit / 2-MiB Winbond SPI NOR command driver (W25Q16JV/RV compatible subset).
+ * 16-Mbit / 2-MiB Winbond SPI NOR command driver (W25Q16RV DTR standard-SPI command subset).
  *
  * NOTE: Watchdog servicing is deliberately NOT performed inside driver polling loops.
  * Only the top-level health supervisor may toggle WDI after a complete healthy cycle.
@@ -32,7 +32,7 @@
 #define W25Q16_SR1_WEL_MASK       0x02U
 
 #define W25Q16_JEDEC_MFG          0xEFU
-#define W25Q16_JEDEC_MEMTYPE      0x40U /* W25Q16JV and W25Q16RV 16-Mbit profile */
+#define W25Q16_JEDEC_MEMTYPE      0x40U /* W25Q16RV 16-Mbit profile */
 #define W25Q16_JEDEC_CAP          0x15U
 
 /* Selected MPN: W25Q16RVCNJM (RV DTR variant). This driver deliberately
@@ -58,4 +58,4 @@ hw_status_t w25q16_read(w25q16_t *dev, uint32_t addr, uint8_t *out_buf, size_t l
 hw_status_t w25q16_page_program(w25q16_t *dev, uint32_t addr, const uint8_t *data, size_t len);
 hw_status_t w25q16_sector_erase(w25q16_t *dev, uint32_t sector_addr);
 
-#endif /* AEGIS_W25Q16JV_H */
+#endif /* AEGIS_W25Q16RV_H */

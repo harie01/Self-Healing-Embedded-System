@@ -19,7 +19,7 @@ if not gcc:
 
 sources = [
     "tools/hil/virtual_board_hil.c",
-    "firmware/src/w25q16jv.c",
+    "firmware/src/w25q16rv.c",
     "firmware/src/mb85rs64v.c",
     "firmware/src/aegismem_phys_hal.c",
     "c_core/src/aegismem_ecc.c",

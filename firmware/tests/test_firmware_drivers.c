@@ -300,6 +300,8 @@ static void test_w25q16_wel_and_timeout(void) {
     hw = make_mock_ops(&m);
     TEST_CHECK(w25q16_init(&nor, &hw, BOARD_PIN_NOR_CS_PORT, BOARD_PIN_NOR_CS_BIT) == HW_OK, "init");
     TEST_CHECK(m.tick_ms >= W25Q16_TPUW_MIN_MS, "W25Q16 power-up write inhibit must elapse");
+    TEST_CHECK(m.nor_busy_polls_left == 0U, "init must wait for a pre-existing NOR operation");
+    TEST_CHECK(m.tick_ms >= W25Q16_TPUW_MIN_MS, "post-power-up write inhibit must elapse");
     TEST_CHECK(w25q16_read_jedec_id(&nor, id) == HW_OK, "read jedec");
     TEST_CHECK(w25q16_is_approved_jedec_id(id), "approved EF 40 15");
     TEST_CHECK(!w25q16_is_approved_jedec_id(unapproved), "reject unapproved EF 70 15");
