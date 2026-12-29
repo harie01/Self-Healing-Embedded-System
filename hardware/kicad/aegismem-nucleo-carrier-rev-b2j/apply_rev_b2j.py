@@ -89,8 +89,11 @@ for drawing in board.GetDrawings():
             drawing.SetText(drawing.GetText().replace("REV B2-I", "REV B2-J"))
         if drawing.GetText() == "TPS3828":
             drawing.SetPosition(pos(55.5, 24.5))
+        if drawing.GetText() == "AEGISMEM NUCLEO-L432KC CARRIER REV B2-J":
+            drawing.SetText("AEGISMEM")
 
 try:
+    board.GetTitleBlock().SetTitle("AegisMem")
     board.GetTitleBlock().SetRevision("B2-J")
 except Exception:
     pass
