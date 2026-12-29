@@ -795,6 +795,7 @@ int main(void) {
     RUN_TEST(test_journal_uninitialized_padding_normalized);
     RUN_TEST(test_both_active_and_backup_dead_simultaneously);
     RUN_TEST(test_golden_core_secded_scrub_and_unrecoverable_honesty);
+    RUN_TEST(test_reclaimed_block_is_not_erased_before_shed_commit);
     RUN_TEST(test_normal_recovery_relocates_without_fail_closed);
     RUN_TEST(test_critical_exhaustion_returns_explicit_status);
     RUN_TEST(test_fail_closed_preserves_backup_metadata_and_golden_integrity);
