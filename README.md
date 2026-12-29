@@ -191,7 +191,7 @@ This is virtual HIL, not electrical HIL. It cannot prove signal integrity, real 
 - [M2 report](results/m2/REPORT.md) · [summary](results/m2/summary.json) · [raw trials](results/m2/raw_trials.csv)
 - [M2 extended 1,800-trial report](results/m2/extended_1800/REPORT.md)
 - [M3 current-library summary](results/m3_current_library/summary.json) · [raw trials](results/m3_current_library/raw_trials.csv)
-- [M3 current-source campaign audit](docs/audit/m3-sequential-fault-campaign-2026-12-29.md) · [CI evidence bundle](https://github.com/harie01/Self-Healing-Embedded-System/actions/runs/52479465863/artifacts/18125579441)
+- [M3 current-source campaign audit](docs/audit/m3-sequential-fault-campaign-2026-12-29.md) · [M2 + M3 current-source evidence bundle](https://github.com/harie01/Self-Healing-Embedded-System/actions/runs/52480442959/artifacts/18127386759)
 - [Watchdog progress-gate audit](docs/audit/watchdog-progress-gate-2026-12-29.md)
 - [Performance and hardware-gate review](docs/audit/performance-optimization-and-hardware-gates-2026-12-29.md)
 - [Benchmark methodology](docs/research-benchmark-methodology.md)
@@ -203,11 +203,11 @@ Interpret each plot with its associated dataset and experiment notes. Older plot
 
 ### ARM build and stack analysis
 
-Latest target build: [CI run #52479465863](https://github.com/harie01/Self-Healing-Embedded-System/actions/runs/52479465863), commit `5667ae12fd52`. GNU Arm Embedded cross-build, linker/ELF checks, no-heap checks and reviewed static stack-chain analysis passed.
+Latest target build: [CI run #52480442959](https://github.com/harie01/Self-Healing-Embedded-System/actions/runs/52480442959), commit `d16f285063a7`. GNU Arm Embedded cross-build, linker/ELF checks, no-heap checks and reviewed static stack-chain analysis passed.
 
 - `aegis_engine_t`: 304 bytes (320-byte budget).
 - `aegis_fault_map_t`: 176 bytes (192-byte budget).
-- `.text`: 15,500 bytes; `.golden_core`: 80 bytes; `.data`: 0 bytes; `.bss`: 164 bytes.
+- `.text`: 15,580 bytes; `.golden_core`: 80 bytes; `.data`: 0 bytes; `.bss`: 164 bytes.
 - Main stack reservation: 8,192 bytes.
 - Conservative reviewed stack path: 3,996 bytes including SysTick and 104-byte FPU frame; 4,196 bytes remain within the reservation.
 - 102 compiler `.su` function records were analysed in this CI build.
@@ -226,11 +226,11 @@ See [stack analysis](results/stack-analysis/README.md) and [stack function CSV](
 
 ## Engineering acceptance snapshot — 2026-12-29
 
-- Current-source M3: 4,800 paired simulation trials, 100 per fault depth, 16 fault depths, three software architectures. AegisMem verified recovery in all trials through nine sequential faults; at ten or more it explicitly fail-closes. Zero silent corruption was observed in this campaign.
-- Current-source M3 provenance: compiled-library, source, harness and raw-dataset hashes verified by CI. See the linked audit and downloadable artifact.
-- Watchdog: software WDI policy is now progress-gated on meaningful persistent recovery-map changes. Physical TPS3828 timing remains unvalidated.
+- Current-source M2/M3: 1,800 complete-health-cycle M2 trials plus 4,800 paired sequential-fault M3 trials. All source/library/raw-data hashes verified; zero silent-corruption observations.
+- Sequential recovery: AegisMem verified task-0 recovery through nine faults in all M3 trials; at ten or more it explicitly fail-closes with telemetry retained.
+- Pre-erased spare fast path: verified blank NOR spares skip erase and erase-intent commits. M2 p95 fell about 40% in normal one-fault cases; erase-count delta fell from one to zero. M3 k=9 mean erase delta fell from nine to two.
+- Watchdog: software WDI policy is progress-gated on meaningful persistent recovery-map changes. Physical TPS3828 timing remains unvalidated.
 - Hardware: no independent physical NVM failure domains; no assembled-board power-cut or electrical HIL evidence; manufacturing approval remains open.
-- Performance: AegisMem is slower than the dual-bank software baseline for a single fault. The latency and journal/erase overhead are documented as optimisation targets, not hidden.
 
 ## Build and test
 

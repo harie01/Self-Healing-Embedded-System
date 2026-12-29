@@ -242,17 +242,21 @@ static void test_secretly_dead_spare_rejected_safely(void) {
     aegis_telemetry_pkt_t pkt;
     ASSERT_TRUE(aegis_engine_init(&eng, AEGIS_MODE_AEGISMEM, 100000U) == AEGIS_OK, "init");
 
-    /* Sabotage Blocks 9, 10, 11 (first free spares with 0 erases) AND Task 0 active block */
+    /* Sabotage three programmed/bit-faulted spares, one read-locked spare, and Task 0 active. */
     ASSERT_TRUE(aegis_hal_inject_stuck_at(&eng.hal, 9U, 0U, 0ULL, 0xFFFFULL) == AEGIS_OK, "bad spare 9");
     ASSERT_TRUE(aegis_hal_inject_stuck_at(&eng.hal, 10U, 0U, 0xFFFFULL, 0ULL) == AEGIS_OK, "bad spare 10");
     ASSERT_TRUE(aegis_hal_inject_stuck_at(&eng.hal, 11U, 0U, 0xFF00ULL, 0ULL) == AEGIS_OK, "bad spare 11");
+    eng.hal.blocks[12U].read_locked_fail = true; /* Read error must never be treated as erased. */
     ASSERT_TRUE(aegis_hal_inject_stuck_at(&eng.hal, 1U, 2U, 0xFFULL, 0ULL) == AEGIS_OK, "kill active 1");
 
     ASSERT_TRUE(tick_until_quiescent(&eng, &pkt) == AEGIS_OK, "tick");
     ASSERT_TRUE(eng.metrics.relocations_failed_bad_spare >= 3U, "expected >=3 bad spares rejected");
-    ASSERT_TRUE(eng.map.block_state[9] == BLOCK_DEAD && eng.map.block_state[10] == BLOCK_DEAD && eng.map.block_state[11] == BLOCK_DEAD,
-                "bad spares must be blacklisted");
-    ASSERT_TRUE(eng.map.tasks[0].active_block >= 12U, "should land on healthy spare >=12");
+    ASSERT_TRUE(eng.map.block_state[9] == BLOCK_DEAD && eng.map.block_state[10] == BLOCK_DEAD &&
+                eng.map.block_state[11] == BLOCK_DEAD && eng.map.block_state[12] == BLOCK_DEAD,
+                "bad and unreadable spares must be blacklisted");
+    ASSERT_TRUE(eng.map.erase_count[12U] == 0U && eng.hal.blocks[12U].erase_count == 0U,
+                "read failure must abort before erase or erase-intent accounting");
+    ASSERT_TRUE(eng.map.tasks[0].active_block >= 13U, "should land on healthy spare >=13");
     ASSERT_TRUE(aegis_is_telemetry_alive(&eng), "telemetry alive");
 }
 

@@ -20,7 +20,23 @@ CI run [52479465863](https://github.com/harie01/Self-Healing-Embedded-System/act
 
 At (k=10..16), AegisMem enters explicit fail-closed in 100% of current-source trials while telemetry remains available. It does not claim task-data recovery beyond the tested reserve capacity.
 
+The pre-erased spare fast path was applied between the previous current-source baseline (commit `5667ae12`) and the latest campaign (commit `d16f2850`). It reduced the one-fault M3 p95 from 134.895 ms to 79.191 ms (41.3%) and the nine-fault p95 from 1,232.343 ms to 847.215 ms (31.3%). At nine faults, mean erase delta fell from 9 to 2 and mean journal commits from 39 to 32.
+
 These are deterministic host-model timings, not measured MCU wall-clock latency. The M3 test injects sequential permanent stuck-at faults into the currently active block for task 0. It is not a random multi-task fault distribution or a physical reliability test.
+
+### Current-source M2 campaign after the fast path
+
+CI run [52480442959](https://github.com/harie01/Self-Healing-Embedded-System/actions/runs/52480442959) also ran 1,800 complete-health-cycle M2 trials (100 per scenario/architecture). All six scenarios completed across AegisMem, dual-bank and watchdog-only modes; the campaign recorded zero silent corruption and no exhausted recovery-pending cycles.
+
+| AegisMem scenario | p95 before | p95 after | Mean erase delta after | Mean journal commits after |
+|---|---:|---:|---:|---:|
+| Single-bit transient | 140.051 ms | 84.347 ms | 0 | 4 |
+| Double-bit transient | 140.020 ms | 84.318 ms | 0 | 4 |
+| Permanent stuck-at | 140.051 ms | 84.347 ms | 0 | 4 |
+| Bad first spare | 230.169 ms | 176.865 ms | 1 | 6 |
+| Two critical blocks | 272.635 ms | 161.227 ms | 0 | 7 |
+
+The active-and-backup-corrupt scenario remains an explicit unrecoverable outcome; it is not counted as successful recovery. The campaign is software simulation, not physical timing.
 
 ## 2. Hardware timing facts that constrain optimisation
 
@@ -33,18 +49,24 @@ The 250 ms main-loop delay is not a worst-case execution-time proof. The full in
 
 ## 3. Ranked performance opportunities
 
-### P1 — Skip unnecessary NOR erase on verified-erased spare blocks
+### P1 — Verified-erased spare fast path: implemented and benchmarked
 
-The current `write_and_verify_block()` path erases every candidate before programming it. A newly manufactured NOR spare is already in the erased all-1 state. A safe optimisation is to read the candidate first and skip erase only when every payload byte, ECC byte and stored CRC byte is exactly `0xFF`.
+The current `write_and_verify_block()` path now reads the destination first and skips erase only when every payload word, ECC byte and stored CRC byte is exactly `0xFF`. The simulator now models a fresh NOR die as erased (all ones), not zero-filled RAM.
 
-Safety conditions:
-1. A read error must abort the operation; it must never be interpreted as erased.
+Safety conditions implemented and tested:
+1. A read error aborts before erase and is quarantined; it is never interpreted as erased.
 2. A non-erased candidate still requires a quorum-committed erase intent before erase.
-3. A partially erased candidate after power loss must be treated as non-erased and fully erased again.
+3. A partially erased candidate after power loss is treated as non-erased and fully erased again.
 4. Destination readback and CRC/ECC verification remain mandatory before mapping commit.
-5. The simulator must initialise NOR cells to the physical erased state (`0xFF`), not zero-filled RAM.
+5. Tests cover fresh erased state, blank-spare relocation with no erase, programmed-spare power cut during erase, wear-out handling, and read-locked spare rejection.
 
-Expected effect: remove one 30 ms typical / 240 ms maximum erase and one erase-cycle increment when the selected spare is already blank. The additional blank-check read costs SPI time. This is a candidate optimisation, not yet implemented or benchmarked in this revision.
+Measured in the current-source M2 campaign (1,800 trials, 100 per scenario/architecture):
+- Normal one-fault p95 fell from 140.020–140.051 ms to 84.318–84.347 ms (about 39.8%).
+- Two-critical-block p95 fell from 272.635 ms to 161.227 ms (40.9%).
+- Normal one-fault erase-count delta fell from 1 to 0; mean journal commits fell from 5 to 4.
+- In the M3 (k=9) campaign, mean erase delta fell from 9 to 2 and model p95 fell from 1,232.343 ms to 847.215 ms.
+
+These are host-model measurements. The extra blank-check read adds SPI time; physical latency, actual erase skips and endurance benefit must still be confirmed on the assembled board.
 
 ### P2 — Increase SPI throughput with controlled clock profiles
 
