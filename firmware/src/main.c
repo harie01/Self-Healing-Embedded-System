@@ -108,6 +108,8 @@ int main(void) {
     for (;;) {
         bool healthy_cycle = false;
         if (engine_ok) {
+            /* Snapshot durable logical state before the bounded engine step. */
+            aegis_fault_map_t progress_before = eng.map;
             aegis_err_t tick_rc = aegis_engine_tick(&eng, &pkt);
             const aegis_fault_event_t *fault_event = aegis_engine_fault_event_get(&eng, 0U);
             if (fault_event != NULL && fault_event->sequence != last_fault_event_sequence) {
@@ -123,7 +125,8 @@ int main(void) {
                 tick_rc == AEGIS_ERR_RECOVERY_PENDING) {
                 (void)uart_diag_send_telemetry(&hw, &pkt);
             }
-            healthy_cycle = aegis_health_cycle_may_service_watchdog(tick_rc, eng.map.sys_state);
+            healthy_cycle = aegis_health_cycle_may_service_watchdog(
+                tick_rc, eng.map.sys_state, &progress_before, &eng.map);
         }
         /* Service WDI only when the health policy allows it (firmware/src/health_policy.c) */
         if (healthy_cycle) {
