@@ -4,13 +4,13 @@
 
 The `challenge` branch has a substantial, reproducible software and target-build foundation. It is **not** a physically validated prototype and cannot be described as fully ready for fabrication, field deployment or safety-critical use.
 
-This audit uses the source baseline `6ba4ab0095c5ca8480f685765842fa1bd8361aa13781b270c35616d43d2f9c90` plus the test-runner correction committed immediately before this audit document. The corrected CI run #139 completed successfully on source commit `6ba4ab0095c5ca8480f685765842fa1bd8361aa13781b270c35616d43d2f9c90`. It ran after the partial-pin-map classification fix. The later documentation-only commit is `618ab069f98088ccd9c701b6d16f3cebfa9e12a718a45c62bedd67027b654f77`.
+This audit uses the source baseline `6ba4ab0095c5ca8480f685765842fa1bd8361aa13781b270c35616d43d2f9c90` plus the test-runner correction committed immediately before this audit document. The corrected CI run #139 completed successfully on source commit `6ba4ab0095c5ca8480f685765842fa1bd8361aa13781b270c35616d43d2f9c90`. It ran after the partial-pin-map classification fix. Subsequent commits update the documentation and evidence ledger only.
 
 ## What was actually verified
 
 ### GitHub Actions run #139 (corrected runner)
 
-[Open run #139](https://github.com/harie01/Self-Healing-Embedded-System/actions/runs/52428936897)
+[Open run #139](https://github.com/harie01/Self-Healing-Embedded-System/actions/runs/52441490851)
 
 - Both jobs completed successfully: `validation` and `target-build`.
 - C99 core suite: 34/34 passed.
@@ -118,7 +118,7 @@ The contribution is the integration of established integrity and storage-managem
 |---|---|
 | Feasibility and innovation research | Documented; claims bounded |
 | GitHub research report | Committed in prior audit |
-| STM32L432 target compilation | Passed in CI run #136; post-fix branch CI must be checked |
+| STM32L432 target compilation | Passed in CI run #139 |
 | Firmware host-test profiles | Passed locally: 7/7 default and 8/8 NUCLEO |
 | Python regression | CI: 51 tests, 1 skip; local: 51 tests, 5 skips; discrepancy open |
 | Physical PCB assembly and bring-up | Not possible without hardware; remains open |

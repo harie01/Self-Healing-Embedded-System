@@ -19,7 +19,7 @@ This record is aligned to the Rev B2-J carrier and journal-v3 firmware. Earlier 
 | Release manifest | 27 files and SHA-256 hashes matched in local run | File-integrity check only |
 | Pin-map checker | Partial result now classified as SKIP by runner if netlist validation is unavailable | Full net-to-pad validation remains open |
 
-Latest completed CI evidence: [run #136](https://github.com/harie01/Self-Healing-Embedded-System/actions/runs/52428936897). The subsequent test-runner correction and documentation changes require their own completed CI run before a new release snapshot is accepted.
+Latest completed CI evidence: [run #139](https://github.com/harie01/Self-Healing-Embedded-System/actions/runs/52441490851). Both validation and target-build jobs passed; the corrected runner reports 12 passed, 0 failed and 1 skipped (full H-03 net-to-pad validation unavailable).
 
 ## Five-stage readiness
 

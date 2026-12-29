@@ -19,9 +19,9 @@ A result is marked passed only when the complete stated check ran and its result
 | V-08 | Model-driven virtual SPI board | 29 checks passed in local Windows validation; CI step passed | Virtual HIL | Real driver/adapter against stateful software devices; not electrical HIL |
 | V-09 | HIL runner interface | Mock self-test passed | Host mock | Not physical HIL |
 | V-10 | Rev B2-J release package | 27 release files, sizes and SHA-256 manifest matched in local validation | Reproducible artifact check | Does not validate electrical design or assembly |
-| V-11 | M2 FFI ABI smoke test | Two-trial smoke test passed in CI run #136 | Host ABI test | Not a reliability benchmark |
-| V-12 | M3 sequential campaign | Reproducible software campaign regenerated in CI run #136 | Simulation | Synthetic seeded faults, not field reliability |
-| V-13 | STM32L432KC ARM target build | Passed in CI run #136 using GNU Arm Embedded GCC 14.2.1 | Target cross-build | ELF/linker validation is not target execution |
+| V-11 | M2 FFI ABI smoke test | Two-trial smoke test passed in CI run #139 | Host ABI test | Not a reliability benchmark |
+| V-12 | M3 sequential campaign | Reproducible software campaign regenerated in CI run #139 | Simulation | Synthetic seeded faults, not field reliability |
+| V-13 | STM32L432KC ARM target build | Passed in CI run #139 using GNU Arm Embedded GCC 14.2.1 | Target cross-build | ELF/linker validation is not target execution |
 | V-14 | Target structure budgets | Engine 304/320 B; fault map 176/192 B | Static target analysis | Compiler/build-specific |
 | V-15 | Target ELF and stack | `.text` 12,468 B; `.bss` 28 B; 8,192-B stack reserved; conservative reviewed path 3,660 B; 4,532-B static margin | Static analysis | Runtime stack watermark and real interrupt behaviour remain unmeasured |
 | V-16 | Rev B2-J ERC/DRC | Earlier recorded audit: 0 ERC errors/warnings and 0 DRC violations/unconnected pads | CAD static check | Historical result; not rerun in the current Windows run or CI #136 |
