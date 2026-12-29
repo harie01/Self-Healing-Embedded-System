@@ -5,7 +5,7 @@
     (uuid "247f00df-a71b-4949-8fdd-d099d5f61269")
     (paper "A3")
     (title_block
-        (title "AegisMem NUCLEO-L432KC Carrier Rev B2-J")
+        (title "AegisMem")
         (date "2026-12-28")
         (rev "B2-J")
         (company "AegisMem")
