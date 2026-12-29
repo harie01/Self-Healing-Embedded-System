@@ -191,6 +191,9 @@ This is virtual HIL, not electrical HIL. It cannot prove signal integrity, real 
 - [M2 report](results/m2/REPORT.md) · [summary](results/m2/summary.json) · [raw trials](results/m2/raw_trials.csv)
 - [M2 extended 1,800-trial report](results/m2/extended_1800/REPORT.md)
 - [M3 current-library summary](results/m3_current_library/summary.json) · [raw trials](results/m3_current_library/raw_trials.csv)
+- [M3 current-source campaign audit](docs/audit/m3-sequential-fault-campaign-2026-12-29.md) · [CI evidence bundle](https://github.com/harie01/Self-Healing-Embedded-System/actions/runs/52479465863/artifacts/18125579441)
+- [Watchdog progress-gate audit](docs/audit/watchdog-progress-gate-2026-12-29.md)
+- [Performance and hardware-gate review](docs/audit/performance-optimization-and-hardware-gates-2026-12-29.md)
 - [Benchmark methodology](docs/research-benchmark-methodology.md)
 - [Recovery benchmark notes](docs/benchmark-recovery.md)
 - [Final benchmark summary](docs/final-benchmark-summary.md)
@@ -200,14 +203,14 @@ Interpret each plot with its associated dataset and experiment notes. Older plot
 
 ### ARM build and stack analysis
 
-CI run #139 cross-compiled the current STM32L432KC firmware with GNU Arm Embedded GCC 14.2.1 and passed target-structure, ELF, linker, no-heap and reviewed static stack-chain checks.
+Latest target build: [CI run #52479465863](https://github.com/harie01/Self-Healing-Embedded-System/actions/runs/52479465863), commit `5667ae12fd52`. GNU Arm Embedded cross-build, linker/ELF checks, no-heap checks and reviewed static stack-chain analysis passed.
 
 - `aegis_engine_t`: 304 bytes (320-byte budget).
 - `aegis_fault_map_t`: 176 bytes (192-byte budget).
-- `.text`: 12,468 bytes; `.golden_core`: 80 bytes; `.data`: 0 bytes; `.bss`: 28 bytes.
+- `.text`: 15,500 bytes; `.golden_core`: 80 bytes; `.data`: 0 bytes; `.bss`: 164 bytes.
 - Main stack reservation: 8,192 bytes.
-- Conservative reviewed stack path: 3,660 bytes including SysTick and 104-byte FPU frame; 4,532 bytes remain within the reservation.
-- 96 compiler `.su` function records were analysed in this CI build.
+- Conservative reviewed stack path: 3,996 bytes including SysTick and 104-byte FPU frame; 4,196 bytes remain within the reservation.
+- 102 compiler `.su` function records were analysed in this CI build.
 - This is static cross-build evidence. Interrupt nesting beyond the reviewed model and runtime stack watermark still require physical measurement.
 
 See [stack analysis](results/stack-analysis/README.md) and [stack function CSV](results/data/stack-usage-functions-2026-12-28.csv).
@@ -220,6 +223,14 @@ See [stack analysis](results/stack-analysis/README.md) and [stack function CSV](
 - [Historical Rev B2-I hardware readiness record](docs/final-hardware-readiness-rev-b2i.md)
 - [Virtual validation addendum](docs/audit/virtual-validation-addendum-2026-12-28.md)
 - [Engineering handover](docs/audit/final-engineering-handover.md)
+
+## Engineering acceptance snapshot — 2026-12-29
+
+- Current-source M3: 4,800 paired simulation trials, 100 per fault depth, 16 fault depths, three software architectures. AegisMem verified recovery in all trials through nine sequential faults; at ten or more it explicitly fail-closes. Zero silent corruption was observed in this campaign.
+- Current-source M3 provenance: compiled-library, source, harness and raw-dataset hashes verified by CI. See the linked audit and downloadable artifact.
+- Watchdog: software WDI policy is now progress-gated on meaningful persistent recovery-map changes. Physical TPS3828 timing remains unvalidated.
+- Hardware: no independent physical NVM failure domains; no assembled-board power-cut or electrical HIL evidence; manufacturing approval remains open.
+- Performance: AegisMem is slower than the dual-bank software baseline for a single fault. The latency and journal/erase overhead are documented as optimisation targets, not hidden.
 
 ## Build and test
 
@@ -263,6 +274,9 @@ Open the Rev B2-J project using its `.kicad_pro` file. Its release directory con
 - [12-slide presentation outline](docs/presentation/aegismem-12-slide-deck.md)
 - [Repository file index](docs/PROJECT_FILE_INDEX.md)
 - [Challenge branch verification report (2026-12-29)](docs/audit/challenge-branch-audit-2026-12-29.md)
+- [M3 sequential-fault campaign audit (2026-12-29)](docs/audit/m3-sequential-fault-campaign-2026-12-29.md)
+- [Watchdog progress-gate audit (2026-12-29)](docs/audit/watchdog-progress-gate-2026-12-29.md)
+- [Performance and hardware-gate review (2026-12-29)](docs/audit/performance-optimization-and-hardware-gates-2026-12-29.md)
 
 ## Remaining physical validation gates
 
