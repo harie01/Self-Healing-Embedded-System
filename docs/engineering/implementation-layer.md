@@ -47,9 +47,11 @@ The current project firmware configures MSI at 4 MHz and SPI1 at 1 MHz (PCLK/4).
 | MB85RS64T | Standby | 12 µA max |
 | W25Q16RV | Standby | 35 µA max |
 | W25Q16RV | Page program / sector erase | 15 mA max |
-| TPS3828-33DBVR | WDI, MR and outputs unconnected | 25 µA max |
+| TPS3828-33DBVR | WDI, MR and outputs unconnected (reference condition only) | 25 µA max |
+| TPS3828 WDI input | WDI high/low input-current maximum | 190 µA max |
+| External WDI 1k pull-down | WDI high at 3.3 V nominal | 3.3 mA instantaneous; 1.65 mA nominal average at 50% duty |
 
-The W25Q16RV read-current table starts at 50 MHz (12 mA max); firmware SPI reads run at 1 MHz, so the tool does not silently reuse the 50-MHz figure as an exact 1-MHz specification. The TPS3828 current condition also does not match the driven WDI interface. MCU peripheral overhead, board LEDs/pull-ups, regulator loss, board leakage and real NOR/FRAM duty cycles remain missing. Therefore the default board result is INCOMPLETE, not a 2-W pass.
+The W25Q16RV read-current table starts at 50 MHz (12 mA max); firmware SPI reads run at 1 MHz, so the tool does not silently reuse the 50-MHz figure as an exact 1-MHz specification. The TPS3828 25-µA supply-current condition does not match the driven WDI interface; the WDI input-current maximum and the external 1-kΩ pull-down load are modeled separately. The 50/50 pull-down duty is code-derived for steady healthy cycles, not a measured worst-case duty. MCU peripheral overhead, board LEDs/pull-ups, regulator loss, board leakage and real NOR/FRAM duty cycles remain missing. Therefore the default board result is INCOMPLETE, not a 2-W pass.
 
 Datasheets:
 - ST STM32L432KC DS11451: https://www.st.com/resource/en/datasheet/stm32l432kc.pdf
