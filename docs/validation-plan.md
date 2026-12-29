@@ -1,55 +1,94 @@
 # AegisMem Engineering Validation Plan
 
-This document defines the implementation scope, evidence rules and validation gates for the AegisMem engineering prototype.
+**Baseline:** challenge branch, journal format v2, commit `eeed7d37d696e6b465626442ecf9ae4d0d3c5109c54f60de43d82f4647f78cd7`.  
+**Latest software verification:** [GitHub Actions run #91 — success](https://github.com/harie01/Self-Healing-Embedded-System/actions/runs/52421989973).
 
 ## Scope and evidence rules
 
-The current repository contains a C99 reference engine, a Python simulator, experiment scripts, and a hardware concept. Passing software tests does not establish silicon-level reliability. Every result must be labelled as one of: unit-test evidence, model/simulation evidence, static-analysis evidence, target-build evidence, or measured hardware evidence.
+AegisMem is a firmware-managed recovery demonstrator for selected external non-volatile storage blocks. The repository contains a C99 recovery engine, a Python reference/simulation model, SPI NOR and FeRAM drivers, a physical-storage adapter, a STM32L432 integration path, a KiCad Rev B2-J carrier and a model-driven virtual SPI HIL harness.
 
-Do not describe simulated recovery latency, power, endurance, or fault rates as measured hardware results.
+Passing software tests does not establish silicon-level reliability. Every result must be labelled as unit-test, model/simulation, virtual-HIL, target-integration host build, ARM target build, static-analysis or measured-hardware evidence.
 
-## Blocking correctness issues to resolve
-
-1. **Cold-reset recovery authority** — the C host model now has a caller-owned NVM image and a cold-boot API that reconstructs the engine, verifies active data and resumes relocation from a verified backup. Its regression test is added but not yet executed. A physical backend and protected Golden Core implementation remain open.
-2. **Power-cut realism** — the FFI power-loss sweep now reconstructs a new engine object over the retained NVM image after each injected cut. The C HAL still models coarse torn operations rather than every physical byte/page boundary; the updated harness has not yet been executed.
-3. **NOR geometry** — enforce the selected flash part's page-program boundary, erase-sector geometry, one-way bit programming (1 to 0), erase-before-reprogram rule, busy/status behavior, and operation-level interruption semantics. The exact part and datasheet must be pinned before claiming hardware fidelity.
-4. **Journal atomicity and quorum** — distinguish three independent replicas from a highest-sequence selection. Use generation-tagged records, integrity checks, a commit marker written last, and an explicit 2-of-3 quorum rule. Fail closed when no quorum exists.
-5. **Destructive diagnostics** — destructive checkerboard probing has been removed from the live C recovery path. Recovery uses a verified persistent backup and quarantines the suspect block. Safe diagnosis of isolated spares remains open.
-6. **Model parity** — align the Python and C implementations on CRC polynomial, ECC semantics, memory map, address allocation, and recovery state transitions. Differential tests should compare identical fault traces.
-7. **Target implementation boundary** — label the existing HAL as simulation until a concrete MCU backend, linker/startup layout, external NOR/FRAM drivers, watchdog/BOR integration, and target build are present and verified.
-
-## Required relocation transaction
-
-The persistent transaction should follow this order:
-
-`HEALTHY -> SUSPECT -> BACKUP_VERIFIED -> DESTINATION_RESERVED -> DESTINATION_ERASED -> DESTINATION_PROGRAMMED -> DESTINATION_VERIFIED -> MAP_COMMITTED -> OLD_REGION_QUARANTINED`
-
-The old active region and backup remain intact until the destination is read back and verified. The mapping update is the transaction's commit point. Boot recovery must resolve incomplete transactions from nonvolatile state alone.
-
+Do not describe simulated recovery latency, power, endurance or fault rates as measured hardware results. Do not claim that the design repairs memory silicon, supports arbitrary MCU internal flash, or is safety-certified.
 
 ## Current implementation checkpoint
 
-- C cold-boot reconstruction over caller-owned simulated NVM: implemented; regression added, not yet run.
-- FFI power-loss harness reconstruction path: implemented; experiment run pending.
-- C journal 3-replica / 2-slot quorum and fail-closed corrupt-media handling: implemented; latest changes pending test execution.
-- C W25Q page/sector fidelity, real FRAM/SPI drivers, STM32 target image and HIL: still open.
-- No latest C compile, sanitizer or experiment result is claimed. GitHub Actions have not been triggered for this checkpoint.
+- C99 recovery engine with ECC/CRC validation, persistent mapping, backup verification, quarantine, relocation and explicit degraded/fail-closed states: implemented.
+- Cold-boot reconstruction over caller-owned simulated NVM: implemented and covered by the passing C regression suite.
+- Journal 2-of-3 quorum with two slots per replica and fail-closed corrupt-media handling: implemented.
+- Task-shedding transaction ordering: corrected so a reclaimed active block is not erased until the task-shed decision is durable.
+- Journal v2 persistent erase-intent counters: implemented; 16 saturating 16-bit per-block counters are part of the fixed-endian 160-byte record.
+- Wear-aware spare selection on both host and physical storage backends: implemented using persisted map counters; counters are conservative erase intents, not exact remaining-life estimates.
+- Physical NOR/FRAM drivers and STM32L432 target integration: code and target-integration host tests exist.
+- Model-driven virtual SPI HIL: passing software-device model; not electrical HIL.
+- KiCad Rev B2-J schematic/PCB: recorded clean ERC/DRC at earlier audit; independent DFM and physical fabrication remain open.
 
-## Verification gates
+## Transaction invariants
 
-- Unit tests for ECC/CRC, flash geometry, journal quorum, and relocation invariants.
-- Exhaustive interruption tests at every modeled persistent mutation boundary for journal updates.
-- Sampled and boundary-focused interruption tests for large NOR erase/program operations, with the abstraction limits documented.
-- Cold-boot tests that instantiate a fresh controller over retained NVM after every injected cut.
-- Differential C/Python tests using the same deterministic traces.
-- Sanitizers and static analysis for host C builds.
-- A reproducible target build before claiming MCU firmware support.
-- Hardware-in-the-loop power-cut, fault-injection, and electrical measurements before claiming physical validation.
+1. **Source-before-destruction:** verify the recovery source before erasing or programming a destination.
+2. **Durable intent-before-erase:** persist an erase-intent counter and recovery state with a successful journal quorum before runtime NOR erase.
+3. **Shed-before-reclaim:** persist the lower-priority task's shed state before reusing its former active block.
+4. **Destination-before-map:** commit a new active mapping only after complete destination readback and integrity validation.
+5. **Last-known-good preservation:** never erase the only copy that has passed integrity validation.
+6. **Cold-boot atomicity:** after any injected interruption, a fresh engine reconstructs either the previous committed mapping or the new committed mapping, never an uncommitted mapping.
+7. **Quorum honesty:** require an exact 2-of-3 journal quorum; no majority means fail closed.
+8. **Bounded recovery:** retries and watchdog servicing must be bounded and observable; no busy loop may keep the watchdog alive without verified progress.
+9. **Wear-accounting honesty:** erase-intent counters may conservatively over-count if power is lost after intent commit but before erase; never interpret them as precise physical wear telemetry.
+10. **Failure-domain honesty:** three logical journal replicas on one FeRAM die are not three independent hardware failure domains.
 
-## Hardware claims
+## Latest software verification
 
-Do not freeze the MCU choice or publish pin-level claims until the exact part number, package, datasheet revision, flash erase geometry, SRAM budget, SPI pins, BOR/watchdog behavior, and boot partition are checked together. Keep the protected recovery supervisor in a separately protected internal region; treat external NOR as persistent image/data storage and FRAM as journal/transaction metadata only where the selected parts support the required endurance and timing.
+Run #91 completed successfully:
+- Strict C99 core suite: 32 passed, 0 failed.
+- Python unittest discovery: 51 tests run, 0 failures, 1 skipped because the archived M2 dataset was unavailable.
+- Cross-platform engineering validation: 13 passed, 0 failed, 0 skipped.
+- Target-integration host builds and default/Nucleo driver tests: passed.
+- Model-driven virtual SPI HIL: passed.
+- Release manifest verification: passed.
+- M2 FFI harness: two-trial ABI smoke test passed; this is not the full archived M2 reproduction.
+
+See `docs/verification-matrix.md` for evidence classification and the older CAD/ARM evidence that must be refreshed.
+
+## Journal format and compatibility
+
+Journal v2 is 160 bytes per slot. Six alternating slots consume 960 bytes of the 8-KiB FeRAM. It adds 16 saturating 16-bit erase-intent counters. The engine increments and commits the counter before issuing a runtime NOR erase. A power cut between commit and erase may conservatively over-count one erase attempt.
+
+Journal v2 is not backward-compatible with v1 records. The prototype has not been physically provisioned, so fresh factory provisioning is the current path. Before any deployed product supports upgrades, implement and test transactional v1-to-v2 migration or a controlled service re-provisioning process.
+
+## Remaining feasibility and validation gates
+
+### Gate A — software and model
+- Add state-machine invariant assertions around every journal and NOR mutation boundary.
+- Extend power-cut campaigns to cover every replica write, commit-marker write, wear-intent commit, erase, page program, readback and mapping commit.
+- Keep C/Python differential traces aligned.
+- Run sanitizers and static analysis after every recovery-engine change.
+
+### Gate B — target firmware
+- Rebuild runtime and factory STM32L432KC ELF images with a pinned ARM GNU toolchain.
+- Re-run ELF/vector/section/heap/linker checks after journal v2.
+- Regenerate stack-usage reports and measure the current engine/map sizes; previous 240-B engine-context and 112-B fault-map figures are obsolete.
+- Verify NOR JEDEC ID/SFDP and FeRAM RDID against the exact approved MPNs.
+
+### Gate C — electrical prototype
+- Obtain independent schematic/BOM/footprint/DFM review before fabrication.
+- Assemble the B2-J carrier and inspect solder joints, orientation and connector fit.
+- Current-limited first power-up; measure rail voltage, ripple and current.
+- Scope SPI SCK/MOSI/MISO/CS, WDI and RESET.
+- Verify NUCLEO revision, bridge states and safe 3.3-V-only interface.
+
+### Gate D — physical fault-injection HIL
+- Controlled power cuts during real NOR page program and sector erase.
+- Controlled reset during FRAM journal update.
+- SPI device absent, wrong ID, stuck BUSY, bus faults and readback mismatch.
+- Verify cold boot, mapping, fail-closed behaviour and diagnostic output after each event.
+- Measure full recovery-cycle time against the supervisor's minimum watchdog timeout with margin.
+
+### Gate E — product qualification
+- Environmental, EMC, ESD, vibration and lifetime tests appropriate to the target application.
+- Manufacturing test coverage, traceability and service diagnostics.
+- Supply continuity and PCN/PDN lifecycle review.
+- Safety analysis and independent review before any safety-related deployment.
 
 ## Acceptance rule
 
-A fix is complete only when its invariant is stated, a regression test demonstrates the invariant, the test command and result are recorded, and any remaining model-versus-hardware limitation is explicit.
+A fix is complete only when its invariant is stated, a regression test demonstrates it, the latest non-cancelled CI run passes, and the model-versus-hardware limitation is explicit. Physical claims require measured evidence from the assembled prototype.
