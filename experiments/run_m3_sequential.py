@@ -81,25 +81,70 @@ def trial(lib, mode, seed, k):
     }
 
 
+def _percentile(values, percentile):
+    ordered = sorted(int(value) for value in values)
+    if not ordered:
+        return None
+    rank = max(1, int((percentile * len(ordered)) + 0.999999999))
+    return ordered[min(rank - 1, len(ordered) - 1)]
+
+
 def summarize(rows):
     groups = defaultdict(list)
     for r in rows:
-        groups[(r["faults_k"], r["architecture"])].append(r)
+        groups[(int(r["faults_k"]), r["architecture"])].append(r)
     out = []
     for (k, arch), rs in sorted(groups.items(), key=lambda kv: (kv[0][0], kv[0][1])):
         n = len(rs)
+        elapsed = [int(r["simulated_elapsed_us"]) for r in rs]
         out.append({
             "faults_k": k, "architecture": arch, "trials": n,
-            "faults_applied_all_pct": round(100.0 * sum(r["faults_applied"] == k for r in rs) / n, 2),
-            "survival_pct": round(100.0 * sum(r["successful_recovery"] for r in rs) / n, 2),
-            "fail_closed_pct": round(100.0 * sum(r["fail_closed"] for r in rs) / n, 2),
-            "explicit_fail_closed_pct": round(100.0 * sum(r["explicit_fail_closed"] for r in rs) / n, 2),
-            "silent_corruption": sum(r["silent_corruption"] for r in rs),
-            "flagged_golden_fallback_pct": round(100.0 * sum(r["flagged_golden_fallback"] for r in rs) / n, 2),
-            "mean_relocations": round(statistics.mean(r["relocations_succeeded"] for r in rs), 3),
-            "mean_erase_delta": round(statistics.mean(r["erase_count_delta"] for r in rs), 3),
+            "faults_applied_all_pct": round(100.0 * sum(int(r["faults_applied"]) == k for r in rs) / n, 2),
+            "survival_pct": round(100.0 * sum(int(r["successful_recovery"]) for r in rs) / n, 2),
+            "telemetry_lost_pct": round(100.0 * sum(not int(r["telemetry_alive"]) for r in rs) / n, 2),
+            "explicit_fail_closed_pct": round(100.0 * sum(int(r["explicit_fail_closed"]) for r in rs) / n, 2),
+            "flagged_golden_fallback_pct": round(100.0 * sum(int(r["flagged_golden_fallback"]) for r in rs) / n, 2),
+            "silent_corruption": sum(int(r["silent_corruption"]) for r in rs),
+            "mean_relocations": round(statistics.mean(int(r["relocations_succeeded"]) for r in rs), 3),
+            "mean_bad_spares_rejected": round(statistics.mean(int(r["bad_spares_rejected"]) for r in rs), 3),
+            "mean_journal_commits": round(statistics.mean(int(r["journal_commits"]) for r in rs), 3),
+            "mean_erase_delta": round(statistics.mean(int(r["erase_count_delta"]) for r in rs), 3),
+            "latency_p50_us": _percentile(elapsed, 0.50),
+            "latency_p95_us": _percentile(elapsed, 0.95),
+            "latency_max_us": max(elapsed) if elapsed else None,
         })
     return out
+
+
+SOURCE_FILES = (
+    "c_core/src/aegismem_cli.c",
+    "c_core/src/aegismem_ecc.c",
+    "c_core/src/aegismem_engine.c",
+    "c_core/src/aegismem_journal.c",
+    "c_core/src/aegismem_phys_layout.c",
+    "c_core/src/aegismem_sim_hal.c",
+    "c_core/include/aegismem_ecc.h",
+    "c_core/include/aegismem_engine.h",
+    "c_core/include/aegismem_hal.h",
+    "c_core/include/aegismem_journal.h",
+    "c_core/include/aegismem_phys_layout.h",
+    "c_core/include/aegismem_storage.h",
+    "c_core/include/aegismem_types.h",
+)
+
+NUMERIC_FIELDS = (
+    "faults_k", "mode_id", "seed", "faults_applied", "telemetry_alive",
+    "final_active_block", "final_verified", "final_sys_state",
+    "successful_recovery", "fail_closed", "explicit_fail_closed",
+    "flagged_golden_fallback", "silent_corruption", "relocations_succeeded",
+    "bad_spares_rejected", "blocks_isolated", "journal_commits",
+    "erase_count_delta", "simulated_elapsed_us",
+)
+
+
+def sha256_file(path):
+    import hashlib
+    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
 
 def main():
@@ -133,15 +178,36 @@ def main():
               f"explicit_fc={s['explicit_fail_closed_pct']:6.2f}% crash={s['fail_closed_pct']:6.2f}% "
               f"golden_fb={s['flagged_golden_fallback_pct']:6.2f}% silent={s['silent_corruption']} "
               f"reloc={s['mean_relocations']}")
-    import hashlib, json, platform
-    manifest = {"evidence_class": "compiled host C-engine simulation; not physical measurement",
-                "seed_base": a.seed, "trials_per_k": a.trials, "max_faults": a.max_faults,
-                "seed_rule": "seed = base + k*100000 + trial_index (same for all architectures)",
-                "engine_source_sha256": hashlib.sha256((ROOT / "c_core" / "src" / "aegismem_engine.c").read_bytes()).hexdigest(),
-                "library_sha256": hashlib.sha256(M2.LIB.read_bytes()).hexdigest(),
-                "python": platform.python_version(), "platform": platform.platform(), "summary": summary}
+    import hashlib, json, os, platform
+    source_hashes = {relative: sha256_file(ROOT / relative) for relative in SOURCE_FILES}
+    harness_hashes = {
+        "m2_harness": sha256_file(ROOT / "experiments" / "run_m2_comparative.py"),
+        "m3_runner": sha256_file(ROOT / "experiments" / "run_m3_sequential.py"),
+    }
+    manifest = {
+        "manifest_schema_version": 1,
+        "campaign_id": "m3-current-source-sequential-faults",
+        "evidence_class": "compiled host C-engine simulation; not physical measurement",
+        "git_commit": os.environ.get("GITHUB_SHA"),
+        "git_ref": os.environ.get("GITHUB_REF_NAME"),
+        "seed_base": a.seed,
+        "trials_per_k": a.trials,
+        "max_faults": a.max_faults,
+        "total_trials": len(rows),
+        "architectures": list(M2.MODES.values()),
+        "seed_rule": "seed = base + k*100000 + trial_index (same seed and bit/word schedule across architectures)",
+        "fault_model": "one stuck-opposite-reference bit injected into the currently active block for task 0 before each engine tick",
+        "library_path": os.path.relpath(M2.LIB, ROOT),
+        "library_sha256": hashlib.sha256(M2.LIB.read_bytes()).hexdigest(),
+        "source_sha256": source_hashes,
+        "harness_sha256": harness_hashes,
+        "raw_trials_sha256": hashlib.sha256((out / "raw_trials.csv").read_bytes()).hexdigest(),
+        "python": platform.python_version(),
+        "platform": platform.platform(),
+        "summary": summary,
+    }
     (out / "summary.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
-    print(f"wrote {out / 'raw_trials.csv'} ({len(rows)} runs) and summary.json")
+    print(f"wrote {out / 'raw_trials.csv'} ({len(rows)} runs), summary.json and provenance hashes")
 
 
 if __name__ == "__main__":

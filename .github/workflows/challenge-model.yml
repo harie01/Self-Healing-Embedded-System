@@ -58,6 +58,11 @@ jobs:
       - name: Exercise complete-health-cycle M2 FFI harness
         run: python experiments/run_m2_comparative.py --complete-health-cycle --trials 2 --out "$RUNNER_TEMP/m2-complete-cycle-smoke"
 
+      - name: Run reproducible M3 sequential-fault campaign (100 paired trials per fault depth)
+        run: |
+          python experiments/run_m3_sequential.py --trials 100 --max-faults 16 --seed 20261229 --out "$RUNNER_TEMP/m3-current-source"
+          python experiments/verify_m3_current_source.py --dir "$RUNNER_TEMP/m3-current-source"
+
       - name: Run systematic C-engine fault campaign (SECDED, permanent faults, power cuts)
         run: python tools/engineering/run_fault_campaign.py --out "$RUNNER_TEMP/aegismem-fault-campaign.json"
 
@@ -93,6 +98,8 @@ jobs:
             ${{ runner.temp }}/aegismem-power-budget.json
             ${{ runner.temp }}/aegismem-failure-domains.json
             ${{ runner.temp }}/m2-abi-smoke/REPORT.md
+            ${{ runner.temp }}/m3-current-source/raw_trials.csv
+            ${{ runner.temp }}/m3-current-source/summary.json
           if-no-files-found: ignore
 
   target-build:
