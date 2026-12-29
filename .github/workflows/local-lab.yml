@@ -1,0 +1,59 @@
+name: AegisMem Local Lab
+
+on:
+  push:
+    branches: [challenge]
+    paths:
+      - 'c_core/**'
+      - 'experiments/build_library.py'
+      - 'tools/engineering/run_fault_campaign.py'
+      - 'tools/lab/**'
+      - '.github/workflows/local-lab.yml'
+  pull_request:
+    branches: [challenge]
+    paths:
+      - 'c_core/**'
+      - 'experiments/build_library.py'
+      - 'tools/engineering/run_fault_campaign.py'
+      - 'tools/lab/**'
+      - '.github/workflows/local-lab.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  native-c-engine-campaign:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Compile desktop GUI syntax
+        run: python -m py_compile tools/lab/aegismem_lab.py
+      - name: Build shared C99 engine
+        run: python experiments/build_library.py
+      - name: Run systematic C-engine fault campaign
+        run: python tools/engineering/run_fault_campaign.py --out results/local_lab/fault_campaign.json
+      - name: Verify campaign result contract
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          p = Path('results/local_lab/fault_campaign.json')
+          d = json.loads(p.read_text())
+          assert d['result'] == 'PASS'
+          assert d['single_bit_secded']['cases'] == 2304
+          assert d['pairwise_double_bit_secded']['cases'] == 2556
+          assert d['persistent_single_bit_stuck_at']['cases'] == 64
+          assert len(d['power_cut_boundaries']) == 15
+          assert all(x['verified'] for x in d['power_cut_boundaries'])
+          print('C-engine campaign contract verified')
+          PY
+      - name: Upload reproducible campaign output
+        uses: actions/upload-artifact@v4
+        with:
+          name: aegismem-local-lab-campaign
+          path: results/local_lab/fault_campaign.json
+          if-no-files-found: error
