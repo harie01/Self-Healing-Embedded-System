@@ -52,9 +52,16 @@ jobs:
       - name: Run systematic C-engine fault campaign (SECDED, permanent faults, power cuts)
         run: python tools/engineering/run_fault_campaign.py --out "$RUNNER_TEMP/aegismem-fault-campaign.json"
 
-      - name: Verify conservative power budget and common-cause failure domains
+      - name: Verify evidence-gated Rev B2-J power budget and common-cause failure domains
         run: |
-          python tools/engineering/power_budget.py --out "$RUNNER_TEMP/aegismem-power-budget.json"
+          python tools/engineering/power_budget.py --manifest hardware/power_budget_rev_b2j.json --out "$RUNNER_TEMP/aegismem-power-budget.json"
+          python - <<'PY'
+          import json, math, os
+          report = json.load(open(os.path.join(os.environ["RUNNER_TEMP"], "aegismem-power-budget.json"), encoding="utf-8"))
+          assert report["complete_node_compliance_status"] == "INCOMPLETE"
+          assert report["pass_claim_permitted"] is False
+          assert math.isclose(report["known_load_peak_subtotal_power_w"], 0.106360369, rel_tol=0, abs_tol=1e-6)
+          PY
           python tools/engineering/failure_domains.py --out "$RUNNER_TEMP/aegismem-failure-domains.json"
 
       - name: Regenerate and verify reproducible experiment artifacts

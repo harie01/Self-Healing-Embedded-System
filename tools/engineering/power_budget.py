@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 from pathlib import Path
 from typing import Any
 
@@ -117,7 +118,7 @@ def default_manifest() -> dict[str, Any]:
 
 
 def _valid_nonnegative(value: Any) -> bool:
-    return isinstance(value, (int, float)) and not isinstance(value, bool) and value >= 0
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value) and value >= 0
 
 
 def estimate(manifest: dict[str, Any]) -> dict[str, Any]:
@@ -166,10 +167,11 @@ def estimate(manifest: dict[str, Any]) -> dict[str, Any]:
     valid_voltage = _valid_nonnegative(voltage) and voltage > 0
     known_peak_w = voltage * known_peak / 1000.0 if valid_voltage else None
     known_average_w = voltage * known_average / 1000.0 if valid_voltage else None
-    peak_model_status = "INCOMPLETE" if not peak_complete else (
+    model_inputs_valid = valid_voltage and _valid_nonnegative(limit) and limit > 0
+    peak_model_status = "INCOMPLETE" if not peak_complete or not model_inputs_valid else (
         "PASS" if known_peak_w <= limit else "FAIL"
     )
-    average_model_status = "INCOMPLETE" if not average_complete else (
+    average_model_status = "INCOMPLETE" if not average_complete or not model_inputs_valid else (
         "PASS" if known_average_w <= limit else "FAIL"
     )
 
@@ -187,6 +189,9 @@ def estimate(manifest: dict[str, Any]) -> dict[str, Any]:
     measured_rows = []
     measurement_errors = []
     for index, record in enumerate(measurements):
+        if not isinstance(record, dict):
+            measurement_errors.append(f"measurement_{index}: record must be an object")
+            continue
         mode = str(record.get("mode", f"measurement_{index}"))
         measured_modes.add(mode)
         required_fields = (
@@ -212,6 +217,12 @@ def estimate(manifest: dict[str, Any]) -> dict[str, Any]:
         if record["calibration_status"] != "in-date":
             measurement_errors.append(f"{mode}: instrument calibration is not in-date")
             continue
+        if not _valid_nonnegative(record["temperature_c"]):
+            measurement_errors.append(f"{mode}: temperature_c must be a finite numeric value")
+            continue
+        if not str(record["date_utc"]).strip():
+            measurement_errors.append(f"{mode}: date_utc is blank")
+            continue
         if not str(record["instrument"]).strip() or not str(record["configuration"]).strip():
             measurement_errors.append(f"{mode}: instrument/configuration is blank")
             continue
@@ -234,9 +245,9 @@ def estimate(manifest: dict[str, Any]) -> dict[str, Any]:
     missing_modes = sorted(set(required_modes) - measured_modes)
     if missing_modes:
         measurement_errors.append("missing required measurement modes: " + ", ".join(missing_modes))
-    if boundary != "complete_node_input":
+    if boundary != "complete_node_input" or manifest.get("system_boundary") != "complete_node_input":
         measurement_errors.append(
-            "requirement_boundary must be complete_node_input; carrier-only measurements exclude the NUCLEO host, ST-LINK and upstream conversion"
+            "both system_boundary and requirement_boundary must be complete_node_input; carrier-only measurements exclude the NUCLEO host, ST-LINK and upstream conversion"
         )
     measurement_status = "INCOMPLETE" if measurement_errors else (
         "PASS" if all(

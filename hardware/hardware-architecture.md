@@ -4,6 +4,8 @@
 **Team:** The Maniacs | Panimalar Engineering College, ECE  
 **Design Power Constraint:** $\le 2.0\text{ W}$ (EC-02 Official Requirement)
 
+> **Revision-control warning:** The component-selection and electrical tables in Sections 1, 2, 4 and 5 originated from an earlier Rev-A concept and contain legacy part numbers/operating assumptions. For the current Rev B2-J carrier, use `hardware/kicad/aegismem-nucleo-carrier-rev-b2j/bom.csv`, its KiCad README/schematic, current firmware configuration and the corrected Section 3 below. Do not use the legacy tables as current procurement or power-compliance evidence without revalidation.
+
 ---
 
 ## 1. Component Selection (Verified COTS Datasheets)

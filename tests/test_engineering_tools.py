@@ -5,6 +5,16 @@ from tools.engineering.failure_domains import ARCHITECTURE, analyze
 
 
 class PowerTests(unittest.TestCase):
+    def test_checked_in_rev_b2j_manifest_matches_estimator(self):
+        import json
+        from pathlib import Path
+        manifest_path = Path(__file__).resolve().parents[1] / "hardware" / "power_budget_rev_b2j.json"
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        report = estimate(manifest)
+        self.assertEqual(report["complete_node_compliance_status"], "INCOMPLETE")
+        self.assertFalse(report["pass_claim_permitted"])
+        self.assertAlmostEqual(report["known_load_peak_subtotal_power_w"], 0.106360369, places=6)
+
     def test_default_is_incomplete_not_fake_pass(self):
         report = estimate(default_manifest())
         self.assertEqual(report["complete_node_compliance_status"], "INCOMPLETE")
