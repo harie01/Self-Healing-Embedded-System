@@ -128,11 +128,11 @@ NOR and FRAM share SPI signals and use separate chip-select signals. Rev A, Rev 
 
 ## Verification status
 
-Recorded local results, not physical board qualification:
+Latest software CI: [run #91](https://github.com/harie01/Self-Healing-Embedded-System/actions/runs/52421989973), commit `eeed7d37d696e6b465626442ecf9ae4d0d3c5109c54f60de43d82f4647f78cd7`. Recorded software/CAD results only; not physical board qualification:
 
 | Evidence | Result | Interpretation |
 |---|---:|---|
-| Strict C99 core tests | 30/30 passed | Core logic regression |
+| Strict C99 core tests | 32/32 passed | Core logic regression |
 | Model-driven virtual SPI HIL | 28/28 passed | Actual drivers/adapter exercised against stateful software device models |
 | ARM firmware build | Prior recorded pass; not rerun in this audit | Existing STM32L432KC / Cortex-M4 artifact; ARM GNU compiler unavailable in this environment |
 | Rev B2-J ERC | 0 errors, 0 warnings | Schematic rule check |
