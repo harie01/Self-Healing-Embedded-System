@@ -273,7 +273,7 @@ The repository contains valuable engineering evidence, but several documents are
 | `docs/system-architecture.md` now names W25Q16RVCNJM, MB85RS64T, TPS3828-33 and Rev B2-J | Updated and aligned to current design | Preserve exact-MPN terminology in future edits |
 | `docs/presentation-brief.md` now describes Rev B2-J, journal v3 and current evidence boundaries | Updated; still provisional until organiser PPT template is applied | Do not treat it as the official submission deck |
 | `docs/target-timing-budget.md` now uses W25Q16RV Rev J timing limits; hardware measurements remain outstanding | Datasheet assumptions corrected; not physically measured | Re-run target timing measurements on assembled board |
-| README reports 32/32 C tests and 28/28 virtual SPI checks; verification matrix and validation plan now point to CI run #100 | Latest run #100 is authoritative for software tests; older ARM/CAD records remain separately dated | Keep test counts tied to the exact successful commit and refresh target stack evidence after journal v2 |
+| README reports 32/32 C tests and 28/28 virtual SPI checks; verification matrix and validation plan now point to CI run #100 | Latest run #100 is authoritative for software tests; older ARM/CAD records remain separately dated | Keep test counts tied to the exact successful commit and refresh target stack evidence after journal v3 |
 | README says ARM target build was a prior recorded pass and not rerun in the latest audit; verification matrix reports ARM builds passed in a different checkpoint | Current files | State exact commit/date/toolchain for each build; rerun before submission if possible |
 | No physical board assembly, current measurement, SPI waveform, watchdog timing, brownout test or runtime stack watermark | README and B2-J hardware README | Keep these as open physical validation gates |
 | No exact MPN procurement/qualification sign-off | B2-J README | Verify manufacturer suffix, package, temperature grade, stock/PCN/longevity and approved alternate |
@@ -449,7 +449,7 @@ Items 1–4 are directly relevant to the current C engine and host fault model. 
 
 ## 18. Implementation update — persistent wear accounting
 
-The first target-backend audit found that the allocator's optional `get_erase_count` callback was implemented by the simulator but `NULL` in the physical STM32 storage adapter. As a result, the previous target fallback returned zero for every candidate and effectively chose by block order. Calling the whole system wear-aware would have overstated the physical implementation.
+The first target-backend audit found that the allocator's optional `get_erase_count` callback was implemented by the simulator but `NULL` in the physical STM32 storage adapter. As a result, the previous target fallback returned zero for every candidate and effectively chose by block order. Calling the whole system wear-aware would have overstated the physical implementation. The current policy uses persistent journal counters on both backends.
 
 This has now been changed in the C engine:
 
@@ -461,11 +461,11 @@ This has now been changed in the C engine:
 - If power fails after the counter commit but before erase starts, the count may be one higher than the number of completed erase operations. This conservative over-count is intentional. It prevents a possibly-started erase from being lost from persistent wear history.
 - Counters saturate at 4,294,967,295. The allocator excludes free candidates at or above the selected W25Q16RV minimum 100,000 P/E-cycle limit. This is a conservative policy threshold, not a remaining-life estimator or proof of physical wear state.
 
-**Compatibility:** journal v2 is not backward-compatible with v1 records. Because the carrier has not been assembled or field-provisioned, the current prototype can require fresh factory provisioning. A future deployed product must add a transactional v1→v2 migration or a documented service re-provisioning flow before upgrades are permitted.
+**Compatibility:** journal v3 is not backward-compatible with v1 or v2 records. Because the carrier has not been assembled or field-provisioned, the current prototype can require fresh factory provisioning. A future deployed product must add a transactional v1/v2→v3 migration or a documented service re-provisioning flow before upgrades are permitted.
 
 **New regression coverage:** a C test seeds unequal wear counters, confirms that the least-worn free block is selected, verifies the counter increments before erase, and reloads the counter from persistent journal state using a fresh engine object.
 
-## 19. Current verification after journal v2 integration
+## 19. Historical verification after journal v2 integration (superseded)
 
 The first CI run on the v2 change compiled the strict C99 core, passed the Python regression suite, and passed the new C core tests. It then exposed a stale fixed-offset assertion in the firmware-driver test: the test still flipped byte 127 as the commit marker, although v2 moved the marker to bytes 156–159. The test has been updated to corrupt byte 159. A subsequent full CI run is required before this integration is marked closed.
 
@@ -477,7 +477,7 @@ The follow-up CI run after updating the fixed commit-marker offset reached the C
 
 ## 20. Journal v3 and final software verification record
 
-The journal-v2 changes were validated by GitHub Actions run #100 at commit `d1b99550e6807f9a25bbc6f7ad0c7efd431f65bdb8887da9b18d859ffcd36a44`:
+The interim journal-v2 changes were validated by GitHub Actions run #100 at commit `d1b99550e6807f9a25bbc6f7ad0c7efd431f65bdb8887da9b18d859ffcd36a44`:
 
 - C99 core tests: **32 passed, 0 failed**.
 - Python unittest discovery: **51 tests run, 0 failures, 1 skipped** because the archived M2 dataset was unavailable.
@@ -487,7 +487,7 @@ The journal-v2 changes were validated by GitHub Actions run #100 at commit `d1b9
 - Release manifest integrity: passed.
 - M2 FFI harness: two-trial ABI smoke test passed; this is not the full archived M2 reproduction.
 
-The new regressions for pre-erase durable task shedding and persistent wear-aware spare selection both passed. The journal-v2 integration is now closed for the host/virtual-HIL scope.
+The new regressions for pre-erase durable task shedding and persistent wear-aware spare selection both passed. The journal-v2 integration was closed for the host/virtual-HIL scope at that commit. It is not the current v3 verification record.
 
 **Still open:** ARM runtime/factory images and stack analysis must be rebuilt after the map/journal structure change. Physical assembly, electrical measurements, real power-cut HIL, watchdog timing and environmental qualification remain unperformed. Software CI does not close these physical feasibility gates.
 
@@ -500,7 +500,7 @@ The profile now names the current BOM part and uses W25Q16RV Rev J limits: 2 ms 
 
 **Important identity limitation:** JEDEC ID is a device-family identifier, not a complete orderable-part/lot/grade certificate. The profile's matching ID cannot independently prove the package suffix, temperature grade, automotive status or manufacturing lot. The exact MPN must remain controlled by the BOM, procurement records and receiving inspection. Winbond's exact product page lists W25Q16RVCNJM at 2.7–3.6 V, -40°C to +105°C, SOP-8 150 mil, with no built-in ECC, no automotive grade/status and no longevity date. Do not describe the part as automotive-qualified.
 
-The timing budget has also been recalculated for journal v2. A 192-byte FRAM journal record is written and read back; the lower-bound SPI transfer estimate is about 3.128 ms per replica at 1 MHz, or 9.384 ms for a three-replica commit. A normal relocation requires at least quarantine, erase-intent and mapping commits. Combined with the NOR sector-erase and page-program datasheet maxima, this creates a useful analytical budget, but not a measured watchdog-margin result. The complete health/recovery cycle still requires physical timing capture.
+The timing budget has been recalculated for journal v3. A 192-byte FRAM journal record is written and read back; the lower-bound SPI transfer estimate is about 3.128 ms per replica at 1 MHz, or 9.384 ms for a three-replica commit. A normal relocation requires at least quarantine, erase-intent and mapping commits. Combined with the NOR sector-erase and page-program datasheet maxima, this creates a useful analytical budget, but not a measured watchdog-margin result. The complete health/recovery cycle still requires physical timing capture.
 
 
 ## 22. Follow-up audit: wear-accounting and evidence consistency
@@ -528,12 +528,12 @@ The W25Q16RV datasheet states minimum 100k P/E cycles; this is a component speci
 - **Consumer/operator:** the value is reduced avoidable downtime and controlled degradation, not a promise of no data loss. A failed metadata device, MCU, shared SPI bus, power rail or board-level fault remains a common-mode outage. Provide a clear data export/backup and replacement policy.
 - **India deployment:** ECMS and Semicon 2.0 strengthen the national electronics manufacturing/design ecosystem, but they do not make this imported NOR/FeRAM/supervisor BOM locally sourced. The practical India proposition is local firmware, PCB design/assembly, test fixtures, repairability and supply-chain diversification—not a claim of indigenous semiconductor fabrication. Qualification must be tied to the intended sector and environment (industrial, consumer, automotive); ambient heat, dust, humidity, brownout, surge, ESD and service logistics need application-specific tests.
 
-### Current implementation limits after journal-v2
+### Current implementation limits after journal-v3
 
 1. Journal format v2 is not backward-compatible with v1; require factory reprovisioning on this unassembled prototype and add transactional migration before any deployed upgrade.
-2. Persistent wear counters cover the 16 mapped logical sectors only and saturate at 65,535. They are conservative erase-intent counters, not measured device erase counters or a life prediction.
+2. Persistent wear counters cover the 16 mapped logical sectors only and use 32-bit conservative erase-intent counts. Spare allocation excludes counters at or above the selected part's 100,000 P/E-cycle minimum. They are not measured device erase counters or a life prediction.
 3. Journal v2 changes target RAM usage. The old 240-byte target engine / 112-byte map / 3,524-byte stack figures are superseded until the ARM target is rebuilt.
-4. The experiment report previously hard-coded 6 × 128-byte journal storage. The harness now queries the compiled C library for the current wire footprint; regenerate and re-commit experiment outputs before using any plot or summary.
+4. The experiment harness queries the compiled C library for the current six-slot journal wire footprint (1,152 bytes); regenerate and re-commit experiment outputs before using any plot or summary.
 5. No physical board has been assembled; physical erase counts, power-cut behavior, watchdog margin, thermal performance and electrical margins remain unverified.
 
 ### Additional verified source material
