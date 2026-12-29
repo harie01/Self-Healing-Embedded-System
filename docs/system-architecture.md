@@ -44,6 +44,8 @@ flowchart TD
 
 The watchdog is serviced only after a successful complete health cycle. Driver polling loops do not refresh it. The worst-case healthy-cycle execution time must be measured on the physical target and shown to fit safely within the supervisor's timeout.
 
+The persistent journal uses format v2: six 160-byte FRAM slots (960 bytes total) store the recovery map and 16 saturating 16-bit erase-intent counters. Spare selection uses the persisted counters on both host and physical backends. Before a runtime NOR erase, the engine commits the updated counter and recovery map to a 2-of-3 journal quorum. A power cut after that commit but before the erase can over-count one erase intent; this conservative bias is intentional. Journal v2 is not in-place compatible with v1, so existing media require factory re-provisioning in this prototype.
+
 ## Physical prototype wiring summary
 
 | Signal | Nucleo | Device |
