@@ -349,3 +349,99 @@ The latest root README's evidence boundary is appropriately cautious. Preserve t
 
 ---
 **Review conclusion:** AegisMem has a credible prototype foundation. The strongest route to a better feasibility score is not to add unsupported claims; it is to close the cold-boot/power-cut evidence gaps, reconcile the exact MPN and timing data, make common-mode failure limits explicit, and complete physical HIL. The strongest route to a better innovation score is to demonstrate auditable, confidence-aware recovery and priority-preserving degradation with reproducible failure traces.
+
+
+## 13. Code-level finding from the implementation review (2026-12-29)
+
+A review of the actual C recovery path found a power-failure ordering defect in the critical-task spare-exhaustion path.
+
+### Defect
+
+When no unassigned spare remained, `shed_lowest_priority_task()` changed a lower-priority task to `TASK_SHED` in RAM and returned that task's former active block as a reclaimable candidate. The caller immediately passed the candidate to `write_and_verify_block()`, whose first operation is NOR erase. The shed decision had not yet been committed to the persistent FRAM journal.
+
+A power interruption during that erase could therefore leave:
+- the previous journal quorum still mapping the block as an active task;
+- the physical NOR block partially erased; and
+- a cold boot with a valid old mapping that points to damaged data.
+
+This is a real transaction-ordering defect, not a presentation issue.
+
+### Correction committed
+
+The recovery engine now commits the updated task-shed state to the journal and requires a successful journal quorum before it permits the reclaimed active block to be erased or programmed. If the journal commit is interrupted or fails, the function returns without touching the reclaimed NOR block.
+
+A regression test was added to:
+1. provision persistent simulated NVM;
+2. exhaust all unassigned spare blocks;
+3. inject a fault in critical task 0;
+4. force a power cut during the first replica write of the task-shed decision;
+5. verify the reclaimed task's data, CRC and erase count remain unchanged; and
+6. reconstruct the old mapping from the surviving journal quorum.
+
+**Code locations:** `c_core/src/aegismem_engine.c`, `tests/test_c_core.c`.  
+**Relevant commits:** engine fix `5e3740dfcb9925b1db7c6ea0eb799975a7e0a7aef982ca7c5d70f35a326e786f`; regression test `1b7da77751e70557e16c5cbe6f18949fff260302b1b1991eb12ddc43faeacf98`; test registration `f029837cc0983d5ea28ed9bf9763b61acc8d00a11d4e2436921f024f5c2e4c94`.
+
+**Verification status:** the source and regression test are committed. The CI run associated with the regression-test commit was cancelled by subsequent pushes before completion; therefore this specific new regression is **not yet recorded as passing**. A fresh non-cancelled workflow run is required before calling the correction verified.
+
+### Why this matters to the project
+
+This correction strengthens the actual safety property behind the innovation claim: a block formerly owned by a live task is not eligible for destructive reuse until the service-shedding decision is durable. It demonstrates the value of reasoning about recovery as a transaction with ordering invariants, not as a sequence of successful function calls.
+
+## 14. Updated manufacturer constraints — exact part-level limits
+
+### W25Q16RVCNJM (Winbond W25Q16RV)
+
+The exact Winbond product page identifies the selected suffix as 16 Mbit, 2.7–3.6 V, -40°C to +105°C, SOP-8 150 mil, and lists no built-in ECC, no automotive grade/status and no longevity date. The W25Q16RV Revision J datasheet specifies 256-byte pages, 4-KiB sector erase, 0.25 ms typical / 2 ms maximum page-program time and 30 ms typical / 240 ms maximum 4-KiB sector erase time. The datasheet's AC-characteristic notes include design/characterisation guarantees and stated test conditions; use the exact current manufacturer PDF and procurement suffix for sign-off.
+
+The physical driver uses 20 ms page-program and 600 ms sector-erase software timeouts. These are deliberately conservative software timeout limits, not nominal flash operation times and not evidence of real hardware latency. The code comments have been corrected to reference the RV timing limits.
+
+### MB85RS64TPNF-G-AME2 (RAMXEED MB85RS64T)
+
+The exact orderable suffix is listed in the manufacturer datasheet's marking examples for the 8-pin SOP 150-mil package. The MB85RS64T datasheet specifies 8,192 × 8 bits, 10 MHz maximum SPI, 10^13 read/write operations per byte, 10-year data retention at +85°C, 1.8–3.6 V and -40°C to +85°C. This is a more defensible retention statement than a generic claim of "very long retention".
+
+### TPS3828-33DBVR (Texas Instruments)
+
+TI lists this orderable part as active, catalog grade, -40°C to +85°C, with an open-drain reset output and a nominal 1.6-s watchdog timeout. TI's current product page showed an out-of-stock state at the time it was checked; availability is a point-in-time procurement observation, not a permanent lifecycle conclusion. Obtain a current distributor/manufacturer quote and check approved alternates before BOM release.
+
+### System temperature implication
+
+The current memory/supervisor combination has a component-rated intersection of -40°C to +85°C, not +105°C, because the MB85RS64T and TPS3828-33DBVR are limited to +85°C. This is a component rating intersection, not a validated ambient operating range for the complete PCB. Board-level thermal rise, connector, solder, passives and enclosure derating still require evaluation.
+
+## 15. Additional 2026 research and how it changes the novelty boundary
+
+- Raj et al., 2026, IOP *Engineering Research Express*, demonstrate a March-test BIST and spare-row BISR flow for synchronous SRAM, including post-repair verification. This reinforces that test + spare remapping + re-verification are established concepts in embedded SRAM.
+- The 2026 IEEE European Test Symposium paper on REBISR and in-page fault scrambling studies coordinated ECC and physical spare usage for NAND flash. It shows that even the ECC/spare-allocation relationship is an active research area; AegisMem should not claim a novel ECC/spare scheme.
+- Goffman-Vinopal, *Electronics* (15 October 2026), studies bounded post-failure recovery for clustered upsets in interleaved SRAM and emphasizes independently protected metadata before write-back. Its memory technology and recovery model differ from AegisMem's external SPI NOR, but it is relevant to the general principle that a plausible repair candidate must not be treated as proof.
+- Daxer, Nopel and Sigl, IEEE Open Journal of the Solid-State Circuits Society (2026), evaluate authenticated memory integrity and correction-as-a-search on FPGA. This highlights an important boundary: CRC detects accidental corruption but does not authenticate data against a malicious or compromised writer. AegisMem currently does not claim adversarial integrity.
+
+These papers are not direct product competitors: SRAM BIST/BISR, NAND flash controller repair, interleaved SRAM upset recovery and external SPI NOR firmware remapping solve different physical problems. Their relevance is to establish the prior art and stop AegisMem from overstating novelty.
+
+## 16. New acceptance invariants for the next test campaign
+
+The following should become automated assertions, not just design prose:
+
+1. **No destructive reuse before durable shedding:** if a lower-priority active block is reclaimed, at least two journal replicas must decode to the new task-shed mapping before NOR erase begins.
+2. **Last-known-good preservation:** a recovery operation never erases the only data copy that has passed ECC and end-to-end integrity validation.
+3. **Mapping atomicity:** after any injected power cut, cold boot selects either the previous committed map or a new committed map; never a partially written map.
+4. **Destination-before-map:** a new active mapping is committed only after full destination readback and integrity validation.
+5. **No false independence:** test reports describe TMR as logical record-level redundancy on one FeRAM die, not three independent hardware copies.
+6. **Unknown device rejection:** an unapproved NOR JEDEC ID or unsupported geometry must prevent destructive provisioning/recovery.
+7. **Bounded retry:** no persistent error path can refresh the watchdog indefinitely without advancing an observable recovery phase.
+8. **Explicit failure:** when quorum or trusted payload is absent, the system reports fail-closed/journal-corrupt rather than inventing a mapping.
+
+Items 1–4 are directly relevant to the current C engine and host fault model. Items 5–8 require additional tests or implementation work before they can be marked closed.
+
+## 17. Source links added in this update
+
+- Winbond, W25Q16RV Revision J datasheet (2026): https://mm.digikey.com/Volume0/opasdata/d220001/medias/docus/8919/W25Q16RV.pdf
+- Winbond exact W25Q16RVCNJM product specification: https://winbond.com/hq/product/code-storage-flash/qspi-nor/w25q-rv/?__locale=en&partNo=W25Q16RVCNJM
+- RAMXEED, MB85RS64T datasheet DS501-00051-3v2-E: https://www.ramxeed.com/assets/images/products/datasheet/FeRAM/s3/MB85RS64T-DS3v2-E.pdf
+- TI, TPS3828-33DBVR product and datasheet page: https://www.ti.com/product/TPS3828/part-details/TPS3828-33DBVR
+- ST, AN5342 Rev 8 (February 2026): https://www.st.com/content/st_com/en/technical-documents/an5342--how-to-use-error-correction-code-ecc-management-for-internal-memories-protection-on-stm32-mcus-stmicroelectronics.html
+- ST, AN4894 EEPROM emulation and power-failure robustness: https://www.st.com/content/st_com/en/technical-documents/an4894-how-to-use-eeprom-emulation-on-stm32-mcus-stmicroelectronics.html
+- Raj et al., 2026 BIST–BISR paper: https://doi.org/10.1088/2631-8695/ae8ab1
+- 2026 IEEE ETS REBISR paper: https://doi.org/10.1109/ETS69887.2026.11591696
+- Goffman-Vinopal, 2026 bounded-residual SRAM recovery: https://doi.org/10.3390/electronics15204738
+- Daxer, Nopel and Sigl, 2026 memory confidentiality/integrity: https://doi.org/10.1109/OJSSCS.2026.3693201
+- Government of India, Semicon 2.0: https://www.pib.gov.in/PressReleasePage.aspx?PRID=2284784&lang=1&reg=20
+- Government of India, Electronics Components Manufacturing Scheme: https://www.pib.gov.in/FactsheetDetails.aspx?ModuleId=16&NoteId=151016&id=151016&lang=1&reg=5

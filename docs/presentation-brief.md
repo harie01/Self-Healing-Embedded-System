@@ -1,97 +1,115 @@
-# AegisMem presentation brief
+# AegisMem — current technical presentation brief (provisional)
 
-## One-sentence description
+**Status:** Technical content aligned to challenge branch Rev B2-J as of 2026-12-29.  
+**Important:** This is not the official Design Hacks Round 1 PPT template. Transfer content into the organiser's exact template only after checking its required slide count, headings, layout and submission instructions.
 
-AegisMem is an embedded memory-fault recovery prototype that detects corrupted or unreliable storage blocks, verifies a persistent backup, relocates data to a spare block, records the new mapping, and degrades non-critical work when recovery resources run low.
+## One-sentence proposition
 
-## Recommended 10-slide structure
+AegisMem is a firmware-managed resilience layer for external embedded storage that detects selected integrity faults, validates a recovery copy, durably records recovery decisions, quarantines and relocates recoverable data, and explicitly degrades or fails closed when recovery resources are insufficient.
 
-### 1. Title and objective
-- AegisMem ? Self-Healing Embedded Memory Prototype.
-- EC-02 problem: permanent memory faults can cause repeated failure even after a watchdog reset.
-- Visual: Rev A PCB 3D top render.
+## What the project is — and is not
 
-### 2. The failure problem
-- A watchdog can restart a processor but does not repair a permanently failing storage address.
-- Rebooting into the same faulty block can repeat the failure.
-- Visual: simple active-block ? fault ? reboot loop diagram.
+- **Is:** a C99 storage-recovery engine, STM32L432KC integration, SPI NOR payload storage, SPI FeRAM journal, host/virtual-SPI test environment and KiCad Rev B2-J carrier.
+- **Is not:** a self-repairing memory IC, an on-die SRAM BISR implementation, an AI repair engine, a universal internal MCU flash repair tool, or a production-qualified safety subsystem.
+- **Novelty boundary:** ECC, CRC, replication, journaling, block remapping, BIST/BISR and wear levelling are established techniques. The contribution claimed is their auditable system-level orchestration under a constrained MCU recovery policy.
 
-### 3. Proposed architecture
-- C99 recovery engine.
-- Storage abstraction separates recovery policy from NOR/FRAM and MCU-specific drivers.
-- STM32L432KC target adapter.
-- SPI NOR for task records; SPI FRAM for persistent journal.
-- Visual: architecture diagram in README or a clean editable slide diagram.
+## Recommended slide-content map
 
-### 4. Recovery transaction
-- Detect using read status, SECDED ECC and CRC32C.
-- Verify backup before touching the active copy.
-- Persist quarantine, program and verify a spare, then commit the new mapping.
-- Visual: eight-step recovery sequence.
+### 1. Problem and use case
+- Problem: a watchdog reset can restart the MCU but cannot make a persistently defective storage address safe.
+- Scope: selected external non-volatile data regions in non-safety-critical embedded nodes.
+- Show one failure loop: fault → reset → same faulty mapping → repeated failure.
 
-### 5. Hardware implementation
-- Rev A 80 mm ? 60 mm, four copper layers.
-- STM32L432KC, W25Q16JV-compatible NOR, MB85RS64V FRAM, TPS3823 supervisor.
-- SWD, UART, test points and removable chip-select links.
-- Visuals: PCB 3D top/bottom and schematic PDF.
-- Explicitly state that the board has not been fabricated or bench-tested.
+### 2. Existing methods and the gap
+- ECC corrects/detects errors within its codeword; it does not by itself recover a full application data block.
+- CRC detects accidental corruption but does not correct or authenticate.
+- BIST/BISR repairs embedded SRAM rows/columns in silicon; NAND FTLs already manage ECC, bad blocks and wear levelling.
+- AegisMem focuses on firmware-level recovery decisions for external SPI NOR, with durable metadata and service policy.
 
-### 6. Memory and resource budget
-- Target engine context: 240 bytes.
-- Fault map: 112 bytes.
-- Telemetry: 20 bytes.
-- FRAM journal wire format: 768 bytes of 8 KiB (9.375%).
-- Stack: 8 KiB reserved; 3,524-byte worst reviewed static path; 4,668-byte static margin.
-- NOR layout: 16 sectors = 64 KiB allocated; 4 KiB payload across 16 logical blocks. Explain the isolation-over-density trade-off.
+### 3. System architecture
+- STM32L432KC / NUCLEO-L432KC.
+- Winbond W25Q16RVCNJM SPI NOR, 2 MiB.
+- RAMXEED MB85RS64TPNF-G-AME2 SPI FeRAM, 8 KiB.
+- TI TPS3828-33DBVR supervisor/watchdog.
+- Rev B2-J 2-layer carrier, 62.1 × 48.1 mm.
+- Explain common-mode limitations: NOR and FRAM share MCU, SPI bus, PCB and supply; three logical journal replicas on one FRAM die are not three independent devices.
 
-### 7. Software and verification
-- 9/9 host/integration steps passed after the Golden reference boot fix.
-- ARM runtime image and one-time factory image cross-build and ELF checks pass.
-- KiCad ERC/DRC run: 11/11 combined host + CAD steps passed; configured exclusions remain.
-- 84 compiler stack-usage records classified static.
-- Visual: concise verification matrix, not a wall of terminal screenshots.
+### 4. Recovery policy
+Use the actual order and explain the safety condition at each step:
+1. Detect and classify integrity evidence.
+2. Verify the backup with SECDED and CRC32C.
+3. Persist quarantine/recovery intent.
+4. Choose a spare using current allocator policy.
+5. Erase/program and read back the destination.
+6. Commit the new mapping only after destination verification.
+7. Preserve last known-good data and report degraded/fail-closed state when needed.
 
-### 8. Comparative experiments
-- 100 trials per fault count, 1?12 permanent block faults, three software policy models.
-- At 8 faults: watchdog 16%, static A/B 50%, AegisMem 71% simulated telemetry survival.
-- At 5 faults: 38%, 74%, 85%, respectively.
-- Visual: results/plots/survival_vs_faults.png.
-- State clearly that these are simulated model comparisons, not hardware benchmarks or commercial-product measurements.
+### 5. Transaction safety improvement
+- A code review found that the critical spare-exhaustion path could reclaim a lower-priority task's active block before persisting the task-shed decision.
+- The engine now commits the shed decision before destructive reuse.
+- A regression test injects power loss during that journal commit and checks that the old active data is not erased.
+- **Do not call this test passed until a non-cancelled CI run confirms it.**
 
-### 9. Power-cut and metadata stress
-- 300 modeled torn-write trials: 100% integrity retained.
-- TMR journal model: 0/3 and 1/3 replica corruption recover; 2/3 and 3/3 are rejected as unrecoverable.
-- 50 modeled wear runs; no physical endurance claim.
-- Visual: results/plots/power_loss_integrity.png.
+### 6. Hardware feasibility and exact constraints
+- NOR: W25Q16RV, 256-byte page, 4-KiB sector, tPP 0.25 ms typical / 2 ms max, tSE 30 ms typical / 240 ms max (datasheet Rev J).
+- FeRAM: MB85RS64T, 8 KiB, 10 MHz max SPI, 10^13 read/write operations per byte, 10-year retention at +85°C.
+- Supervisor: TPS3828-33DBVR, nominal 1.6-s watchdog, -40°C to +85°C.
+- Component temperature intersection: -40°C to +85°C. This is not a board-level qualification.
+- Firmware timeouts: 20 ms page program and 600 ms sector erase. These are software timeout ceilings, not measured timings.
 
-### 10. Limits, next steps and conclusion
-- No physical assembly, SWD flash, measured current, SPI waveform, WDI timing or HIL has been completed.
-- Only STM32L432KC target firmware exists; other boards require a HAL/board port.
-- Golden Core is not an executable bootloader and WRP is not programmed.
-- Next: exact MPN sign-off, board assembly, current-limited power-up, SWD/UART/SPI tests, power-cut HIL, stack watermark, then Rev B improvements.
-- Visual: release-gate checklist.
+### 7. Verification evidence
+Report the latest non-cancelled CI workflow and its exact commit. Keep evidence classes separate:
+- Host C tests.
+- Python/model tests.
+- Virtual SPI driver tests.
+- ARM target build/static ELF analysis.
+- KiCad ERC/DRC.
+- Physical HIL and measurements (not completed).
 
-## Evidence wording
+Never merge these into a single claim such as “fully hardware tested”.
 
-Use these exact terms:
+### 8. Innovation and differentiation
+Defensible contribution:
+- durable recovery state;
+- source validation before destructive actions;
+- persistent mapping reconstruction after reset;
+- criticality-aware service degradation;
+- explicit fail-closed policy;
+- transparent failure evidence and testable invariants.
 
-- **Host test** for compiled desktop tests and peripheral mocks.
-- **Simulation** for generated fault schedules and modeled timing.
-- **Target build** for the ARM ELF and linker verification.
-- **Static analysis** for stack, memory map and source checks.
-- **Physical measurement** only after real instruments are used on an assembled board.
+Do not claim new ECC, silicon repair, independent triplication or zero data loss.
 
-Do not say "works on all development boards", "100% reliable", "2 W measured", "real-time benchmark", "physically self-healing", "fabrication ready", or "Golden Core bootloader" in the current presentation.
+### 9. Stakeholder and India deployment fit
+- OEM: BOM, area, boot latency, write endurance, component sourcing, manufacturing test.
+- Manufacturer: exact MPN, package, process, qualification, lot traceability and PCN lifecycle.
+- Technician: diagnostic codes, local logs, replaceable module, recovery procedure.
+- Consumer: data-loss transparency, repair cost, privacy and offline operation.
+- India: local design/firmware/PCB assembly opportunity; disclose imported IC dependence; qualify brownout, heat, humidity, EMI/ESD and repair workflows for the actual application.
 
-## Visual assets
+### 10. Feasibility gates and next milestone
+- Current: software and CAD prototype evidence.
+- Pending: fresh CI pass for new regression, exact device profile/geometry validation, physical assembly, power/current measurements, SPI waveform, watchdog timing, power-cut HIL and runtime stack watermark.
+- Next milestone: close the cold-boot/power-cut matrix and complete a controlled physical prototype bring-up.
+- Product qualification and safety certification are outside current evidence.
 
-- PCB top: hardware/kicad/aegismem-rev-a/renders/pcb-3d-top.png
-- PCB bottom: hardware/kicad/aegismem-rev-a/renders/pcb-3d-bottom.png
-- Schematic: hardware/kicad/aegismem-rev-a/aegismem-rev-a-schematic.pdf
-- Survival comparison: results/plots/survival_vs_faults.png
-- Power-loss and journal stress: results/plots/power_loss_integrity.png
-- Recovery latency model: results/plots/recovery_latency_dist.png
-- Memory and telemetry overhead: results/plots/memory_and_telemetry_overhead.png
+## Figures and evidence to use
 
+Prefer current B2-J artifacts and dated results:
+- README architecture and transactional recovery figures.
+- Current B2-J PCB and schematic, not Rev A/B2-I renders.
+- Latest M3 results only with matching raw CSV and report.
+- Latest CI workflow for code test totals.
+- Current B2-J ERC/DRC reports.
+- New regression test and source diff for the reclaimed-block ordering correction.
 
-KiCad share archive: releases/aegismem-rev-a-kicad-source.zip (SHA-256 is recorded in releases/README.md).
+## Claims checklist before export
+
+- [ ] Official organiser template used without changing required slide order.
+- [ ] Every numerical claim has a source file, datasheet page or test artifact.
+- [ ] Test totals match the latest successful CI run.
+- [ ] Rev B2-J and exact MPNs used consistently.
+- [ ] Simulation, virtual HIL, target build and physical HIL are labelled separately.
+- [ ] Common-mode failure limits are stated.
+- [ ] No automotive/medical/safety certification claim.
+- [ ] No claim of zero data loss or universal memory repair.
+- [ ] Physical tests are marked pending until evidence is captured.

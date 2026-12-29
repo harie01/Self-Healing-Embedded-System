@@ -205,6 +205,7 @@ Open the Rev B2-J project using its `.kicad_pro` file. Its release directory con
 ## Engineering documents
 
 - [System architecture](docs/system-architecture.md)
+- [Feasibility and innovation research review](docs/feasibility-innovation-research-review.md)
 - [Engineering methodology](docs/engineering-methodology.md)
 - [Design overview](docs/design-overview.md)
 - [Verification matrix](docs/verification-matrix.md)
