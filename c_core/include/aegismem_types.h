@@ -33,7 +33,8 @@ typedef enum {
     AEGIS_ERR_WEAR_OUT = -9,
     AEGIS_ERR_TIMEOUT = -10,
     AEGIS_ERR_BUS_ERROR = -11,
-    AEGIS_ERR_RECOVERY_PENDING = -12 /* durable progress; next health cycle continues */
+    AEGIS_ERR_RECOVERY_PENDING = -12, /* durable progress; next health cycle continues */
+    AEGIS_ERR_CRITICAL_CRASH = -13 /* immutable Golden Core integrity lost */
 } aegis_err_t;
 
 typedef enum {
