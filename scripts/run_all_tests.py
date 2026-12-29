@@ -65,19 +65,29 @@ def run_step(name: str, cmd: List[str], cwd: Path = REPO_ROOT) -> Dict[str, obje
             timeout=120,
         )
         dt = time.monotonic() - t0
-        ok = proc.returncode == 0
-        print(f"[{'PASS' if ok else 'FAIL'}] {name} ({dt:.2f}s)")
-        if not ok:
+        partial = "RESULT: PARTIAL PASS" in proc.stdout
+        ok = proc.returncode == 0 and not partial
+        status = "SKIP" if partial else ("PASS" if ok else "FAIL")
+        print(f"[{status}] {name} ({dt:.2f}s)")
+        if partial:
+            print("  reason: checker completed only a subset of the requested validation")
+        elif not ok:
             print("  stdout:", proc.stdout[-1000:])
             print("  stderr:", proc.stderr[-1000:])
-        return {
+        result = {
             "name": name,
-            "status": "PASS" if ok else "FAIL",
+            "status": status,
             "returncode": proc.returncode,
             "duration_s": round(dt, 3),
             "stdout_tail": proc.stdout[-600:],
             "stderr_tail": proc.stderr[-600:],
         }
+        if partial:
+            result["reason"] = (
+                "The checker reported PARTIAL PASS. This is recorded as SKIP, "
+                "not PASS, because the complete validation was unavailable."
+            )
+        return result
     except Exception as exc:  # pragma: no cover
         dt = time.monotonic() - t0
         print(f"[FAIL] {name} ({dt:.2f}s) -- {exc}")
@@ -120,26 +130,14 @@ def main() -> int:
     with tempfile.TemporaryDirectory(prefix="aegismem_test_") as tmp:
         tmp_path = Path(tmp)
 
-        # 1. Pin-map checker (H-03). The legacy Rev A checker can return
-        # exit code 0 after checking only firmware package-pin constants when
-        # the KiCad XML netlist is absent. Do not report that partial result as
-        # a full CSV-to-netlist pin-map PASS.
-        r_pin = run_step(
-            "H-03 Pin-map consistency (CSV vs XML vs board_pins.h)",
-            [sys.executable, "hardware/tools/check_pin_map.py"],
+        # 1. Pin-map checker (H-03). A checker-reported PARTIAL PASS is
+        # classified as SKIP by run_step, never as a complete validation PASS.
+        results.append(
+            run_step(
+                "H-03 Pin-map consistency (CSV vs XML vs board_pins.h)",
+                [sys.executable, "hardware/tools/check_pin_map.py"],
+            )
         )
-        if "RESULT: PARTIAL PASS" in str(r_pin.get("stdout_tail", "")):
-            r_pin["status"] = "SKIP"
-            r_pin["reason"] = (
-                "Firmware package-pin constants were checked, but the KiCad "
-                "net-to-pad comparison was unavailable because the legacy "
-                "Rev A XML netlist is not committed. This is not a full H-03 pass."
-            )
-            print(
-                "[SKIP] H-03 full net-to-pad validation unavailable; "
-                "partial firmware-pin evidence retained in JSON."
-            )
-        results.append(r_pin)
 
         # 2. C99 core unit & integration tests
         c_core_bin = tmp_path / f"test_c_core{ext}"
