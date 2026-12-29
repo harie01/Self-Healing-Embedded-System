@@ -791,7 +791,8 @@ aegis_err_t aegis_engine_tick(aegis_engine_t *eng, aegis_telemetry_pkt_t *out_pk
             continue;
         }
 
-        eng->last_fault_type = transient_corrected ? FAULT_TRANSIENT_SINGLE_SEU : FAULT_STORAGE_INTEGRITY;
+        eng->last_fault_type = (transient_corrected || active_state == BLOCK_SUSPECT)
+                                   ? FAULT_TRANSIENT_SINGLE_SEU : FAULT_STORAGE_INTEGRITY;
         if (transient_corrected) {
             /* SECDED corrected the read and the independent CRC agreed. Do not
              * label this a permanent defect; persist a SUSPECT quarantine first. */
