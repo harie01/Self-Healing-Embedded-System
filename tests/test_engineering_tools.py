@@ -4,6 +4,11 @@ from tools.engineering.failure_domains import ARCHITECTURE,analyze
 class PowerTests(unittest.TestCase):
  def test_default_is_incomplete_not_fake_pass(self):
   r=estimate(default_manifest()); self.assertEqual(r["status"],"INCOMPLETE"); self.assertFalse(r["pass_claim_permitted"]); self.assertTrue(r["missing_inputs"])
+ def test_default_profile_accounts_for_watchdog_pulldown_current(self):
+  r=estimate(default_manifest())
+  self.assertAlmostEqual(r["known_average_current_mA"],2.64)
+  self.assertEqual(r["status"],"INCOMPLETE")
+  self.assertFalse(r["pass_claim_permitted"])
  def test_complete_manifest_calculates_average(self):
   m={"supply_voltage_v":3.3,"limit_w":0.1,"components":[{"name":"x","modes":[{"name":"idle","current_mA":1,"duty_cycle":.5},{"name":"run","current_mA":3,"duty_cycle":.5}]}]}
   r=estimate(m); self.assertEqual(r["status"],"PASS"); self.assertAlmostEqual(r["known_average_power_w"],.0066)
