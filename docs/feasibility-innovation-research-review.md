@@ -1,7 +1,7 @@
 # AegisMem Feasibility and Innovation Research Review
 
 **Review date:** 2026-12-29
-**Baseline:** `challenge` at `d1abf6920013c98a43ce21549814174355db59c440c2459118d8fc4b200269ef`
+**Baseline:** `challenge` at `95398f8cd6ae58d1d94cf8134bf5b12b149525c97e5126edca411a402a27f650`
 **Purpose:** Strengthen the Round 1 feasibility and innovation case using manufacturer documentation, established memory-reliability methods, current research, system-level failure analysis, manufacturing constraints and India deployment realities.
 
 > **Evidence rule:** This is a design/research review, not a qualification report. It does not certify the PCB, prove physical recovery, establish a safety integrity level, or turn simulated outcomes into field reliability data. Features marked **proposed** are not claimed as implemented.
@@ -569,7 +569,7 @@ The v3 wire format is not backward-compatible with v1 or v2. Fresh provisioning 
 **Sources:** Winbond W25Q16RV datasheet (minimum 100,000 P/E cycles): https://cdn.ozdisan.com/public/product/assets/W25Q16RV.pdf. RAMXEED MB85RS64T endurance/read accounting: https://www.ramxeed.com/assets/images/products/datasheet/FeRAM/s3/MB85RS64T-DS3v2-E.pdf and https://www.ramxeed.com/faq/.
 
 
-## 24. Current v3 verification record — GitHub Actions run #109
+## 24. Historical v3 verification record — superseded by section 27
 
 The current `challenge` HEAD `32a128f5af7521e3e965b06180d1175bf5046e8d2d08048444092f6a6a6b1d5b` passed GitHub Actions run #109: https://github.com/harie01/Self-Healing-Embedded-System/actions/runs/52424100348
 
@@ -587,7 +587,7 @@ The new wear-threshold regression passed: after all free candidates and the shed
 **Still unverified:** ARM-target structure probe/ELF/stack rebuild after v3, physical assembly, electrical bring-up, measured power, real power-cut HIL, watchdog timing margin, thermal/environmental testing, manufacturing qualification and field reliability. CI success does not close these gates.
 
 
-## 25. Implemented confidence-aware recovery policy
+## 25. Confidence-aware recovery policy implementation record — historical test counts superseded by section 27
 
 The earlier recommendation to distinguish transient and permanent fault evidence has now been implemented in `c_core/src/aegismem_engine.c`, with regression coverage in `tests/test_c_core.c`.
 
@@ -632,3 +632,53 @@ A separately versioned source-built campaign now exists under `results/m2/curren
 The older `docs/research-and-gap.md` draft has been replaced with a corrected evidence-bound summary. Numerical power/cost claims, arbitrary 12-fault tolerance, independent TMR and physical 0xAA/0x55 diagnostic claims are not accepted without new measured evidence.
 
 The current M2 source-built results show equal 100% recovery success for AegisMem and the software dual-bank baseline on the five recoverable scenarios, but AegisMem incurs roughly 11.5?19x higher model-derived p95 recovery time and additional journal/erase operations. The differentiator is transactional power-cut integrity and recovery policy, not faster recovery. See the M2 audit report for the per-scenario measurements and evidence limits.
+
+
+## 27. Authoritative verification snapshot — 2026-12-29
+
+This section supersedes historical CI counts and target-resource caveats in sections 19–25. It is the current evidence snapshot for the remote `challenge` branch. It does not establish physical hardware readiness.
+
+**Repository state**
+- Branch: `challenge`
+- HEAD: `95398f8cd6ae58d1d94cf8134bf5b12b149525c97e5126edca411a402a27f650`
+- Commit: `ci: clarify current-source M2 provenance step`
+- GitHub Actions run: [52476721993](https://github.com/harie01/Self-Healing-Embedded-System/actions/runs/52476721993) — completed successfully.
+
+**Current automated evidence**
+- Strict C99 core suite: 40 passed, 0 failed.
+- Python regression suite: 73 passed, 0 failed, 1 skipped. The skip is the historical-artifact test whose original archived DLL is unavailable; it is not counted as a pass.
+- Cross-platform engineering validation: passed.
+- Current-source M2 artifact-manifest verification: passed.
+- Complete-health-cycle M2 FFI smoke test: passed.
+- Systematic C-engine fault campaign: passed.
+- Rev B2-J evidence-gated power-budget/common-cause checks: passed.
+- Experiment-artifact regeneration and verification: passed.
+- ARM NUCLEO-L432KC ELF build, target structure budgets, linker sections, forbidden-symbol checks and static stack-chain analysis: passed.
+
+**Latest ARM static resource report**
+- `aegis_engine_t`: 304 / 320 bytes.
+- `aegis_fault_map_t`: 176 / 192 bytes.
+- `.text`: 15,340 bytes.
+- `.bss`: 164 bytes.
+- `.golden_core`: 80 bytes.
+- Static worst-case stack estimate: 3,828 / 8,192 bytes; calculated margin 4,364 bytes.
+
+These are build and static-analysis figures. They do not replace physical runtime stack-watermark measurement.
+
+**Current M2 evidence**
+- The new source-built campaign contains 1,800 and 900 trials, archived with a compiler/source/binary/dataset hash manifest.
+- Both archived campaigns replayed locally against the exact source-built DLL and matched parsed rows, summaries and reports.
+- Across five recoverable scenarios, AegisMem and the software dual-bank baseline each recorded 100% verified recovery in the tested model. The campaign therefore does not establish a recovery-success advantage over dual bank.
+- AegisMem's modeled p95 recovery is approximately 140–273 ms versus 12.1–14.6 ms for the dual-bank model, with additional journal commits and erase operations. These are simulator outputs, not MCU timing.
+- The deliberately unrecoverable active-and-backup-corrupt scenario produced hard crashes in the current campaign; it did not demonstrate recovery from loss of every trusted payload copy.
+- The historical DLL expected at SHA-256 `095d82b8dff07a765e51c0e8a1b2e83ca01c8bec1c9e4b51a93e694a32cf5cc6` remains unavailable. The historical 1,800-row byte-hash mismatch and 900-row semantic comparison remain unresolved. The current-source campaign is a separate baseline, not a repair of the historical provenance chain.
+
+**Open engineering gates**
+1. Correct and verify exact MPN/datasheet revision timing in the NOR driver and simulator; the timing budget currently states RV values but still asks for simulator-constant reconciliation.
+2. Measure complete worst-case health-cycle time against the minimum TPS3828 watchdog timeout and tolerance on the assembled board.
+3. Perform physical power interruption during NOR program/erase and FeRAM journal updates; compare reboot behaviour with the simulator model.
+4. Measure SPI signal integrity, power rail transients/current, reset/WDI timing and runtime stack watermark.
+5. Complete independent Gerber/drill/BOM/MPN/connector/DFM review before fabrication.
+6. Execute thermal/environmental and endurance tests appropriate to the intended application.
+
+**Engineering verdict:** software architecture and CI are substantially more mature, with repeatable host evidence and a reproducible current-source M2 baseline. The design is still a prototype candidate, not a hardware-validated or manufacturing-released product. The strongest innovation claim remains the bounded integration of verified-source relocation, persistent recovery intent, quorum repair, wear-aware spare policy and task-criticality-aware fail-safe behaviour. Do not claim faster recovery, superior success rate to dual bank, independent TMR, safety certification or field reliability.
