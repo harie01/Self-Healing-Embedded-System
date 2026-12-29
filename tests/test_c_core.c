@@ -167,12 +167,12 @@ static void test_fault_recovery_uses_verified_persistent_backup(void) {
     ASSERT_TRUE(tick_until_quiescent(&eng, &pkt) == AEGIS_OK, "single-bit recovery");
     ASSERT_TRUE(eng.metrics.secded_single_corrections >= 1U, "expected SECDED detection");
     ASSERT_TRUE(eng.map.tasks[0].active_block != orig_blk, "suspect block must be quarantined and relocated");
-    ASSERT_TRUE(eng.map.block_state[orig_blk] == BLOCK_DEAD, "suspect block must be isolated");
+    ASSERT_TRUE(eng.map.block_state[orig_blk] == BLOCK_SUSPECT, "correctable source must be suspect, not permanently dead");
     ASSERT_TRUE(eng.map.block_state[backup_blk] == BLOCK_HEALTHY, "persistent backup must remain available");
     ASSERT_TRUE((uint8_t)(eng.hal.blocks[backup_blk].words[0].data & 0xFFU) == original_backup_first_byte,
                 "backup must not be modified");
     ASSERT_TRUE(eng.metrics.relocations_succeeded == 1U, "expected one verified relocation");
-    ASSERT_TRUE(eng.last_fault_type == FAULT_STORAGE_INTEGRITY, "integrity event classification");
+    ASSERT_TRUE(eng.last_fault_type == FAULT_TRANSIENT_SINGLE_SEU, "correctable single-bit event classification");
     ASSERT_TRUE(aegis_verify_telemetry(&pkt), "telemetry CRC invalid");
 }
 
@@ -426,17 +426,24 @@ static void test_cascading_exhaustion_fails_closed_not_golden(void) {
 static void test_wear_out_endurance_triggers_isolation(void) {
     aegis_engine_t eng;
     aegis_telemetry_pkt_t pkt;
-    /* Set artificially low endurance (5 erase cycles) to test wear-out detection */
     ASSERT_TRUE(aegis_engine_init(&eng, AEGIS_MODE_AEGISMEM, 5U) == AEGIS_OK, "init");
 
-    uint8_t blk = eng.map.tasks[0].active_block;
-    /* Trigger repeated transient flips to force scrub erases until block wears out */
-    for (int i = 0; i < 8; ++i) {
-        (void)aegis_hal_inject_transient_flip(&eng.hal, blk, 0U, 1ULL, 0U);
-        (void)aegis_engine_tick(&eng, &pkt);
-    }
-    ASSERT_TRUE(eng.map.block_state[blk] == BLOCK_DEAD, "worn-out block must be isolated");
-    ASSERT_TRUE(eng.map.tasks[0].active_block != blk, "task must relocate off worn-out block");
+    uint8_t active = eng.map.tasks[0].active_block;
+    uint8_t worn_spare = 9U; /* First allocator candidate in the factory map. */
+    /* Simulate a spare whose device-side P/E counter has reached its limit. */
+    eng.hal.blocks[worn_spare].erase_count = 5U;
+    ASSERT_TRUE(aegis_hal_inject_stuck_at(&eng.hal, active, 0U, 1ULL, 0ULL) == AEGIS_OK,
+                "inject a permanent active-block failure");
+    ASSERT_TRUE(tick_until_quiescent(&eng, &pkt) == AEGIS_OK,
+                "recovery must reject worn spare and continue to a healthy candidate");
+    ASSERT_TRUE(eng.map.block_state[worn_spare] == BLOCK_DEAD,
+                "device-reported erase-limit failure must isolate the worn spare");
+    ASSERT_TRUE(eng.map.block_state[active] == BLOCK_DEAD,
+                "permanent source fault must remain permanently isolated");
+    ASSERT_TRUE(eng.map.tasks[0].active_block != active,
+                "task must relocate away from permanent source fault");
+    ASSERT_TRUE(eng.metrics.relocations_failed_bad_spare >= 1U,
+                "worn spare rejection must be counted");
     ASSERT_TRUE(aegis_is_telemetry_alive(&eng), "telemetry alive after wear-out");
 }
 
