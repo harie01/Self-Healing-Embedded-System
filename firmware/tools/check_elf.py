@@ -7,6 +7,7 @@ Golden Core, Heap/Syscall-Absence, RAM-Overlap, and -fstack-usage Checker.
 from __future__ import annotations
 
 import argparse
+import os
 import re
 import subprocess
 import sys
@@ -238,9 +239,10 @@ def main() -> int:
     parser.add_argument("--toolchain-bin", type=Path, required=True)
     args = parser.parse_args()
 
-    readelf = str(args.toolchain_bin / "arm-none-eabi-readelf.exe")
-    nm = str(args.toolchain_bin / "arm-none-eabi-nm.exe")
-    objdump = str(args.toolchain_bin / "arm-none-eabi-objdump.exe")
+    suffix = ".exe" if os.name == "nt" else ""
+    readelf = str(args.toolchain_bin / ("arm-none-eabi-readelf" + suffix))
+    nm = str(args.toolchain_bin / ("arm-none-eabi-nm" + suffix))
+    objdump = str(args.toolchain_bin / ("arm-none-eabi-objdump" + suffix))
 
     errors: List[str] = []
     sections = parse_sections(run([readelf, "-S", str(args.elf)]))
