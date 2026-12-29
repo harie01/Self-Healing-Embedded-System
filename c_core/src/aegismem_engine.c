@@ -537,6 +537,7 @@ static aegis_err_t relocate_task_aegismem(aegis_engine_t *eng, uint8_t task_idx)
             return AEGIS_ERR_RECOVERY_PENDING;
         }
 
+        uint8_t retired_block = task->active_block;
         task->active_block = cand;
         task->mode = TASK_RELOCATED;
         task->version++;
@@ -549,6 +550,10 @@ static aegis_err_t relocate_task_aegismem(aegis_engine_t *eng, uint8_t task_idx)
         }
         eng->metrics.journal_commits++;
         eng->metrics.relocations_succeeded++;
+        if (eng->map.block_state[retired_block] == BLOCK_SUSPECT &&
+            eng->metrics.transient_repairs < UINT32_MAX) {
+            eng->metrics.transient_repairs++;
+        }
         return AEGIS_OK;
     }
 }
@@ -622,18 +627,32 @@ aegis_err_t aegis_engine_cold_boot_storage(aegis_engine_t *eng, aegis_engine_mod
         }
 
         uint8_t failed_block = task->active_block;
-        bool already_quarantined = (eng->map.block_state[failed_block] == BLOCK_DEAD);
-        bool needs_recovery = (eng->map.block_state[failed_block] != BLOCK_HEALTHY);
+        uint8_t prior_state = eng->map.block_state[failed_block];
+        bool already_quarantined = (prior_state == BLOCK_DEAD || prior_state == BLOCK_SUSPECT);
+        bool needs_recovery = (prior_state != BLOCK_HEALTHY);
+        bool transient_corrected = false;
         if (!needs_recovery) {
             bool had_single_bit_fix = false;
             err = inspect_task_block(eng, t, failed_block, true, &had_single_bit_fix);
+            transient_corrected = (err == AEGIS_OK && had_single_bit_fix);
             needs_recovery = (err != AEGIS_OK) || had_single_bit_fix;
         }
         if (!needs_recovery) {
             continue;
         }
 
-        if (!already_quarantined) {
+        if (transient_corrected) {
+            /* A corrected SECDED event with a matching end-to-end CRC is suspect,
+             * not proof of a permanent cell fault. Persist SUSPECT before relocation. */
+            eng->map.block_state[failed_block] = BLOCK_SUSPECT;
+            saturate_inc_u8(&eng->map.fail_count[failed_block]);
+            eng->map.sys_state = SYS_RELOCATING;
+            err = aegis_journal_commit_storage(&eng->storage, &eng->map);
+            if (err != AEGIS_OK) {
+                return err;
+            }
+            eng->metrics.journal_commits++;
+        } else if (!already_quarantined) {
             eng->map.block_state[failed_block] = BLOCK_DEAD;
             saturate_inc_u8(&eng->map.fail_count[failed_block]);
             eng->metrics.permanent_blocks_isolated++;
@@ -706,11 +725,13 @@ aegis_err_t aegis_engine_tick(aegis_engine_t *eng, aegis_telemetry_pkt_t *out_pk
         uint64_t t_start = storage_time_us(eng);
         bool had_secded_fix = false;
         bool use_secded = (eng->mode == AEGIS_MODE_AEGISMEM);
-        bool already_quarantined = (eng->map.block_state[task->active_block] == BLOCK_DEAD);
+        uint8_t active_state = eng->map.block_state[task->active_block];
+        bool already_quarantined = (active_state == BLOCK_DEAD || active_state == BLOCK_SUSPECT);
 
         aegis_err_t ierr = already_quarantined
                                ? AEGIS_ERR_STUCK_AT_FAULT
                                : inspect_task_block(eng, t, task->active_block, use_secded, &had_secded_fix);
+        bool transient_corrected = (ierr == AEGIS_OK && had_secded_fix);
 
         if (ierr == AEGIS_OK && !had_secded_fix) {
             continue;
@@ -767,8 +788,23 @@ aegis_err_t aegis_engine_tick(aegis_engine_t *eng, aegis_telemetry_pkt_t *out_pk
             continue;
         }
 
-        eng->last_fault_type = FAULT_STORAGE_INTEGRITY;
-        if (!already_quarantined) {
+        eng->last_fault_type = transient_corrected ? FAULT_TRANSIENT_SINGLE_SEU : FAULT_STORAGE_INTEGRITY;
+        if (transient_corrected) {
+            /* SECDED corrected the read and the independent CRC agreed. Do not
+             * label this a permanent defect; persist a SUSPECT quarantine first. */
+            eng->map.block_state[task->active_block] = BLOCK_SUSPECT;
+            saturate_inc_u8(&eng->map.fail_count[task->active_block]);
+            eng->map.sys_state = SYS_RELOCATING;
+            aegis_err_t jerr = aegis_journal_commit_storage(&eng->storage, &eng->map);
+            if (jerr == AEGIS_ERR_POWER_CUT) {
+                eng->metrics.power_cuts_survived++;
+            }
+            if (jerr != AEGIS_OK) {
+                return jerr;
+            }
+            eng->metrics.journal_commits++;
+            already_quarantined = true;
+        } else if (!already_quarantined) {
             eng->map.block_state[task->active_block] = BLOCK_DEAD;
             saturate_inc_u8(&eng->map.fail_count[task->active_block]);
             eng->metrics.permanent_blocks_isolated++;
