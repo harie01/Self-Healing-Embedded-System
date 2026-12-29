@@ -8,7 +8,7 @@ The C engine maintains a bounded eight-event diagnostic ring. Each record contai
 
 Evidence bits cover SECDED correction, block CRC agreement, task-reference CRC agreement, verified backup, verified replacement readback and persisted SUSPECT state. Confidence is OBSERVED or CORROBORATED; outcome is PENDING, RECOVERED or FAILED.
 
-The API aegis_engine_fault_event_get(engine, newest_index) exposes newest-first history to a service diagnostic consumer. The ring is volatile and is not represented as power-fail-persistent history. Target builds place the ring in a separate static allocation so sizeof(aegis_engine_t) stays within the existing 320-byte target ABI budget. Host builds keep it with the engine instance for deterministic tests.
+The API aegis_engine_fault_event_get(engine, newest_index) exposes newest-first history. Firmware forwards each new event to the UART service console with sequence, timestamp, fault type, task/block, evidence, confidence and outcome fields. The ring is volatile and is not represented as power-fail-persistent history. Target builds place the ring in a separate static allocation so sizeof(aegis_engine_t) stays within the existing 320-byte target ABI budget. Host builds keep it with the engine instance for deterministic tests.
 
 A corrected SECDED event is marked corroborated only after independent CRC checks and backup validation succeed. A replacement is marked recovered only after replacement readback succeeds. A failed backup or exhausted spare is recorded as failed. A power cut can interrupt a pending event; after reset the volatile ring is lost, while the persistent fault map and journal remain the recovery authority.
 

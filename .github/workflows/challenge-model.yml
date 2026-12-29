@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: challenge-validation-${{ github.ref }}
+  group: challenge-validation-${{ github.ref }}-${{ github.sha }}
   cancel-in-progress: false
 
 permissions:
@@ -66,6 +66,18 @@ jobs:
           test -s results/data/experiment_summary.json
           test -s results/SUMMARY.md
           test -s results/plots/survival_vs_faults.png
+
+      - name: Upload engineering validation reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: aegismem-engineering-reports
+          path: |
+            ${{ runner.temp }}/aegismem-fault-campaign.json
+            ${{ runner.temp }}/aegismem-power-budget.json
+            ${{ runner.temp }}/aegismem-failure-domains.json
+            ${{ runner.temp }}/m2-abi-smoke/REPORT.md
+          if-no-files-found: ignore
 
   target-build:
     runs-on: ubuntu-latest

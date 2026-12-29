@@ -49,6 +49,29 @@ hw_status_t uart_diag_send_telemetry(const aegis_hw_ops_t *hw, const aegis_telem
     return hw->uart_write(hw->ctx, frame, sizeof(frame), 100U);
 }
 
+
+hw_status_t uart_diag_print_fault_event(const aegis_hw_ops_t *hw, const aegis_fault_event_t *event) {
+    hw_status_t st;
+    if (hw == NULL || event == NULL) {
+        return HW_ERR_INVALID;
+    }
+    st = uart_diag_print(hw, "FAULT EVENT\r\n");
+    if (st != HW_OK) return st;
+    st = uart_diag_print_hex32(hw, "  SEQUENCE     : ", event->sequence);
+    if (st != HW_OK) return st;
+    st = uart_diag_print_hex32(hw, "  TIMESTAMP ms : ", event->timestamp_ms);
+    if (st != HW_OK) return st;
+    st = uart_diag_print_hex32(hw, "  FAULT TYPE   : ", event->fault_type);
+    if (st != HW_OK) return st;
+    st = uart_diag_print_hex32(hw, "  TASK / BLOCK : ", ((uint32_t)event->task_id << 8U) | event->block_id);
+    if (st != HW_OK) return st;
+    st = uart_diag_print_hex32(hw, "  EVIDENCE     : ", event->evidence);
+    if (st != HW_OK) return st;
+    st = uart_diag_print_hex32(hw, "  CONFIDENCE   : ", event->confidence);
+    if (st != HW_OK) return st;
+    return uart_diag_print_hex32(hw, "  OUTCOME      : ", event->outcome);
+}
+
 hw_status_t uart_diag_print_status_banner(const aegis_hw_ops_t *hw,
                                           const uint8_t nor_id[3],
                                           const uint8_t fram_id[4],

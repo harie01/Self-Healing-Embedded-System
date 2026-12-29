@@ -6,7 +6,10 @@ class PowerTests(unittest.TestCase):
   r=estimate(default_manifest()); self.assertEqual(r["status"],"INCOMPLETE"); self.assertFalse(r["pass_claim_permitted"]); self.assertTrue(r["missing_inputs"])
  def test_complete_manifest_calculates_average(self):
   m={"supply_voltage_v":3.3,"limit_w":0.1,"components":[{"name":"x","modes":[{"name":"idle","current_mA":1,"duty_cycle":.5},{"name":"run","current_mA":3,"duty_cycle":.5}]}]}
-  r=estimate(m); self.assertEqual(r["status"],"PASS"); self.assertAlmostEqual(r["known_average_power_lower_bound_w"],.0066)
+  r=estimate(m); self.assertEqual(r["status"],"PASS"); self.assertAlmostEqual(r["known_average_power_w"],.0066)
+ def test_peak_power_limit_is_enforced_even_when_average_is_low(self):
+  m={"supply_voltage_v":3.3,"limit_w":0.1,"components":[{"name":"x","modes":[{"name":"idle","current_mA":1,"duty_cycle":.99},{"name":"pulse","current_mA":100,"duty_cycle":.01}]}]}
+  self.assertEqual(estimate(m)["status"],"FAIL")
  def test_incomplete_duty_cycle_fails_closed(self):
   m={"supply_voltage_v":3.3,"limit_w":2,"components":[{"name":"x","modes":[{"name":"idle","current_mA":1,"duty_cycle":.4}]}]}
   self.assertEqual(estimate(m)["status"],"INCOMPLETE")

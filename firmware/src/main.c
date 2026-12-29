@@ -36,6 +36,7 @@ int main(void) {
     bool env_ok;
     bool engine_ok = false;
     bool golden_ok;
+    uint32_t last_fault_event_sequence = 0U;
 
     if (stm32l432_board_init(&hw) != HW_OK) {
         for (;;) { }
@@ -108,6 +109,11 @@ int main(void) {
         bool healthy_cycle = false;
         if (engine_ok) {
             aegis_err_t tick_rc = aegis_engine_tick(&eng, &pkt);
+            const aegis_fault_event_t *fault_event = aegis_engine_fault_event_get(&eng, 0U);
+            if (fault_event != NULL && fault_event->sequence != last_fault_event_sequence) {
+                (void)uart_diag_print_fault_event(&hw, fault_event);
+                last_fault_event_sequence = fault_event->sequence;
+            }
             bool recovered = (eng.metrics.relocations_succeeded > 0U);
             bool degraded = (eng.map.sys_state != SYS_NORMAL);
             hw.gpio_write(hw.ctx, BOARD_PIN_FAULT_LED_PORT, BOARD_PIN_FAULT_LED_BIT, !degraded);

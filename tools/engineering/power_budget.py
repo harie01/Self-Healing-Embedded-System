@@ -31,17 +31,18 @@ def estimate(m):
   for mode in modes:
    mn=str(mode.get("name","unnamed")); cur=mode.get("current_mA"); duty=mode.get("duty_cycle")
    if not isinstance(cur,(int,float)) or cur<0: missing.append(f"{name}.{mn}: manufacturer_max_current_mA"); complete=False; continue
+   cp=max(cp,float(cur))
    if not isinstance(duty,(int,float)) or not 0<=duty<=1: missing.append(f"{name}.{mn}: duty_cycle"); complete=False; continue
-   duty_sum+=float(duty); ca+=float(cur)*float(duty); cp=max(cp,float(cur)); known_modes.append(mn)
+   duty_sum+=float(duty); ca+=float(cur)*float(duty); known_modes.append(mn)
   if abs(duty_sum-1)>1e-6: missing.append(f"{name}: duty_cycles_sum_to_1 (got {duty_sum:.6f})"); complete=False
   if known_modes: avg+=ca; peak+=cp; known+=1
   rows.append({"name":name,"complete":complete,"known_average_current_mA":round(ca,6),"known_peak_current_mA":round(cp,6),"known_modes":known_modes})
  complete=not missing; avg_w=v*avg/1000 if isinstance(v,(int,float)) and v>0 else None; peak_w=v*peak/1000 if isinstance(v,(int,float)) and v>0 else None
  status=("PASS" if avg_w is not None and peak_w is not None and avg_w<=limit and peak_w<=limit else "FAIL") if complete else "INCOMPLETE"
  return {"profile":m.get("profile","unnamed"),"status":status,"evidence_class":"datasheet-bounded model, not physical measurement",
- "supply_voltage_v":v,"power_limit_w":limit,"known_component_count":known,"known_average_current_lower_bound_mA":round(avg,6),
- "known_average_power_lower_bound_w":round(avg_w,9) if avg_w is not None else None,
- "known_component_peak_sum_lower_bound_mA":round(peak,6),"known_component_peak_sum_lower_bound_w":round(peak_w,9) if peak_w is not None else None,
+ "supply_voltage_v":v,"power_limit_w":limit,"known_component_count":known,"known_average_current_mA":round(avg,6),
+ "known_average_power_w":round(avg_w,9) if avg_w is not None else None,
+ "known_component_peak_sum_current_mA":round(peak,6),"known_component_peak_sum_power_w":round(peak_w,9) if peak_w is not None else None,
  "missing_inputs":sorted(set(missing)),"components":rows,"pass_claim_permitted":complete and status=="PASS"}
 
 def main():

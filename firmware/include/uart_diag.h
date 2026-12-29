@@ -7,10 +7,11 @@
  */
 
 #include "stm32l432_hal_if.h"
-#include "aegismem_types.h"
+#include "aegismem_engine.h"
 
 hw_status_t uart_diag_print(const aegis_hw_ops_t *hw, const char *str);
 hw_status_t uart_diag_print_hex32(const aegis_hw_ops_t *hw, const char *prefix, uint32_t val);
+hw_status_t uart_diag_print_fault_event(const aegis_hw_ops_t *hw, const aegis_fault_event_t *event);
 hw_status_t uart_diag_send_telemetry(const aegis_hw_ops_t *hw, const aegis_telemetry_pkt_t *pkt);
 hw_status_t uart_diag_print_status_banner(const aegis_hw_ops_t *hw,
                                           const uint8_t nor_id[3],
