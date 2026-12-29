@@ -659,6 +659,30 @@ static void test_persistent_erase_counts_drive_spare_selection(void) {
                 "cold controller reconstruction must retain wear history and mapping");
 }
 
+static void test_allocator_rejects_spares_at_nor_endurance_limit(void) {
+    aegis_engine_t eng;
+    aegis_telemetry_pkt_t pkt;
+    ASSERT_TRUE(aegis_engine_init(&eng, AEGIS_MODE_AEGISMEM, 100000U) == AEGIS_OK,
+                "factory provisioning");
+    /* Free spares and the optional task's reclaimable block have reached 100k P/E. */
+    for (uint8_t b = 4U; b < AEGIS_NUM_BLOCKS; ++b) {
+        eng.map.erase_count[b] = AEGIS_NOR_MIN_ENDURANCE_CYCLES;
+    }
+    ASSERT_TRUE(aegis_journal_commit(&eng.hal, &eng.map) == AEGIS_OK,
+                "persist exhausted wear profile");
+    uint8_t failed_active = eng.map.tasks[0].active_block;
+    ASSERT_TRUE(aegis_hal_inject_stuck_at(&eng.hal, failed_active, 0U,
+                                          0xFFFFFFFFFFFFFFFFULL, 0ULL) == AEGIS_OK,
+                "inject critical active-block fault");
+    ASSERT_TRUE(aegis_engine_tick(&eng, &pkt) == AEGIS_ERR_NO_SPARE,
+                "fail closed when every candidate reached the NOR P/E threshold");
+    ASSERT_TRUE(eng.map.tasks[0].mode == TASK_FAILED_CLOSED &&
+                eng.map.sys_state == SYS_FAIL_CLOSED,
+                "critical data must not be remapped onto a worn-out spare");
+    ASSERT_TRUE(eng.map.erase_count[4] == AEGIS_NOR_MIN_ENDURANCE_CYCLES,
+                "worn-out reclaimed block must not be erased again");
+}
+
 static void test_normal_recovery_relocates_without_fail_closed(void) {
     aegis_engine_t eng;
     aegis_telemetry_pkt_t pkt;
@@ -833,6 +857,7 @@ int main(void) {
     RUN_TEST(test_golden_core_secded_scrub_and_unrecoverable_honesty);
     RUN_TEST(test_reclaimed_block_is_not_erased_before_shed_commit);
     RUN_TEST(test_persistent_erase_counts_drive_spare_selection);
+    RUN_TEST(test_allocator_rejects_spares_at_nor_endurance_limit);
     RUN_TEST(test_normal_recovery_relocates_without_fail_closed);
     RUN_TEST(test_critical_exhaustion_returns_explicit_status);
     RUN_TEST(test_fail_closed_preserves_backup_metadata_and_golden_integrity);

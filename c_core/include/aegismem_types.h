@@ -115,7 +115,7 @@ typedef struct {
     uint8_t  _pad[2];
     uint8_t  block_state[AEGIS_NUM_BLOCKS];
     uint8_t  fail_count[AEGIS_NUM_BLOCKS];
-    uint16_t erase_count[AEGIS_NUM_BLOCKS]; /* persistent conservative erase-intent counters */
+    uint32_t erase_count[AEGIS_NUM_BLOCKS]; /* persistent conservative 32-bit erase-intent counters */
     aegis_reloc_entry_t tasks[AEGIS_MAX_TASKS];
     uint32_t record_crc32c;
 } aegis_fault_map_t;

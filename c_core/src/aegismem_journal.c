@@ -2,7 +2,7 @@
 #include "aegismem_ecc.h"
 #include <string.h>
 
-#define WIRE_PAYLOAD_LEN 134U /* bytes [8..141]: seq_num..tasks..erase counters */
+#define WIRE_PAYLOAD_LEN 166U /* bytes [8..173]: seq_num..tasks..32-bit erase counters */
 
 typedef struct {
     bool valid;
@@ -117,13 +117,13 @@ aegis_err_t aegis_journal_encode_wire(const aegis_fault_map_t *map,
     }
 
     for (uint8_t b = 0U; b < AEGIS_NUM_BLOCKS; ++b) {
-        put_le16(&out_wire[110U + ((size_t)b * 2U)], map->erase_count[b]);
+        put_le32(&out_wire[110U + ((size_t)b * 4U)], map->erase_count[b]);
     }
 
-    /* Bytes 142..151 are reserved and zero-filled for future format extensions. */
-    uint32_t wire_crc = aegis_crc32c(out_wire, 152U);
-    put_le32(&out_wire[152], wire_crc);
-    put_le32(&out_wire[156], AEGIS_JOURNAL_COMMIT_MARKER);
+    /* Bytes 174..183 are reserved and zero-filled for future format extensions. */
+    uint32_t wire_crc = aegis_crc32c(out_wire, 184U);
+    put_le32(&out_wire[184], wire_crc);
+    put_le32(&out_wire[188], AEGIS_JOURNAL_COMMIT_MARKER);
     return AEGIS_OK;
 }
 
@@ -132,7 +132,7 @@ aegis_err_t aegis_journal_decode_wire(const uint8_t in_wire[AEGIS_JOURNAL_WIRE_B
     if (in_wire == NULL || out_map == NULL) {
         return AEGIS_ERR_INVALID_ARG;
     }
-    if (get_le32(&in_wire[156]) != AEGIS_JOURNAL_COMMIT_MARKER) {
+    if (get_le32(&in_wire[188]) != AEGIS_JOURNAL_COMMIT_MARKER) {
         return AEGIS_ERR_JOURNAL_CORRUPT;
     }
     if (get_le32(&in_wire[0]) != AEGIS_FAULT_MAP_MAGIC) {
@@ -144,7 +144,7 @@ aegis_err_t aegis_journal_decode_wire(const uint8_t in_wire[AEGIS_JOURNAL_WIRE_B
     if (get_le16(&in_wire[6]) != (uint16_t)WIRE_PAYLOAD_LEN) {
         return AEGIS_ERR_JOURNAL_CORRUPT;
     }
-    if (aegis_crc32c(in_wire, 152U) != get_le32(&in_wire[152])) {
+    if (aegis_crc32c(in_wire, 184U) != get_le32(&in_wire[184])) {
         return AEGIS_ERR_CRC_MISMATCH;
     }
 
@@ -169,7 +169,7 @@ aegis_err_t aegis_journal_decode_wire(const uint8_t in_wire[AEGIS_JOURNAL_WIRE_B
     }
 
     for (uint8_t b = 0U; b < AEGIS_NUM_BLOCKS; ++b) {
-        out_map->erase_count[b] = get_le16(&in_wire[110U + ((size_t)b * 2U)]);
+        out_map->erase_count[b] = get_le32(&in_wire[110U + ((size_t)b * 4U)]);
     }
 
     out_map->record_crc32c = aegis_journal_compute_crc(out_map);

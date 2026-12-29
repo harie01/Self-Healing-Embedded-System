@@ -18,7 +18,7 @@ static void storage_add_time_us(aegis_engine_t *eng, uint64_t delta_us) {
 
 static uint32_t storage_erase_count(const aegis_engine_t *eng, uint8_t block_id) {
     /* Persistent counters are used on both host and physical backends. */
-    return (block_id < AEGIS_NUM_BLOCKS) ? eng->map.erase_count[block_id] : UINT16_MAX;
+    return (block_id < AEGIS_NUM_BLOCKS) ? eng->map.erase_count[block_id] : UINT32_MAX;
 }
 
 static bool valid_engine_mode(aegis_engine_mode_t mode) {
@@ -104,7 +104,7 @@ static aegis_err_t write_and_verify_block(aegis_engine_t *eng, uint8_t block_id,
      * A cut after the journal commit but before the erase can over-count by one;
      * that conservative bias is safer than under-counting wear.
      */
-    if (eng->map.erase_count[block_id] < UINT16_MAX) {
+    if (eng->map.erase_count[block_id] < UINT32_MAX) {
         eng->map.erase_count[block_id]++;
     }
     if (durable_erase_intent) {
@@ -194,6 +194,10 @@ static int find_best_free_spare(const aegis_engine_t *eng) {
         if (eng->map.block_state[b] == BLOCK_HEALTHY &&
             !is_block_assigned_to_running_task(&eng->map, b)) {
             uint32_t ec = storage_erase_count(eng, b);
+            /* Never allocate a spare at or beyond the selected NOR's minimum P/E limit. */
+            if (ec >= AEGIS_NOR_MIN_ENDURANCE_CYCLES) {
+                continue;
+            }
             if (ec < lowest_erase) {
                 lowest_erase = ec;
                 best_block = (int)b;

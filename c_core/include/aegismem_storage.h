@@ -16,8 +16,10 @@
 
 #include "aegismem_types.h"
 
-#define AEGIS_JOURNAL_FORMAT_VERSION  2U
-#define AEGIS_JOURNAL_WIRE_BYTES      160U
+#define AEGIS_JOURNAL_FORMAT_VERSION  3U
+#define AEGIS_JOURNAL_WIRE_BYTES      192U
+/* Selected Winbond W25Q16RV minimum P/E endurance from the datasheet. */
+#define AEGIS_NOR_MIN_ENDURANCE_CYCLES 100000U
 #define AEGIS_JOURNAL_COMMIT_MARKER   0x54494D43U /* "CMIT" little-endian */
 
 typedef struct aegis_storage_ops {
