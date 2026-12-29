@@ -1,0 +1,101 @@
+{
+  "schema_version": 2,
+  "profile": "AegisMem NUCLEO-L432KC carrier Rev B2-J",
+  "system_boundary": "carrier_3v3_rail",
+  "requirement_boundary": "complete_node_input",
+  "supply_voltage_v_max": 3.6,
+  "limit_w": 2.0,
+  "required_measurement_modes": [
+    "idle",
+    "nominal",
+    "recovery",
+    "worst_case"
+  ],
+  "assumptions": [
+    "Carrier-only model at the 3.3 V NUCLEO rail. NUCLEO-L432KC board, ST-LINK, regulator losses and USB input are outside this model.",
+    "2 W is the complete-node requirement. Complete-node measurements must be made at the project's actual external power input.",
+    "Firmware starts STM32L432KC at 4 MHz MSI; the 0.8 mA maximum baseline excludes enabled peripherals.",
+    "WDI 1 kohm and LED/pull-up current bounds use VDD_MAX 3.6 V and resistor tolerance -1 percent.",
+    "No external loads are connected to J7. Any attached loads must be added before testing."
+  ],
+  "components": [
+    {
+      "name": "STM32L432KC core baseline",
+      "peak_current_mA": 0.8,
+      "average_current_mA": null,
+      "source": "ST DS11451 Rev 4 Table 26; Range 2, 4 MHz, 85 C MAX, peripherals disabled",
+      "notes": "Not a complete MCU current bound for this firmware."
+    },
+    {
+      "name": "STM32 enabled peripheral overhead",
+      "peak_current_mA": null,
+      "average_current_mA": null,
+      "source": "No matching guaranteed maximum established",
+      "notes": "SPI1, USART, SysTick, GPIO and switching overhead require measurement."
+    },
+    {
+      "name": "MB85RS64T FeRAM",
+      "peak_current_mA": 0.1,
+      "average_current_mA": null,
+      "source": "RAMXEED DS501-00051-3v1-E; 1 MHz; 100 uA MAX",
+      "notes": "Transaction duty is unknown."
+    },
+    {
+      "name": "W25Q16RV program/erase",
+      "peak_current_mA": 15.0,
+      "average_current_mA": null,
+      "source": "Winbond W25Q16RV Rev J; page program/sector erase maximum",
+      "notes": "1 MHz read-current maximum is separately unknown."
+    },
+    {
+      "name": "W25Q16RV 1 MHz read",
+      "peak_current_mA": null,
+      "average_current_mA": null,
+      "source": "No matching guaranteed maximum established",
+      "notes": "Do not substitute a 50 MHz current figure."
+    },
+    {
+      "name": "TPS3828 VDD current with driven WDI",
+      "peak_current_mA": null,
+      "average_current_mA": null,
+      "source": "TI SLVS165O Rev O; 25 uA MAX applies with WDI, MR and outputs unconnected",
+      "notes": "Actual board condition differs; measure or obtain a matching bound."
+    },
+    {
+      "name": "TPS3828 WDI input",
+      "peak_current_mA": 0.19,
+      "average_current_mA": null,
+      "source": "TI SLVS165O Rev O; 190 uA maximum WDI input current",
+      "notes": "Conservative input-current bound."
+    },
+    {
+      "name": "WDI 1 kohm pull-down",
+      "peak_current_mA": 3.636364,
+      "average_current_mA": null,
+      "source": "3.6 V / 990 ohm",
+      "notes": "Worst instantaneous high level; nominal 50 percent healthy-loop duty is not measured."
+    },
+    {
+      "name": "Two 1 kohm LED paths",
+      "peak_current_mA": 7.272728,
+      "average_current_mA": null,
+      "source": "2 x 3.6 V / 990 ohm",
+      "notes": "Conservative bound ignores LED forward voltage."
+    },
+    {
+      "name": "Seven 10 kohm pull-ups",
+      "peak_current_mA": 2.545455,
+      "average_current_mA": null,
+      "source": "7 x 3.6 V / 9.9 kohm",
+      "notes": "Conservative bound assumes all pull-up nets are low simultaneously."
+    },
+    {
+      "name": "Carrier leakage and unmodelled passive loads",
+      "peak_current_mA": null,
+      "average_current_mA": null,
+      "source": "No measured board leakage or complete passive inventory",
+      "notes": "Unknown until physical measurement."
+    }
+  ],
+  "measurements": []
+}

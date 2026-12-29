@@ -37,22 +37,56 @@ All digital devices share a regulated **3.3 V** rail (decoupled with 100 nF X7R 
 
 ---
 
-## 3. Datasheet Power Budget Analysis (Proving $\ll 2.0\text{ W}$)
+## 3. Power Budget Analysis — Rev B2-J Evidence Gate
 
-> **Note:** The values below are **calculated from official manufacturer datasheets** at $V_{DD} = 3.3\text{ V}$. Physical bench current measurements will be recorded once the PCB/breadboard prototype is assembled.
+> **Supersedes the legacy 0.276 W table below.** That table used a different component set and operating assumptions. It is not valid evidence for the current Rev B2-J carrier.
 
-| Component | Active Mode Current (Datasheet) | Active Power @ 3.3 V | Sleep / Idle Power @ 3.3 V | Peak Worst-Case Power @ 3.3 V |
-| :--- | :--- | :---: | :---: | :---: |
-| STM32L432KC @ 80 MHz | 6.72 mA (84 µA/MHz) | 22.2 mW | 0.003 mW (Stop 2) | 33.0 mW |
-| MB85RS64V SPI FRAM @ 20 MHz | 1.5 mA typ (active write) | 5.0 mW | 0.033 mW (10 µA) | 9.9 mW |
-| W25Q16JV SPI NOR Flash (Erase/Prog) | 20 mA typ / 25 mA max | 66.0 mW | 0.016 mW (5 µA PD) | 82.5 mW |
-| TPS3823 Supervisor | 0.025 mA typ | 0.08 mW | 0.08 mW | 0.13 mW |
-| Telemetry UART / Low-Duty Link | ~15 mA typ (UART/USB) | 49.5 mW | 1.0 mW | 150.0 mW (TX burst) |
-| **Total Node Power** | — | **~142.8 mW (0.143 W)** | **~1.13 mW** | **~275.5 mW (0.276 W)** |
+The current Rev B2-J BOM is the authority for the carrier: W25Q16RVCNJM NOR, MB85RS64TPNF-G-AME2 FeRAM, TPS3828-33DBVR supervisor, two 1 kohm LED resistors, a 1 kohm WDI pull-down and seven 10 kohm pull-ups. Firmware starts the STM32L432KC at 4 MHz MSI; the 80 MHz figures elsewhere in this legacy document are not the current firmware operating point.
 
-**Margin vs. EC-02 Constraint (2.0 W):** Even during simultaneous NOR sector erase + MCU 80 MHz execution + telemetry burst, calculated peak power is **~0.276 W** — providing a **> 7× safety margin** below the 2.0 W limit.
+### 3.1 Boundary
 
----
+The Rev B2-J board is a NUCLEO-L432KC carrier. Its 3.3 V rail load is only a subsystem budget. The complete-node 2 W requirement must include the NUCLEO board, ST-LINK/debug circuitry, onboard regulator losses, carrier and all attached loads, measured at the official external input. Do not claim full-node compliance from the 3.3 V carrier estimate.
+
+### 3.2 Known-load subtotal (not total power)
+
+At a conservative 3.6 V carrier rail:
+
+| Load | Current used | Evidence |
+|---|---:|---|
+| STM32L432KC core baseline | 0.800 mA | 4 MHz, Range 2, 85 °C MAX, peripherals disabled |
+| MB85RS64T | 0.100 mA | 1 MHz SCK MAX |
+| W25Q16RV program/erase | 15.000 mA | Datasheet maximum for specified program/erase modes |
+| TPS3828 WDI input | 0.190 mA | WDI input-current maximum |
+| R2 WDI pull-down | 3.636 mA | 3.6 V / 990 ohm |
+| Two LED paths | 7.273 mA | 2 x 3.6 V / 990 ohm; LED forward drop ignored |
+| Seven pull-ups | 2.545 mA | 7 x 3.6 V / 9.9 kohm |
+| **Known-load subtotal** | **29.545 mA** | **0.1064 W at 3.6 V** |
+
+**0.1064 W is a partial known-load subtotal, not total board power and not a compliance pass.** The model still has unknown MCU peripheral overhead, NOR read current at the firmware's 1 MHz clock, TPS3828 supply current under driven-WDI conditions, carrier leakage, NUCLEO/ST-LINK current, regulator losses and any external loads.
+
+The STM32 0.8 mA value is not total MCU current: the datasheet operating point has peripherals disabled, while this firmware enables SPI1, USART, SysTick and GPIO. The TPS3828 25 uA supply-current maximum is specified with WDI, MR and outputs unconnected and cannot be used as the board's driven-WDI current. The 1 kohm WDI resistor can draw 3.636 mA instantaneously at 3.6 V and -1% resistance. Its 50% healthy-loop duty is code-derived, not a measured worst-case average; a fault can leave the WDI line at one level until reset.
+
+### 3.3 Measurement and release gate
+
+Run the executable model:
+
+```sh
+python tools/engineering/power_budget.py --manifest hardware/power_budget_rev_b2j.json --out power_budget_rev_b2j.json
+```
+
+Record complete-node measurements using `hardware/power_measurement_template.json`. Required profiles are idle, nominal, recovery and worst-case. Record average and peak input current, input voltage, temperature, firmware/configuration, instrument, in-date calibration and measurement uncertainty. The tool applies uncertainty to measured power and refuses PASS unless all profiles are present at the complete-node input boundary.
+
+```sh
+python tools/engineering/power_budget.py --manifest hardware/power_measurement_template.json --out power_measurement_report.json --require-compliance
+```
+
+The empty template intentionally remains INCOMPLETE. Physical measurements are not available yet; do not invent them or claim the 2 W limit has been physically verified.
+
+Datasheets:
+- ST STM32L432KC DS11451 Rev 4: https://www.st.com/resource/en/datasheet/stm32l432kc.pdf
+- RAMXEED MB85RS64T DS501-00051-3v1-E: https://www.ramxeed.com/assets/images/products/datasheet/FeRAM/s3/MB85RS64T-DS3v1-E.pdf
+- Winbond W25Q16RV Revision J: https://mm.digikey.com/Volume0/opasdata/d220001/medias/docus/8919/W25Q16RV.pdf
+- TI TPS382x SLVS165O Rev O: https://www.ti.com/lit/ds/symlink/tps3828.pdf
 
 ## 4. Physical Memory Geometry & Partition Map
 

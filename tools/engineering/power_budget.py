@@ -1,57 +1,303 @@
 #!/usr/bin/env python3
-"""Evidence-gated power estimator. Unknown inputs force INCOMPLETE."""
-import argparse,json
+"""Evidence-gated AegisMem power budget. Unknowns never become a PASS."""
+from __future__ import annotations
+
+import argparse
+import json
 from pathlib import Path
+from typing import Any
 
-def default_manifest():
- return {"profile":"Rev-B2-J reference estimate (not measurement)","supply_voltage_v":3.3,"limit_w":2.0,
- "assumptions":["STM32L432KC: ST DS11451 Rev4 Table26, Range2, 4MHz Flash/ART, 85C MAX; verify actual clock/peripheral configuration.",
- "MB85RS64T: RAMXEED DS501-00051-3v0-E at the firmware's 1MHz SCK point (100uA MAX) and standby MAX (12uA).",
- "TPS3828: TI SLVS165O RevO I_DD maximum with WDI/MR/outputs unconnected; actual WDI pin current and the external 1k pulldown are modeled separately.",
- "WDI pulldown: 3.3V/1k = 3.3mA while high; firmware toggles WDI on each healthy 250ms main-loop cycle, giving a nominal 50/50 steady-state profile. Recovery/fault cycles can change this duty; measure it on hardware.",
- "W25Q16RV Rev J current data is populated where the datasheet matches the mode; the project's 1MHz read current has no matching specified table point.",
- "Regulator losses, board leakage, pull-ups, LEDs, USB/ST-LINK and external loads are not inferred."],
- "components":[
- {"name":"STM32L432KC","source":"ST DS11451 Rev4 Table26 Range2 4MHz Flash/ART 85C MAX","modes":[{"name":"run_4mhz","current_mA":0.8,"duty_cycle":1.0}]},
- {"name":"MB85RS64T","source":"RAMXEED DS501-00051-3v0-E DC characteristics, SCK=1MHz MAX; standby MAX","modes":[{"name":"standby","current_mA":0.012,"duty_cycle":None},{"name":"spi_1mhz_active","current_mA":0.1,"duty_cycle":None}]},
- {"name":"TPS3828-33DBVR","source":"TI SLVS165O RevO I_DD MAX is specified with WDI/MR/outputs unconnected; this is not the board's driven-WDI condition","modes":[{"name":"unconnected_reference_condition_not_board_mode","current_mA":None,"duty_cycle":1.0}]},
- {"name":"TPS3828 WDI input","source":"TI SLVS165O RevO WDI high/low input current maximum 190uA; conservative bound","modes":[{"name":"input_high_or_low_conservative_max","current_mA":0.19,"duty_cycle":1.0}]},
- {"name":"External WDI 1k pull-down path","source":"Firmware watchdog.h/main.c: external 1k pulldown; 3.3V nominal rail; one toggle per healthy 250ms main-loop cycle","modes":[{"name":"WDI_high","current_mA":3.3,"duty_cycle":0.5},{"name":"WDI_low","current_mA":0.0,"duty_cycle":0.5}]},
- {"name":"W25Q16RV NOR","source":"Winbond W25Q16RV Rev J DC table: standby MAX 35uA; page-program/sector-erase MAX 15mA; read currents only specified at 50MHz and above. Firmware SPI1 clock is 1MHz, so actual read current is not specified by these points.","modes":[{"name":"standby","current_mA":0.035,"duty_cycle":None},{"name":"read_at_project_1mhz","current_mA":None,"duty_cycle":None},{"name":"page_program","current_mA":15.0,"duty_cycle":None},{"name":"sector_erase","current_mA":15.0,"duty_cycle":None}]},
- {"name":"MCU enabled peripheral overhead","source":"SPI1, USART, SysTick and board GPIO peripheral-current contribution not isolated in the quoted MCU core-current point","modes":[{"name":"peripheral_activity","current_mA":None,"duty_cycle":None}]},
- {"name":"Board overhead, LEDs, pull-ups and regulator","source":"No complete board-level current budget","modes":[{"name":"combined","current_mA":None,"duty_cycle":None}]}]}
 
-def estimate(m):
- missing=[]; v=m.get("supply_voltage_v"); limit=m.get("limit_w")
- if not isinstance(v,(int,float)) or v<=0: missing.append("supply_voltage_v")
- if not isinstance(limit,(int,float)) or limit<=0: missing.append("limit_w")
- avg=peak=0.0; known=0; rows=[]
- comps=m.get("components")
- if not isinstance(comps,list) or not comps: missing.append("components[]"); comps=[]
- for c in comps:
-  name=str(c.get("name","unnamed")); modes=c.get("modes"); complete=True; duty_sum=ca=cp=0.0; known_modes=[]
-  if not isinstance(modes,list) or not modes: missing.append(f"{name}: modes[]"); continue
-  for mode in modes:
-   mn=str(mode.get("name","unnamed")); cur=mode.get("current_mA"); duty=mode.get("duty_cycle")
-   if not isinstance(cur,(int,float)) or cur<0: missing.append(f"{name}.{mn}: manufacturer_max_current_mA"); complete=False; continue
-   cp=max(cp,float(cur))
-   if not isinstance(duty,(int,float)) or not 0<=duty<=1: missing.append(f"{name}.{mn}: duty_cycle"); complete=False; continue
-   duty_sum+=float(duty); ca+=float(cur)*float(duty); known_modes.append(mn)
-  if abs(duty_sum-1)>1e-6: missing.append(f"{name}: duty_cycles_sum_to_1 (got {duty_sum:.6f})"); complete=False
-  if known_modes: avg+=ca; known+=1
-  if cp>0.0: peak+=cp
-  rows.append({"name":name,"complete":complete,"known_average_current_mA":round(ca,6),"known_peak_current_mA":round(cp,6),"known_modes":known_modes})
- complete=not missing; avg_w=v*avg/1000 if isinstance(v,(int,float)) and v>0 else None; peak_w=v*peak/1000 if isinstance(v,(int,float)) and v>0 else None
- status=("PASS" if avg_w is not None and peak_w is not None and avg_w<=limit and peak_w<=limit else "FAIL") if complete else "INCOMPLETE"
- return {"profile":m.get("profile","unnamed"),"status":status,"evidence_class":"datasheet-bounded model, not physical measurement",
- "supply_voltage_v":v,"power_limit_w":limit,"known_component_count":known,"known_average_current_mA":round(avg,6),
- "known_average_power_w":round(avg_w,9) if avg_w is not None else None,
- "known_component_peak_sum_current_mA":round(peak,6),"known_component_peak_sum_power_w":round(peak_w,9) if peak_w is not None else None,
- "missing_inputs":sorted(set(missing)),"components":rows,"pass_claim_permitted":complete and status=="PASS"}
+def default_manifest() -> dict[str, Any]:
+    """Return the Rev B2-J carrier model; this is not a measured result."""
+    return {
+        "schema_version": 2,
+        "profile": "AegisMem NUCLEO-L432KC carrier Rev B2-J",
+        "system_boundary": "carrier_3v3_rail",
+        "requirement_boundary": "complete_node_input",
+        "supply_voltage_v_max": 3.6,
+        "limit_w": 2.0,
+        "required_measurement_modes": [
+            "idle", "nominal", "recovery", "worst_case"
+        ],
+        "assumptions": [
+            "The carrier is powered from the NUCLEO-L432KC 3V3 rail. This model excludes the NUCLEO board, ST-LINK, its regulator losses and the upstream USB/input source.",
+            "The official 2 W requirement is treated as a complete-node limit. A carrier-only 3V3 estimate cannot establish complete-node compliance.",
+            "STM32L432KC firmware starts at MSI 4 MHz. ST DS11451 Rev 4 Table 26 gives 0.8 mA MAX at 85 C, Range 2, Flash/ART, with all peripherals disabled. This is a baseline only; enabled peripheral and switching overhead is unknown.",
+            "MB85RS64T is budgeted at 100 uA MAX at 1 MHz and 12 uA MAX standby from RAMXEED DS501-00051-3v1-E.",
+            "W25Q16RV page-program/sector-erase current is budgeted at 15 mA MAX. The exact 1 MHz read-current maximum used by this firmware is not established from the cited table, so it remains unknown.",
+            "TPS3828 I_DD = 25 uA MAX is specified with WDI, MR and outputs unconnected; it is not applied as the board operating current. The WDI pin current maximum is separately bounded at 190 uA.",
+            "R2 is 1 kohm, 1 percent WDI pull-down. Worst instantaneous resistor current uses VDD_MAX=3.6 V and R_MIN=990 ohm: 3.636 mA. The 50 percent healthy-loop duty is code-derived only; a fault can leave WDI high until reset.",
+            "R9/R10 are two 1 kohm, 1 percent LED resistors. 3.636 mA each is a conservative upper bound ignoring LED forward voltage; both are included simultaneously.",
+            "R1 plus R3-R8 are seven 10 kohm, 1 percent pull-ups. The conservative simultaneous-low upper bound is 7 x 3.6 V / 9.9 kohm = 2.545 mA.",
+            "No external load is assumed on J7. Add any attached sensor, transceiver or cable-interface load before claiming system compliance.",
+            "Known-load subtotal is not total board power and is not a compliance pass. Unknown loads remain explicit."
+        ],
+        "components": [
+            {
+                "name": "STM32L432KC core baseline",
+                "peak_current_mA": 0.8,
+                "average_current_mA": None,
+                "source": "ST DS11451 Rev 4 Table 26; Range 2; 4 MHz; 85 C MAX; Flash/ART; all peripherals disabled",
+                "notes": "The current firmware enables SPI1, USART, SysTick and GPIO. Their incremental current is not isolated by this point."
+            },
+            {
+                "name": "STM32L432KC enabled peripherals and switching overhead",
+                "peak_current_mA": None,
+                "average_current_mA": None,
+                "source": "No directly matching guaranteed board-configuration maximum established",
+                "notes": "Must be measured on the complete operating firmware or bounded from a matching datasheet configuration."
+            },
+            {
+                "name": "MB85RS64T FeRAM",
+                "peak_current_mA": 0.1,
+                "average_current_mA": None,
+                "source": "RAMXEED DS501-00051-3v1-E; SCK=1 MHz; 100 uA MAX",
+                "notes": "Standby is 12 uA MAX; transaction duty is not measured."
+            },
+            {
+                "name": "W25Q16RV NOR program/erase",
+                "peak_current_mA": 15.0,
+                "average_current_mA": None,
+                "source": "Winbond W25Q16RV Rev J DC characteristics; page program/sector erase MAX",
+                "notes": "This is the specified program/erase mode, not the firmware 1 MHz read mode."
+            },
+            {
+                "name": "W25Q16RV NOR read at firmware 1 MHz",
+                "peak_current_mA": None,
+                "average_current_mA": None,
+                "source": "No matching guaranteed maximum at 1 MHz established",
+                "notes": "Do not substitute the 50 MHz read-current figure as a 1 MHz specification."
+            },
+            {
+                "name": "TPS3828 supply current under driven-WDI board condition",
+                "peak_current_mA": None,
+                "average_current_mA": None,
+                "source": "TI SLVS165O Rev O I_DD condition requires WDI, MR and outputs unconnected",
+                "notes": "The 25 uA MAX reference condition does not match this circuit; measure or obtain a matching guaranteed bound."
+            },
+            {
+                "name": "TPS3828 WDI input current",
+                "peak_current_mA": 0.19,
+                "average_current_mA": None,
+                "source": "TI SLVS165O Rev O; WDI high/low input-current maximum 190 uA",
+                "notes": "Datasheet condition is conservative relative to the board 3.3 V rail."
+            },
+            {
+                "name": "R2 WDI 1 kohm pull-down",
+                "peak_current_mA": 3.636364,
+                "average_current_mA": None,
+                "source": "Circuit calculation: 3.6 V / (1 kohm x 0.99)",
+                "notes": "Instantaneous upper bound when PB1 is high. Healthy-loop 50 percent duty is not a worst-case or measured average."
+            },
+            {
+                "name": "R9/R10 status LED paths",
+                "peak_current_mA": 7.272728,
+                "average_current_mA": None,
+                "source": "Circuit bound: 2 x 3.6 V / (1 kohm x 0.99)",
+                "notes": "Conservative bound ignores LED forward voltage and assumes both indicators can be on together."
+            },
+            {
+                "name": "R1 and R3-R8 pull-up network",
+                "peak_current_mA": 2.545455,
+                "average_current_mA": None,
+                "source": "Circuit bound: 7 x 3.6 V / (10 kohm x 0.99)",
+                "notes": "Conservative simultaneous-low bound; actual net states reduce this load."
+            },
+            {
+                "name": "Carrier leakage and unmodelled passive loads",
+                "peak_current_mA": None,
+                "average_current_mA": None,
+                "source": "No measured board leakage or complete passive-current inventory",
+                "notes": "Includes leakage, protection paths and any fitted options not represented above."
+            }
+        ],
+        "measurements": []
+    }
 
-def main():
- p=argparse.ArgumentParser(description=__doc__); p.add_argument("--manifest",type=Path); p.add_argument("--out",type=Path); a=p.parse_args()
- m=json.loads(a.manifest.read_text()) if a.manifest else default_manifest(); r=estimate(m); s=json.dumps(r,indent=2,sort_keys=True)+"\n"
- if a.out: a.out.parent.mkdir(parents=True,exist_ok=True); a.out.write_text(s)
- print(s,end=""); return 2 if r["status"]=="FAIL" else 0
-if __name__=="__main__": raise SystemExit(main())
+
+def _valid_nonnegative(value: Any) -> bool:
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and value >= 0
+
+
+def estimate(manifest: dict[str, Any]) -> dict[str, Any]:
+    """Calculate known load subtotals and evidence-gated complete-node status."""
+    missing: list[str] = []
+    voltage = manifest.get("supply_voltage_v_max")
+    limit = manifest.get("limit_w")
+    if not _valid_nonnegative(voltage) or voltage == 0:
+        missing.append("supply_voltage_v_max")
+    if not _valid_nonnegative(limit) or limit == 0:
+        missing.append("limit_w")
+
+    components = manifest.get("components")
+    if not isinstance(components, list) or not components:
+        missing.append("components[]")
+        components = []
+
+    known_peak = 0.0
+    known_average = 0.0
+    peak_complete = True
+    average_complete = True
+    component_rows = []
+
+    for component in components:
+        name = str(component.get("name", "unnamed"))
+        peak = component.get("peak_current_mA")
+        average = component.get("average_current_mA")
+        if _valid_nonnegative(peak):
+            known_peak += float(peak)
+        else:
+            peak_complete = False
+            missing.append(f"{name}: peak_current_mA")
+        if _valid_nonnegative(average):
+            known_average += float(average)
+        else:
+            average_complete = False
+            missing.append(f"{name}: average_current_mA")
+        component_rows.append({
+            "name": name,
+            "peak_current_mA": peak if _valid_nonnegative(peak) else None,
+            "average_current_mA": average if _valid_nonnegative(average) else None,
+            "source": component.get("source", "not supplied"),
+            "notes": component.get("notes", "")
+        })
+
+    valid_voltage = _valid_nonnegative(voltage) and voltage > 0
+    known_peak_w = voltage * known_peak / 1000.0 if valid_voltage else None
+    known_average_w = voltage * known_average / 1000.0 if valid_voltage else None
+    peak_model_status = "INCOMPLETE" if not peak_complete else (
+        "PASS" if known_peak_w <= limit else "FAIL"
+    )
+    average_model_status = "INCOMPLETE" if not average_complete else (
+        "PASS" if known_average_w <= limit else "FAIL"
+    )
+
+    required_modes = manifest.get("required_measurement_modes", [])
+    measurements = manifest.get("measurements", [])
+    if not isinstance(required_modes, list) or not required_modes:
+        required_modes = ["idle", "nominal", "recovery", "worst_case"]
+        missing.append("required_measurement_modes")
+    if not isinstance(measurements, list):
+        measurements = []
+        missing.append("measurements[]")
+
+    boundary = manifest.get("requirement_boundary")
+    measured_modes = set()
+    measured_rows = []
+    measurement_errors = []
+    for index, record in enumerate(measurements):
+        mode = str(record.get("mode", f"measurement_{index}"))
+        measured_modes.add(mode)
+        required_fields = (
+            "input_voltage_v", "average_current_mA", "peak_current_mA",
+            "uncertainty_percent", "instrument", "calibration_status",
+            "temperature_c", "configuration", "date_utc", "boundary"
+        )
+        absent = [field for field in required_fields if field not in record]
+        if absent:
+            measurement_errors.append(f"{mode}: missing {', '.join(absent)}")
+            continue
+        numeric_fields = ("input_voltage_v", "average_current_mA",
+                          "peak_current_mA", "uncertainty_percent")
+        if not all(_valid_nonnegative(record[field]) for field in numeric_fields):
+            measurement_errors.append(f"{mode}: invalid numeric measurement")
+            continue
+        if record["input_voltage_v"] == 0 or record["peak_current_mA"] < record["average_current_mA"]:
+            measurement_errors.append(f"{mode}: invalid voltage or peak/average relationship")
+            continue
+        if record["uncertainty_percent"] > 100:
+            measurement_errors.append(f"{mode}: uncertainty_percent exceeds 100")
+            continue
+        if record["calibration_status"] != "in-date":
+            measurement_errors.append(f"{mode}: instrument calibration is not in-date")
+            continue
+        if not str(record["instrument"]).strip() or not str(record["configuration"]).strip():
+            measurement_errors.append(f"{mode}: instrument/configuration is blank")
+            continue
+        if record["boundary"] != boundary:
+            measurement_errors.append(f"{mode}: measurement boundary does not match requirement_boundary")
+            continue
+        factor = 1.0 + float(record["uncertainty_percent"]) / 100.0
+        avg_w = float(record["input_voltage_v"]) * float(record["average_current_mA"]) * factor / 1000.0
+        peak_w = float(record["input_voltage_v"]) * float(record["peak_current_mA"]) * factor / 1000.0
+        measured_rows.append({
+            "mode": mode,
+            "average_power_upper_w": round(avg_w, 9),
+            "peak_power_upper_w": round(peak_w, 9),
+            "temperature_c": record["temperature_c"],
+            "configuration": record["configuration"],
+            "instrument": record["instrument"],
+            "date_utc": record["date_utc"]
+        })
+
+    missing_modes = sorted(set(required_modes) - measured_modes)
+    if missing_modes:
+        measurement_errors.append("missing required measurement modes: " + ", ".join(missing_modes))
+    if boundary != "complete_node_input":
+        measurement_errors.append(
+            "requirement_boundary must be complete_node_input; carrier-only measurements exclude the NUCLEO host, ST-LINK and upstream conversion"
+        )
+    measurement_status = "INCOMPLETE" if measurement_errors else (
+        "PASS" if all(
+            row["average_power_upper_w"] <= limit and row["peak_power_upper_w"] <= limit
+            for row in measured_rows
+        ) else "FAIL"
+    )
+
+    if peak_model_status == "FAIL" or average_model_status == "FAIL" or measurement_status == "FAIL":
+        compliance_status = "FAIL"
+    elif measurement_status != "PASS":
+        compliance_status = "INCOMPLETE"
+    else:
+        compliance_status = "PASS"
+
+    return {
+        "schema_version": 2,
+        "profile": manifest.get("profile", "unnamed"),
+        "system_boundary": manifest.get("system_boundary"),
+        "requirement_boundary": boundary,
+        "limit_w": limit,
+        "supply_voltage_v_max": voltage,
+        "known_load_peak_subtotal_current_mA": round(known_peak, 6),
+        "known_load_peak_subtotal_power_w": round(known_peak_w, 9) if known_peak_w is not None else None,
+        "known_load_average_subtotal_current_mA": round(known_average, 6),
+        "known_load_average_subtotal_power_w": round(known_average_w, 9) if known_average_w is not None else None,
+        "datasheet_peak_model_status": peak_model_status,
+        "calculated_average_model_status": average_model_status,
+        "physical_measurement_status": measurement_status,
+        "complete_node_compliance_status": compliance_status,
+        "physical_measurements": measured_rows,
+        "missing_model_inputs": sorted(set(missing)),
+        "measurement_errors": sorted(set(measurement_errors)),
+        "components": component_rows,
+        "pass_claim_permitted": compliance_status == "PASS",
+        "interpretation": (
+            "Known-load subtotal is a partial sum, not total board power. "
+            "Only complete-node measurements at the official input boundary can establish the 2 W requirement."
+        )
+    }
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--manifest", type=Path, help="JSON power model/measurement manifest")
+    parser.add_argument("--out", type=Path, help="write machine-readable JSON report")
+    parser.add_argument("--require-compliance", action="store_true",
+                        help="return non-zero unless complete-node compliance is PASS")
+    args = parser.parse_args()
+
+    manifest = json.loads(args.manifest.read_text(encoding="utf-8")) if args.manifest else default_manifest()
+    report = estimate(manifest)
+    rendered = json.dumps(report, indent=2, sort_keys=True) + "\n"
+    if args.out:
+        args.out.parent.mkdir(parents=True, exist_ok=True)
+        args.out.write_text(rendered, encoding="utf-8")
+    print(rendered, end="")
+    if args.require_compliance and not report["pass_claim_permitted"]:
+        return 2
+    return 0 if report["complete_node_compliance_status"] != "FAIL" else 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -27,37 +27,74 @@ After the erase-intent journal commit and before NOR mutation, the engine reload
 
 A quarantined active block may remain SUSPECT or DEAD while relocation is pending; this permits interrupted recovery to resume. The checker does not claim independence between physical failure domains.
 
-## 3. Executable power budget
+## 3. Executable, evidence-gated power budget
 
-Run: python tools/engineering/power_budget.py
+Run the current Rev B2-J carrier model:
 
-Pass a JSON manifest with per-component modes, maximum current and duty cycle:
-python tools/engineering/power_budget.py --manifest my_board_power.json --out power_result.json
+```sh
+python tools/engineering/power_budget.py \
+  --manifest hardware/power_budget_rev_b2j.json \
+  --out power_budget_rev_b2j.json
+```
 
-The estimator computes duty-weighted average current/power and a conservative sum of each component's highest specified mode current. PASS is possible only when every component and mode has a valid maximum current, every duty cycle is known and sums to one per component, and both average and peak-sum power are within the configured limit. Unknown current or duty cycle produces INCOMPLETE; it cannot produce a 2-W pass.
+The model reports (a) a known-load subtotal, (b) completeness of the datasheet peak-current model, (c) completeness of the calculated average model, and (d) physical complete-node measurement status. Unknown values remain null and force INCOMPLETE; they are never silently replaced with zero or a typical value.
 
-### Datasheet points and known gaps
+### 3.1 Correct hardware boundary
 
-The current project firmware configures MSI at 4 MHz and SPI1 at 1 MHz (PCLK/4). The model records:
+The current KiCad Rev B2-J design is a carrier for a NUCLEO-L432KC. Its 3.3 V rail budget is not the complete-node input budget. Complete-node power must include the NUCLEO board, ST-LINK/debug circuitry, onboard regulator/conversion losses, carrier and any connected external loads. Measure at the official external input connector used by the challenge requirement. If the requirement's input boundary is not specified in the challenge rules, record that ambiguity and obtain confirmation before claiming compliance.
 
-| Component | Operating point | Datasheet current |
-|---|---|---:|
-| STM32L432KC | Range 2, 4 MHz, Flash/ART, 85 °C max; peripherals disabled | 0.8 mA max |
-| MB85RS64T | SCK = 1 MHz | 100 µA max |
-| MB85RS64T | Standby | 12 µA max |
-| W25Q16RV | Standby | 35 µA max |
-| W25Q16RV | Page program / sector erase | 15 mA max |
-| TPS3828-33DBVR | WDI, MR and outputs unconnected (reference condition only) | 25 µA max |
-| TPS3828 WDI input | WDI high/low input-current maximum | 190 µA max |
-| External WDI 1k pull-down | WDI high at 3.3 V nominal | 3.3 mA instantaneous; 1.65 mA nominal average at 50% duty |
+### 3.2 Rev B2-J known-load subtotal
 
-The W25Q16RV read-current table starts at 50 MHz (12 mA max); firmware SPI reads run at 1 MHz, so the tool does not silently reuse the 50-MHz figure as an exact 1-MHz specification. The TPS3828 25-µA supply-current condition does not match the driven WDI interface; the WDI input-current maximum and the external 1-kΩ pull-down load are modeled separately. The 50/50 pull-down duty is code-derived for steady healthy cycles, not a measured worst-case duty. MCU peripheral overhead, board LEDs/pull-ups, regulator loss, board leakage and real NOR/FRAM duty cycles remain missing. Therefore the default board result is INCOMPLETE, not a 2-W pass.
+At a conservative 3.6 V carrier rail, the current evidence supports the following partial load subtotal:
 
-Datasheets:
-- ST STM32L432KC DS11451: https://www.st.com/resource/en/datasheet/stm32l432kc.pdf
-- RAMXEED MB85RS64T DS3v1-E: https://ramxeed-cn.com/home/wp-content/uploads/2025/04/MB85RS64T-DS3v1-E.pdf
+| Load | Peak current used | Basis |
+|---|---:|---|
+| STM32L432KC core baseline | 0.800 mA | 4 MHz, Range 2, 85 °C MAX; all peripherals disabled |
+| MB85RS64T | 0.100 mA | 1 MHz SCK MAX |
+| W25Q16RV program/erase | 15.000 mA | Datasheet maximum for specified operation |
+| TPS3828 WDI input | 0.190 mA | WDI input-current maximum |
+| R2 WDI pull-down | 3.636 mA | 3.6 V / 990 ohm |
+| Two 1 kohm LED paths | 7.273 mA | Conservative resistor bound; LED Vf ignored |
+| Seven 10 kohm pull-ups | 2.545 mA | Conservative simultaneous-low bound |
+| **Known-load subtotal** | **29.545 mA** | **0.1064 W at 3.6 V** |
+
+**This 0.1064 W is not total board power and is not a 2 W compliance result.** It is only the sum of currently quantifiable loads. In particular, it excludes unbounded MCU peripheral overhead, NOR read current at the firmware's 1 MHz clock, TPS3828 supply current in the actual driven-WDI condition, board leakage, NUCLEO/ST-LINK consumption, regulator loss and any external loads.
+
+The WDI pull-down is 3.636 mA instantaneous at the maximum rail and minimum resistor tolerance. The healthy-loop 50% duty cycle is code-derived and nominal only. A stalled/faulted firmware state can hold the line at one level until the external watchdog resets the MCU, so 50% must not be used as the worst-case average.
+
+The TPS3828 datasheet's 25 uA maximum supply-current condition explicitly has WDI, MR and outputs unconnected. It is therefore not a valid guaranteed supply-current figure for the populated board condition. The 190 uA WDI input-current bound is listed separately; it does not remove the unknown VDD supply-current term.
+
+The STM32 0.8 mA figure is the 4 MHz, 85 °C maximum with peripherals disabled. The firmware enables SPI1, USART, SysTick and GPIO. Treating 0.8 mA as total MCU current would undercount.
+
+### 3.3 Physical measurement gate
+
+Use the empty, version-controlled template at `hardware/power_measurement_template.json`. Record four operating profiles at the complete-node input:
+- idle after boot and all external interfaces in their defined idle state;
+- nominal healthy workload with normal telemetry;
+- recovery with the highest expected NOR/FRAM activity;
+- worst-case simultaneous supported activity, including indicators, watchdog state and every fitted external interface.
+
+For every profile record input voltage, average current, peak current, temperature, exact firmware/configuration, instrument model, calibration status/date, measurement date and uncertainty. Measure peak current with adequate bandwidth; a slow USB meter alone may miss short transients. Use a calibrated shunt/current probe or power analyzer and document sampling bandwidth, shunt value/tolerance and insertion burden. Repeat at the specified input-voltage and temperature extremes before treating the result as qualification evidence.
+
+The estimator applies measurement uncertainty as an upper-bound multiplier to both average and peak power. It requires all four modes, an in-date instrument calibration and the complete-node input boundary before `complete_node_compliance_status` can become PASS. A carrier-only measurement cannot satisfy this gate.
+
+For a release gate, run:
+
+```sh
+python tools/engineering/power_budget.py \
+  --manifest hardware/power_measurement_template.json \
+  --out power_measurement_report.json \
+  --require-compliance
+```
+
+The template intentionally returns INCOMPLETE until genuine measurements are entered. Do not fill it with simulated, estimated or invented readings.
+
+### 3.4 Datasheet references
+
+- ST STM32L432KC DS11451 Rev 4, Table 26: https://www.st.com/resource/en/datasheet/stm32l432kc.pdf
+- RAMXEED MB85RS64T DS501-00051-3v1-E: https://www.ramxeed.com/assets/images/products/datasheet/FeRAM/s3/MB85RS64T-DS3v1-E.pdf
 - Winbond W25Q16RV Revision J: https://mm.digikey.com/Volume0/opasdata/d220001/medias/docus/8919/W25Q16RV.pdf
-- TI TPS382x SLVS165O: https://www.ti.com/lit/ds/symlink/tps3828.pdf
+- TI TPS382x SLVS165O Rev O: https://www.ti.com/lit/ds/symlink/tps3828.pdf
 
 ## 4. Failure-domain model
 

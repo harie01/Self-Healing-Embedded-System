@@ -1,0 +1,77 @@
+{
+  "schema_version": 2,
+  "profile": "AegisMem complete-node power measurement record",
+  "system_boundary": "complete_node_input",
+  "requirement_boundary": "complete_node_input",
+  "supply_voltage_v_max": 5.0,
+  "limit_w": 2.0,
+  "required_measurement_modes": [
+    "idle",
+    "nominal",
+    "recovery",
+    "worst_case"
+  ],
+  "components": [
+    {
+      "name": "Complete assembled node at external input",
+      "peak_current_mA": null,
+      "average_current_mA": null,
+      "source": "Populate only if a justified component-level model is available",
+      "notes": "Physical measurements below are the compliance evidence; do not invent values."
+    }
+  ],
+  "measurements": [
+    {
+      "mode": "idle",
+      "input_voltage_v": null,
+      "average_current_mA": null,
+      "peak_current_mA": null,
+      "uncertainty_percent": null,
+      "instrument": "",
+      "calibration_status": "not-verified",
+      "temperature_c": null,
+      "configuration": "",
+      "date_utc": "",
+      "boundary": "complete_node_input"
+    },
+    {
+      "mode": "nominal",
+      "input_voltage_v": null,
+      "average_current_mA": null,
+      "peak_current_mA": null,
+      "uncertainty_percent": null,
+      "instrument": "",
+      "calibration_status": "not-verified",
+      "temperature_c": null,
+      "configuration": "",
+      "date_utc": "",
+      "boundary": "complete_node_input"
+    },
+    {
+      "mode": "recovery",
+      "input_voltage_v": null,
+      "average_current_mA": null,
+      "peak_current_mA": null,
+      "uncertainty_percent": null,
+      "instrument": "",
+      "calibration_status": "not-verified",
+      "temperature_c": null,
+      "configuration": "",
+      "date_utc": "",
+      "boundary": "complete_node_input"
+    },
+    {
+      "mode": "worst_case",
+      "input_voltage_v": null,
+      "average_current_mA": null,
+      "peak_current_mA": null,
+      "uncertainty_percent": null,
+      "instrument": "",
+      "calibration_status": "not-verified",
+      "temperature_c": null,
+      "configuration": "",
+      "date_utc": "",
+      "boundary": "complete_node_input"
+    }
+  ]
+}
