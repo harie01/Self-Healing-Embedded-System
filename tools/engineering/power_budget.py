@@ -38,7 +38,8 @@ def estimate(m):
    if not isinstance(duty,(int,float)) or not 0<=duty<=1: missing.append(f"{name}.{mn}: duty_cycle"); complete=False; continue
    duty_sum+=float(duty); ca+=float(cur)*float(duty); known_modes.append(mn)
   if abs(duty_sum-1)>1e-6: missing.append(f"{name}: duty_cycles_sum_to_1 (got {duty_sum:.6f})"); complete=False
-  if known_modes: avg+=ca; peak+=cp; known+=1
+  if known_modes: avg+=ca; known+=1
+  if cp>0.0: peak+=cp
   rows.append({"name":name,"complete":complete,"known_average_current_mA":round(ca,6),"known_peak_current_mA":round(cp,6),"known_modes":known_modes})
  complete=not missing; avg_w=v*avg/1000 if isinstance(v,(int,float)) and v>0 else None; peak_w=v*peak/1000 if isinstance(v,(int,float)) and v>0 else None
  status=("PASS" if avg_w is not None and peak_w is not None and avg_w<=limit and peak_w<=limit else "FAIL") if complete else "INCOMPLETE"

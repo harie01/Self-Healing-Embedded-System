@@ -7,6 +7,7 @@ class PowerTests(unittest.TestCase):
  def test_default_profile_accounts_for_watchdog_pulldown_current(self):
   r=estimate(default_manifest())
   self.assertAlmostEqual(r["known_average_current_mA"],2.64)
+  self.assertGreater(r["known_component_peak_sum_current_mA"],19.0)
   self.assertEqual(r["status"],"INCOMPLETE")
   self.assertFalse(r["pass_claim_permitted"])
  def test_complete_manifest_calculates_average(self):
