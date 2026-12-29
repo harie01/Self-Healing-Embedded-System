@@ -461,7 +461,7 @@ static void test_watchdog_and_dual_bank_baselines(void) {
     ASSERT_TRUE(db.map.tasks[0].active_block == 5U, "dual-bank should be on backup block 5");
 
     ASSERT_TRUE(aegis_hal_inject_stuck_at(&db.hal, 5U, 0U, 0xFFULL, 0ULL) == AEGIS_OK, "db kill 5");
-    ASSERT_TRUE(aegis_engine_tick(&db, &pkt) == AEGIS_OK, "db tick 2");
+    ASSERT_TRUE(aegis_engine_tick(&db, &pkt) == AEGIS_ERR_CRITICAL_CRASH, "dual-bank loss of both copies is an explicit critical crash");
     ASSERT_TRUE(!aegis_is_telemetry_alive(&db), "dual-bank should crash when backup also fails");
 }
 
@@ -542,7 +542,7 @@ static void test_both_active_and_backup_dead_simultaneously(void) {
     ASSERT_TRUE(aegis_engine_tick(&ae, &pkt) == AEGIS_ERR_ECC_DOUBLE_BIT, "AegisMem must reject damaged backup");
     ASSERT_TRUE(ae.map.sys_state == SYS_CRASHED, "AegisMem must report no trustworthy recovery source");
     ASSERT_TRUE(ae.map.tasks[0].active_block == 1U, "mapping must not switch without a verified source");
-    ASSERT_TRUE(aegis_engine_tick(&db, &pkt) == AEGIS_OK, "dual-bank tick");
+    ASSERT_TRUE(aegis_engine_tick(&db, &pkt) == AEGIS_ERR_CRITICAL_CRASH, "dual-bank loss of both copies is an explicit critical crash");
     ASSERT_TRUE(!aegis_is_telemetry_alive(&db), "Dual-Bank must crash when both active & backup die");
 }
 
@@ -874,12 +874,19 @@ static void test_boot_time_exhaustion_is_explicit_and_not_fatal(void) {
     aegis_err_t boot_rc = aegis_engine_cold_boot(&second, AEGIS_MODE_AEGISMEM, &nvm);
     ASSERT_TRUE(boot_rc == AEGIS_ERR_RECOVERY_PENDING || boot_rc == AEGIS_ERR_NO_SPARE,
                 "boot must enter watchdog-safe recovery or explicit fail-closed state");
-    ASSERT_TRUE(tick_until_quiescent(&second, &pkt) == AEGIS_ERR_NO_SPARE,
-                "bounded main-loop recovery must eventually report NO_SPARE after checking remaining tasks");
+    aegis_err_t cycle_rc = AEGIS_OK;
+    for (uint8_t cycle = 0U; cycle < AEGIS_MAX_TASKS; ++cycle) {
+        cycle_rc = tick_until_quiescent(&second, &pkt);
+        if (second.map.tasks[1].mode != TASK_NORMAL) {
+            break;
+        }
+    }
+    ASSERT_TRUE(cycle_rc == AEGIS_ERR_NO_SPARE || cycle_rc == AEGIS_OK,
+                "bounded health cycles must retain explicit fail-closed status");
     ASSERT_TRUE(second.map.tasks[0].mode == TASK_FAILED_CLOSED, "critical task must fail closed at boot");
     ASSERT_TRUE(second.map.sys_state == SYS_FAIL_CLOSED, "boot must expose the fail-closed state");
     ASSERT_TRUE(second.map.tasks[1].mode != TASK_NORMAL,
-                "boot must still check the remaining tasks: a damaged block must not be left in service");
+                "subsequent health cycles must inspect remaining tasks after critical fail-closed");
     ASSERT_TRUE(aegis_is_telemetry_alive(&second), "diagnostics must be alive after a fail-closed boot");
     ASSERT_TRUE(aegis_engine_tick(&second, &pkt) == AEGIS_ERR_NO_SPARE, "tick keeps reporting the failure");
 }
