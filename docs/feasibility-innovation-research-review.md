@@ -270,10 +270,10 @@ The repository contains valuable engineering evidence, but several documents are
 | Finding | Evidence in repository | Required action |
 |---|---|---|
 | Current README identifies Rev B2-J, W25Q16RVCNJM, MB85RS64T and TPS3828-33 | `README.md`, `hardware/kicad/aegismem-nucleo-carrier-rev-b2j/README.md` | Treat these as the current design references |
-| `docs/system-architecture.md` still names W25Q16JV and describes Rev A | Current file content | Update to B2-J and exact MPNs, or label it historical |
-| `docs/presentation-brief.md` still describes Rev A 80 × 60 mm, four layers, W25Q16JV, MB85RS64V and TPS3823 | Current file content | Do not use it for the submission; replace with a B2-J-aligned brief |
-| `docs/target-timing-budget.md` uses W25Q16JV-family timing values | Current file content | Recalculate against W25Q16RVCNJM datasheet revision and measured target timing |
-| README reports 30/30 C tests and 28/28 virtual SPI checks; `docs/verification-matrix.md` reports different suite totals; `docs/validation-plan.md` says the latest C compile/experiments are pending | Current files contain different checkpoints | Establish one dated authoritative verification run and link raw logs/JSON |
+| `docs/system-architecture.md` now names W25Q16RVCNJM, MB85RS64T, TPS3828-33 and Rev B2-J | Updated and aligned to current design | Preserve exact-MPN terminology in future edits |
+| `docs/presentation-brief.md` now describes Rev B2-J, journal v2 and current evidence boundaries | Updated; still provisional until organiser PPT template is applied | Do not treat it as the official submission deck |
+| `docs/target-timing-budget.md` now uses W25Q16RV Rev J timing limits; hardware measurements remain outstanding | Datasheet assumptions corrected; not physically measured | Re-run target timing measurements on assembled board |
+| README reports 32/32 C tests and 28/28 virtual SPI checks; verification matrix and validation plan now point to CI run #91 | Latest run #91 is authoritative for software tests; older ARM/CAD records remain separately dated | Keep test counts tied to the exact successful commit and refresh target stack evidence after journal v2 |
 | README says ARM target build was a prior recorded pass and not rerun in the latest audit; verification matrix reports ARM builds passed in a different checkpoint | Current files | State exact commit/date/toolchain for each build; rerun before submission if possible |
 | No physical board assembly, current measurement, SPI waveform, watchdog timing, brownout test or runtime stack watermark | README and B2-J hardware README | Keep these as open physical validation gates |
 | No exact MPN procurement/qualification sign-off | B2-J README | Verify manufacturer suffix, package, temperature grade, stock/PCN/longevity and approved alternate |
@@ -473,3 +473,20 @@ The relocation power-cut test was also updated to cut after three quarantine-rep
 
 
 The follow-up CI run after updating the fixed commit-marker offset reached the C core suite and reported 31 passed / 1 failed. The single failure was a stale assertion in the cold-boot power-cut test: the injected stuck-at mask had been strengthened from 0xFF to all 64 bits, but the persistence assertion still expected the old 0xFF mask. The regression is being aligned to the injected fault value. The new persistent-wear selection test and the reclaimed-block pre-shed-commit test both passed in that run. Do not treat the journal-v2 integration as closed until the next full workflow succeeds.
+
+
+## 20. Journal v2 and final software verification record
+
+The journal-v2 changes were validated by GitHub Actions run #91 at commit `eeed7d37d696e6b465626442ecf9ae4d0d3c5109c54f60de43d82f4647f78cd7`:
+
+- C99 core tests: **32 passed, 0 failed**.
+- Python unittest discovery: **51 tests run, 0 failures, 1 skipped** because the archived M2 dataset was unavailable.
+- Cross-platform engineering validation: **13 passed, 0 failed, 0 skipped**.
+- Default and NUCLEO target-integration host driver profiles: passed.
+- Model-driven virtual SPI HIL: passed.
+- Release manifest integrity: passed.
+- M2 FFI harness: two-trial ABI smoke test passed; this is not the full archived M2 reproduction.
+
+The new regressions for pre-erase durable task shedding and persistent wear-aware spare selection both passed. The journal-v2 integration is now closed for the host/virtual-HIL scope.
+
+**Still open:** ARM runtime/factory images and stack analysis must be rebuilt after the map/journal structure change. Physical assembly, electrical measurements, real power-cut HIL, watchdog timing and environmental qualification remain unperformed. Software CI does not close these physical feasibility gates.
