@@ -34,27 +34,28 @@ The `challenge-model.yml` workflow now runs the same 100 × 16 × 3 paired desig
 
 The verifier checks the complete row count, every scheduled fault, absence of silent corruption, outcome-label consistency and all recorded hashes. The workflow uploads the raw dataset and manifest as a CI artifact. The new campaign is a separate baseline; it does not overwrite or claim to restore the historical dataset.
 
-## Fresh current-source campaign — CI run 52480442959
+## Fresh current-source campaign — CI run 52481230857
 
 The current `challenge` source was rebuilt and exercised in CI on 2026-12-29:
 
-- Commit: `d16f285063a752a9cba9e3b76ef8f25cb1f731c3c76424871f5bbfd6363e7c81`.
+- Commit: `066bf69dd2fb31284a06ab98900b33b61193bd6651dd72a85a63e04676df7aaf`.
 - 4,800 paired trials: 100 at each (k=1..16), across AegisMem, dual-bank and watchdog-only modes.
 - Every scheduled fault was applied; zero silent-corruption observations.
 - AegisMem verified task-0 recovery in 100% of trials for (k=1..9).
 - At (k=10..16), AegisMem entered explicit fail-closed in 100% of trials; telemetry remained available for diagnostics. This is not successful task-data recovery.
 - Dual-bank verified 100% at (k=1), then 0% for (k\ge2); watchdog-only verified 0% throughout.
-- Current-source AegisMem model p95: 79.191 ms at (k=1), 847.215 ms at (k=9). The corresponding dual-bank (k=1) model p95 is 16.925 ms. The (k=9) dual-bank duration is not a successful-recovery comparison because that architecture fails at (k\ge2).
+- Current-source AegisMem model p95: 39.825 ms at (k=1), 455.673 ms at (k=9). The corresponding dual-bank (k=1) model p95 is 16.925 ms. The (k=9) dual-bank duration is not a successful-recovery comparison because that architecture fails at (k\ge2).
 - AegisMem mean journal commits: 4 at (k=1), 32 at (k=9); mean erase delta: 0 and 2 respectively.
-- Relative to the prior current-source campaign on commit `5667ae12`, the verified-erased spare fast path reduced M3 model p95 by 41.3% at (k=1) and 31.3% at (k=9), while reducing (k=9) mean erase delta from 9 to 2.
+- Relative to the 1 MHz baseline before the verified-erased spare fast path and SPI profile changes, M3 p95 fell 70.5% at (k=1) and 63.0% at (k=9). At (k=9), mean erase delta fell from 9 to 2 (77.8%).
 
 The model produces deterministic per-group timing, so p95 is the model's fixed group value, not a measured physical latency distribution. The experiment is one task-0 sequential fault workload, not independent simultaneous faults across all tasks.
 
-Artifact: https://github.com/harie01/Self-Healing-Embedded-System/actions/runs/52480442959/artifacts/18127386759  
-Compiled library SHA-256: `0e85227afa8f0a178b09e81383a735250fb15ef64475d1f6dc7b053c52fd3d98`  
-Raw CSV SHA-256: `d721388eaf3b8e1d1e08132577d59e94190b85c43c5cc92e67c7c3a808f1bcb5`
+Artifact: https://github.com/harie01/Self-Healing-Embedded-System/actions/runs/52481230857/artifacts/18127188990  
+Compiled library SHA-256: `550b2cd67023d29b33f16f08db0837d741dfa61e2803274f10eff8dc52a498ec`  
+M3 raw CSV SHA-256: `f0c9cc3e66fa4a16ddf13a5fc4bea69265713480f75823c70615f219ffac4f7d`  
+M2 raw CSV SHA-256: `23b9ca7ad48bf0dd0f7b1aa640922d5e2f085a2251913db898c42f946317b6fc`
 
-The same CI run produced a 1,800-trial complete-health-cycle M2 campaign. Its raw CSV SHA-256 is `248025e4226591cbe3a9c83b166e85b4554b4b643fe1d007dad41e1af7c39755`; the compiled library hash is identical to the M3 library above. The M2 manifest, summary and report are in the same artifact.
+The same CI run produced a 1,800-trial complete-health-cycle M2 campaign. Its results: 100% verified recovery in each recoverable scenario, zero silent corruption, and explicit unrecoverable classification for active-plus-backup corruption. The M2 manifest, summary and report are in the same artifact.
 
 ## Interpretation
 

@@ -40,7 +40,7 @@ The active-and-backup-corrupt scenario remains an explicit unrecoverable outcome
 
 ## 2. Hardware timing facts that constrain optimisation
 
-- The current STM32L432 startup profile uses 4 MHz MSI. SPI1 is configured at PCLK/4, therefore 1 MHz SCK. NOR and FRAM share SPI1 with separate chip-selects.
+- The current STM32L432 startup profile uses 4 MHz MSI. SPI1 is now configured at PCLK/2, therefore 2 MHz SCK. NOR and FRAM share SPI1 with separate chip-selects.
 - Winbond W25Q16RV supports up to 133 MHz SPI clock. Its datasheet specifies 4 KiB sector erase at 30 ms typical / 240 ms maximum and page program at 0.25 ms typical / 2 ms maximum. The driver uses a 300 ms sector-erase timeout and 20 ms page-program timeout. Datasheet: https://cdn.ozdisan.com/public/product/assets/W25Q16RV.pdf
 - RAMXEED MB85RS64T supports up to 10 MHz SPI and specifies at least (10^{13}) read/write operations per byte. Datasheet: https://www.ramxeed.com/assets/images/products/datasheet/FeRAM/s3/MB85RS64T-DS3v1-E.pdf
 - TI TPS3828 WDI is retriggered by a negative transition. Rev O specifies watchdog timeout min 0.9 s / nominal 1.6 s / max 2.5 s, and RESET delay min 120 ms / nominal 200 ms / max 300 ms. Datasheet: https://www.ti.com/lit/ds/symlink/tps3828.pdf
@@ -68,11 +68,17 @@ Measured in the current-source M2 campaign (1,800 trials, 100 per scenario/archi
 
 These are host-model measurements. The extra blank-check read adds SPI time; physical latency, actual erase skips and endurance benefit must still be confirmed on the assembled board.
 
-### P2 — Increase SPI throughput with controlled clock profiles
+### P2 — 2 MHz shared SPI1 profile: implemented; physical timing gate open
 
-The board currently runs a 1 MHz SPI1 clock even though the selected FRAM is rated to 10 MHz and the NOR supports much higher. A low-risk first experiment is 2 MHz SCK using the existing 4 MHz peripheral clock and /2 prescaler. A later 4–8 MHz profile would require a higher MSI/system-clock configuration and a fresh review of voltage scaling, flash wait states, UART baud, power and signal integrity.
+The STM32L432 target now uses the 4 MHz MSI peripheral clock divided by two, giving 2 MHz SPI1 SCK. The firmware board constant and simulation timing model are checked for equality by the target-integration host tests. This is within the selected MB85RS64T's 10 MHz maximum and W25Q16RV's 133 MHz maximum. The latest ARM build and validation run passed.
 
-Do not claim an 8× system speedup from an 8× bus clock: NOR erase/program internal times are not reduced by SPI clock changes. The performance gain must be measured end-to-end.
+Current-source M2/M3 simulation shows the effect of the 2 MHz model:
+- M2 single-bit p95: 84.347 ms at 1 MHz -> 42.581 ms at 2 MHz.
+- M2 two-critical-block p95: 161.227 ms -> 81.295 ms.
+- M3 one-fault p95: 79.191 ms -> 39.825 ms.
+- M3 nine-fault p95: 847.215 ms -> 455.673 ms.
+
+These are model outputs calculated from the SPI wire time and component timing assumptions. They are not measured board latencies. The first hardware test must capture SCK, CS, MISO/MOSI and WDI while exercising both NVM devices, then measure current and temperature. A later 4–8 MHz profile would require a higher MSI/system-clock configuration and a fresh review of voltage scaling, flash wait states, UART baud, power and signal integrity. NOR erase/program internal times are not reduced by SPI clock changes.
 
 ### P3 — Reduce journal commit amplification without weakening crash consistency
 
@@ -91,7 +97,33 @@ The current design has one NOR die and one FRAM die on a shared SPI1 bus. The th
 
 A future board revision needs multiple physical NVM dies, bus separation where practical, explicit power-domain analysis, and a fault-domain matrix. Merely adding chip-selects on the same bus and supply does not eliminate shared bus or power common causes.
 
-## 4. Proposed innovation methodology: Evidence-Gated Recovery Pipeline
+## 5. Current physical failure-domain matrix
+
+| Failure domain | Current containment | Remaining common-cause exposure |
+|---|---|---|
+| STM32L432 MCU die | External TPS382x supervisor can reset the MCU | MCU loss stops all six modeled services |
+| 3.3 V supply | Local decoupling and voltage supervision | A common rail collapse affects MCU, NOR, FRAM and supervisor |
+| SPI1 bus | Separate chip selects isolate protocol transactions | One bus/peripheral/pin failure can block both external memories |
+| W25Q16RV NOR die | Block-level active/backup copies and spare relocation | Active and backup blocks are on the same NOR die |
+| MB85RS64T FRAM die | Three logical journal replicas and 2-of-3 decoding | All three replicas are on the same physical FRAM die |
+| TPS382x supervisor | Independent watchdog IC | Supervisor power, WDI routing and reset net are board-level common points |
+| UART | Diagnostic channel is separate from data path | UART failure removes telemetry, not persistent memory itself |
+
+The current design therefore has **logical redundancy but no independent physical NVM redundancy**. A failed NOR package can remove active and backup data together; a failed FRAM package can remove every journal replica. The M3 fault campaign does not test package, bus, rail or MCU failures.
+
+## 6. Revision-C independent-domain concept
+
+A hardware revision intended to tolerate component-level failures should:
+- place primary and backup data on separate NOR dies, routed through separate SPI controllers where the MCU pin mux permits;
+- place the three journal replicas on three physical NVM devices and distribute them across independent interfaces (for example SPI1, SPI2 and a separately validated I2C/bit-banged interface);
+- separate storage supply branches and characterize brownout propagation rather than assuming that separate chip selects imply independence;
+- retain the external supervisor on a separately analysed reset/power path;
+- add fault-injection points for one memory die, one bus, one rail and one controller failure at a time;
+- complete an FMEA/common-cause review and independent DFM/BOM/MPN approval before fabrication.
+
+This is a design proposal, not a current capability or approved PCB revision.
+
+## 7. Proposed innovation methodology: Evidence-Gated Recovery Pipeline
 
 The defensible system-level contribution is an integrated recovery protocol in which every stage produces evidence required by the next stage:
 
@@ -103,7 +135,7 @@ The defensible system-level contribution is an integrated recovery protocol in w
 
 This is an evidence-carrying integration methodology, not a claim that SECDED, CRC, journaling, majority voting or watchdogs were invented here. Its value is the explicit coupling of data-integrity evidence, transactional persistence, bounded degradation and progress-aware supervision.
 
-## 5. Release gates still open
+## 8. Release gates still open
 
 - Physical power cuts during NOR erase/program and FRAM journal updates.
 - WDI edge, RESET pulse, timeout tolerance and worst-case cycle interval on the assembled board.

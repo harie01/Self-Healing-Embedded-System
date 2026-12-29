@@ -191,7 +191,7 @@ This is virtual HIL, not electrical HIL. It cannot prove signal integrity, real 
 - [M2 report](results/m2/REPORT.md) · [summary](results/m2/summary.json) · [raw trials](results/m2/raw_trials.csv)
 - [M2 extended 1,800-trial report](results/m2/extended_1800/REPORT.md)
 - [M3 current-library summary](results/m3_current_library/summary.json) · [raw trials](results/m3_current_library/raw_trials.csv)
-- [M3 current-source campaign audit](docs/audit/m3-sequential-fault-campaign-2026-12-29.md) · [M2 + M3 current-source evidence bundle](https://github.com/harie01/Self-Healing-Embedded-System/actions/runs/52480442959/artifacts/18127386759)
+- [M3 current-source campaign audit](docs/audit/m3-sequential-fault-campaign-2026-12-29.md) · [M2 + M3 current-source evidence bundle](https://github.com/harie01/Self-Healing-Embedded-System/actions/runs/52481230857/artifacts/18127188990)
 - [Watchdog progress-gate audit](docs/audit/watchdog-progress-gate-2026-12-29.md)
 - [Performance and hardware-gate review](docs/audit/performance-optimization-and-hardware-gates-2026-12-29.md)
 - [Benchmark methodology](docs/research-benchmark-methodology.md)
@@ -203,7 +203,7 @@ Interpret each plot with its associated dataset and experiment notes. Older plot
 
 ### ARM build and stack analysis
 
-Latest target build: [CI run #52480442959](https://github.com/harie01/Self-Healing-Embedded-System/actions/runs/52480442959), commit `d16f285063a7`. GNU Arm Embedded cross-build, linker/ELF checks, no-heap checks and reviewed static stack-chain analysis passed.
+Latest target build: [CI run #52481230857](https://github.com/harie01/Self-Healing-Embedded-System/actions/runs/52481230857), commit `066bf69dd2fb`. GNU Arm Embedded cross-build, linker/ELF checks, no-heap checks and reviewed static stack-chain analysis passed.
 
 - `aegis_engine_t`: 304 bytes (320-byte budget).
 - `aegis_fault_map_t`: 176 bytes (192-byte budget).
@@ -228,7 +228,7 @@ See [stack analysis](results/stack-analysis/README.md) and [stack function CSV](
 
 - Current-source M2/M3: 1,800 complete-health-cycle M2 trials plus 4,800 paired sequential-fault M3 trials. All source/library/raw-data hashes verified; zero silent-corruption observations.
 - Sequential recovery: AegisMem verified task-0 recovery through nine faults in all M3 trials; at ten or more it explicitly fail-closes with telemetry retained.
-- Pre-erased spare fast path: verified blank NOR spares skip erase and erase-intent commits. M2 p95 fell about 40% in normal one-fault cases; erase-count delta fell from one to zero. M3 k=9 mean erase delta fell from nine to two.
+- Pre-erased spare fast path: verified blank NOR spares skip erase and erase-intent commits. M2 p95 is now 42.581 ms for single-bit recovery and 81.295 ms for two critical blocks; the combined blank-spare and 2 MHz SPI changes cut the original one-fault model p95 by about 69.6%. M3 k=9 mean erase delta fell from nine to two.
 - Watchdog: software WDI policy is progress-gated on meaningful persistent recovery-map changes. Physical TPS3828 timing remains unvalidated.
 - Hardware: no independent physical NVM failure domains; no assembled-board power-cut or electrical HIL evidence; manufacturing approval remains open.
 
