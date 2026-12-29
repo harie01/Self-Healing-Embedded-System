@@ -683,6 +683,36 @@ static void test_allocator_rejects_spares_at_nor_endurance_limit(void) {
                 "worn-out reclaimed block must not be erased again");
 }
 
+static void test_recovery_processes_one_bad_spare_per_watchdog_cycle(void) {
+    aegis_engine_t eng;
+    aegis_telemetry_pkt_t pkt;
+    ASSERT_TRUE(aegis_engine_init(&eng, AEGIS_MODE_AEGISMEM, 100000U) == AEGIS_OK,
+                "factory provisioning");
+    const uint8_t active = eng.map.tasks[0].active_block;
+    ASSERT_TRUE(aegis_hal_inject_stuck_at(&eng.hal, active, 0U,
+                                          0xFFFFFFFFFFFFFFFFULL, 0ULL) == AEGIS_OK,
+                "inject critical active-block fault");
+    ASSERT_TRUE(aegis_hal_inject_stuck_at(&eng.hal, 9U, 0U,
+                                          0xFFFFFFFFFFFFFFFFULL, 0ULL) == AEGIS_OK,
+                "make first free spare permanently bad");
+    ASSERT_TRUE(aegis_engine_tick(&eng, &pkt) == AEGIS_ERR_RECOVERY_PENDING,
+                "first tick stops after one failed spare and durable quarantine");
+    ASSERT_TRUE(eng.map.block_state[9] == BLOCK_DEAD &&
+                eng.map.tasks[0].active_block == active &&
+                eng.map.sys_state == SYS_RELOCATING,
+                "failed spare is quarantined while old mapping remains recoverable");
+    ASSERT_TRUE(eng.metrics.relocations_failed_bad_spare == 1U &&
+                eng.metrics.relocations_succeeded == 0U,
+                "exactly one spare attempt per health cycle");
+    ASSERT_TRUE(aegis_engine_tick(&eng, &pkt) == AEGIS_ERR_RECOVERY_PENDING,
+                "second tick completes one relocation and yields");
+    ASSERT_TRUE(eng.map.tasks[0].active_block == 10U &&
+                eng.metrics.relocations_succeeded == 1U,
+                "next healthy spare selected on following cycle");
+    ASSERT_TRUE(aegis_engine_tick(&eng, &pkt) == AEGIS_OK,
+                "subsequent health cycle confirms stable state");
+}
+
 static void test_normal_recovery_relocates_without_fail_closed(void) {
     aegis_engine_t eng;
     aegis_telemetry_pkt_t pkt;
@@ -858,6 +888,7 @@ int main(void) {
     RUN_TEST(test_reclaimed_block_is_not_erased_before_shed_commit);
     RUN_TEST(test_persistent_erase_counts_drive_spare_selection);
     RUN_TEST(test_allocator_rejects_spares_at_nor_endurance_limit);
+    RUN_TEST(test_recovery_processes_one_bad_spare_per_watchdog_cycle);
     RUN_TEST(test_normal_recovery_relocates_without_fail_closed);
     RUN_TEST(test_critical_exhaustion_returns_explicit_status);
     RUN_TEST(test_fail_closed_preserves_backup_metadata_and_golden_integrity);

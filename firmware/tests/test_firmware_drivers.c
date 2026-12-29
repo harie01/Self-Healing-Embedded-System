@@ -10,6 +10,7 @@
 #include "watchdog.h"
 #include "uart_diag.h"
 #include "env_monitor.h"
+#include "health_policy.h"
 
 extern uint32_t aegis_golden_core_compute_crc(void);
 extern bool     aegis_golden_core_header_valid(void);
@@ -377,7 +378,7 @@ static void test_engine_over_physical_backend_end_to_end(void) {
     m.nor_mem[(uint32_t)orig_active * W25Q16_SECTOR_SIZE + 16U] ^= 0xFFU;
 
     /* Cold boot a brand-new AEGIS_TARGET_NO_SIM engine over the SAME physical mock NOR+FRAM */
-    TEST_CHECK(aegis_engine_cold_boot_storage(&eng, AEGIS_MODE_AEGISMEM, &storage, g_crc) == AEGIS_OK, "cold boot recover");
+    TEST_CHECK(aegis_engine_cold_boot_storage(&eng, AEGIS_MODE_AEGISMEM, &storage, g_crc) == AEGIS_ERR_RECOVERY_PENDING, "cold boot completes one bounded recovery transaction");
     TEST_CHECK(eng.metrics.relocations_succeeded == 1U, "task 0 relocated from backup");
     TEST_CHECK(eng.map.tasks[0].active_block != orig_active, "moved off bad sector");
     TEST_CHECK(eng.map.block_state[orig_active] == BLOCK_DEAD, "bad sector quarantined");
@@ -448,6 +449,20 @@ static void test_journal_wire_rejects_bad_version_and_marker(void) {
                "reject corrupted commit marker");
 }
 
+static void test_health_policy_allows_bounded_recovery_progress(void) {
+    TEST_CHECK(aegis_health_cycle_may_service_watchdog(AEGIS_ERR_RECOVERY_PENDING,
+                                                        SYS_RELOCATING),
+               "service WDI after durable recovery progress");
+    TEST_CHECK(aegis_health_cycle_may_service_watchdog(AEGIS_ERR_RECOVERY_PENDING,
+                                                        SYS_DEGRADED),
+               "service WDI while live but degraded");
+    TEST_CHECK(!aegis_health_cycle_may_service_watchdog(AEGIS_ERR_RECOVERY_PENDING,
+                                                         SYS_CRASHED),
+               "never service WDI in crashed state");
+    TEST_CHECK(aegis_boot_result_is_usable(AEGIS_ERR_RECOVERY_PENDING),
+               "continue into main loop after bounded boot recovery");
+}
+
 int main(void) {
     printf("=== AegisMem STM32L432 Target-Integration Host Tests (Packages A-G) ===\n");
 #if defined(AEGIS_BOARD_NUCLEO_L432KC)
@@ -459,6 +474,7 @@ int main(void) {
     RUN_TEST(test_fram_rdid_supports_legacy_v_and_active_t);
     RUN_TEST(test_uart_na_and_golden_core);
     RUN_TEST(test_journal_wire_rejects_bad_version_and_marker);
+    RUN_TEST(test_health_policy_allows_bounded_recovery_progress);
     printf("Summary: %d passed, %d failed\n", g_passed, g_failed);
     return (g_failed == 0) ? 0 : 1;
 }

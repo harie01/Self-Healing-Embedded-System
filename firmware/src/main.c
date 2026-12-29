@@ -103,7 +103,8 @@ int main(void) {
             hw.gpio_write(hw.ctx, BOARD_PIN_FAULT_LED_PORT, BOARD_PIN_FAULT_LED_BIT, !degraded);
             hw.gpio_write(hw.ctx, BOARD_PIN_RECOVERED_LED_PORT, BOARD_PIN_RECOVERED_LED_BIT, !recovered);
             /* The engine encodes telemetry on OK and on an explicit NO_SPARE (fail-closed). */
-            if (tick_rc == AEGIS_OK || tick_rc == AEGIS_ERR_NO_SPARE) {
+            if (tick_rc == AEGIS_OK || tick_rc == AEGIS_ERR_NO_SPARE ||
+                tick_rc == AEGIS_ERR_RECOVERY_PENDING) {
                 (void)uart_diag_send_telemetry(&hw, &pkt);
             }
             healthy_cycle = aegis_health_cycle_may_service_watchdog(tick_rc, eng.map.sys_state);
