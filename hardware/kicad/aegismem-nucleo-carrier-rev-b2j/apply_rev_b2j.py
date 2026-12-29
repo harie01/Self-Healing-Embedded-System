@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Idempotently apply the Rev B2-J C1 decoupling placement correction."""
+"""Idempotently apply the Rev B2-J C1 placement and AegisMem title correction."""
 from pathlib import Path
 import pcbnew
 
