@@ -874,10 +874,8 @@ static void test_boot_time_exhaustion_is_explicit_and_not_fatal(void) {
     aegis_err_t boot_rc = aegis_engine_cold_boot(&second, AEGIS_MODE_AEGISMEM, &nvm);
     ASSERT_TRUE(boot_rc == AEGIS_ERR_RECOVERY_PENDING || boot_rc == AEGIS_ERR_NO_SPARE,
                 "boot must enter watchdog-safe recovery or explicit fail-closed state");
-    if (boot_rc == AEGIS_ERR_RECOVERY_PENDING) {
-        ASSERT_TRUE(tick_until_quiescent(&second, &pkt) == AEGIS_ERR_NO_SPARE,
-                    "bounded main-loop recovery must eventually report NO_SPARE");
-    }
+    ASSERT_TRUE(tick_until_quiescent(&second, &pkt) == AEGIS_ERR_NO_SPARE,
+                "bounded main-loop recovery must eventually report NO_SPARE after checking remaining tasks");
     ASSERT_TRUE(second.map.tasks[0].mode == TASK_FAILED_CLOSED, "critical task must fail closed at boot");
     ASSERT_TRUE(second.map.sys_state == SYS_FAIL_CLOSED, "boot must expose the fail-closed state");
     ASSERT_TRUE(second.map.tasks[1].mode != TASK_NORMAL,
