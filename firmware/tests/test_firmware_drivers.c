@@ -442,9 +442,10 @@ static void test_journal_wire_rejects_bad_version_and_marker(void) {
     TEST_CHECK(aegis_journal_decode_wire(wire, &decoded) == AEGIS_ERR_JOURNAL_CORRUPT, "reject bad version");
     wire[4] = AEGIS_JOURNAL_FORMAT_VERSION;
 
-    /* Bad commit marker rejected */
-    wire[159] ^= 0xFFU;
-    TEST_CHECK(aegis_journal_decode_wire(wire, &decoded) == AEGIS_ERR_JOURNAL_CORRUPT, "reject missing commit marker");
+    /* The v2 commit marker occupies bytes 156..159; corrupt its first byte. */
+    wire[156] ^= 0xFFU;
+    TEST_CHECK(aegis_journal_decode_wire(wire, &decoded) == AEGIS_ERR_JOURNAL_CORRUPT,
+               "reject corrupted commit marker");
 }
 
 int main(void) {
