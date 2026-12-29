@@ -432,8 +432,10 @@ static void test_wear_out_endurance_triggers_isolation(void) {
     uint8_t worn_spare = 9U; /* First allocator candidate in the factory map. */
     /* Simulate a spare whose device-side P/E counter has reached its limit. */
     eng.hal.blocks[worn_spare].erase_count = 5U;
-    ASSERT_TRUE(aegis_hal_inject_stuck_at(&eng.hal, active, 0U, 1ULL, 0ULL) == AEGIS_OK,
-                "inject a permanent active-block failure");
+    uint64_t active_word = eng.hal.blocks[active].words[0].data;
+    ASSERT_TRUE(active_word != 0U, "selected test word must contain at least one set bit");
+    ASSERT_TRUE(aegis_hal_inject_stuck_at(&eng.hal, active, 0U, active_word, 0ULL) == AEGIS_OK,
+                "inject a permanent active-block failure on currently-set bits");
     ASSERT_TRUE(tick_until_quiescent(&eng, &pkt) == AEGIS_OK,
                 "recovery must reject worn spare and continue to a healthy candidate");
     ASSERT_TRUE(eng.map.block_state[worn_spare] == BLOCK_DEAD,
