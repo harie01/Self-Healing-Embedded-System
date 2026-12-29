@@ -604,7 +604,7 @@ aegis_err_t aegis_engine_cold_boot_storage(aegis_engine_t *eng, aegis_engine_mod
         return err;
     }
 
-    aegis_err_t boot_err = AEGIS_OK; /* explicit NO_SPARE is reported after every task is checked */
+    /* Boot performs at most one recovery transaction before yielding to the watchdog-aware loop. */
     for (uint8_t t = 0U; t < AEGIS_MAX_TASKS; ++t) {
         aegis_reloc_entry_t *task = &eng->map.tasks[t];
         if (task->mode == TASK_SHED || task->mode == TASK_GOLDEN_FALLBACK ||
@@ -637,6 +637,7 @@ aegis_err_t aegis_engine_cold_boot_storage(aegis_engine_t *eng, aegis_engine_mod
             eng->map.block_state[failed_block] = BLOCK_DEAD;
             saturate_inc_u8(&eng->map.fail_count[failed_block]);
             eng->metrics.permanent_blocks_isolated++;
+            eng->map.sys_state = SYS_RELOCATING;
             err = aegis_journal_commit_storage(&eng->storage, &eng->map);
             if (err != AEGIS_OK) {
                 return err;
@@ -650,20 +651,23 @@ aegis_err_t aegis_engine_cold_boot_storage(aegis_engine_t *eng, aegis_engine_mod
             return err;
         }
         if (err == AEGIS_ERR_NO_SPARE) {
-            if (boot_err == AEGIS_OK) {
-                boot_err = err;
-            }
-            continue;
+            return err; /* fail-closed is diagnosable; yield immediately for WDI service */
         }
         if (err != AEGIS_OK) {
             return err;
         }
-        if (task->mode != TASK_SHED) {
+        if (task->mode == TASK_SHED) {
             eng->map.sys_state = SYS_DEGRADED;
-            return AEGIS_ERR_RECOVERY_PENDING;
+            aegis_err_t state_commit = aegis_journal_commit_storage(&eng->storage, &eng->map);
+            if (state_commit != AEGIS_OK) {
+                return state_commit;
+            }
+            eng->metrics.journal_commits++;
         }
+        /* Either a relocation or a shed decision is one bounded boot transaction. */
+        return AEGIS_ERR_RECOVERY_PENDING;
     }
-    return boot_err;
+    return AEGIS_OK;
 }
 
 #ifndef AEGIS_TARGET_NO_SIM
@@ -702,8 +706,9 @@ aegis_err_t aegis_engine_tick(aegis_engine_t *eng, aegis_telemetry_pkt_t *out_pk
         uint64_t t_start = storage_time_us(eng);
         bool had_secded_fix = false;
         bool use_secded = (eng->mode == AEGIS_MODE_AEGISMEM);
+        bool already_quarantined = (eng->map.block_state[task->active_block] == BLOCK_DEAD);
 
-        aegis_err_t ierr = (eng->map.block_state[task->active_block] == BLOCK_DEAD)
+        aegis_err_t ierr = already_quarantined
                                ? AEGIS_ERR_STUCK_AT_FAULT
                                : inspect_task_block(eng, t, task->active_block, use_secded, &had_secded_fix);
 
@@ -712,11 +717,13 @@ aegis_err_t aegis_engine_tick(aegis_engine_t *eng, aegis_telemetry_pkt_t *out_pk
         }
 
         uint64_t t_detected = storage_time_us(eng);
-        uint64_t detect_us = t_detected - t_start;
-        eng->metrics.last_detect_time_us = detect_us;
-        eng->metrics.total_detect_time_us += detect_us;
-        eng->metrics.detect_events++;
-        eng->last_fault_block = task->active_block;
+        if (!already_quarantined) {
+            uint64_t detect_us = t_detected - t_start;
+            eng->metrics.last_detect_time_us = detect_us;
+            eng->metrics.total_detect_time_us += detect_us;
+            eng->metrics.detect_events++;
+            eng->last_fault_block = task->active_block;
+        }
 
         if (eng->mode == AEGIS_MODE_WATCHDOG) {
             eng->metrics.crash_loops++;
@@ -761,7 +768,6 @@ aegis_err_t aegis_engine_tick(aegis_engine_t *eng, aegis_telemetry_pkt_t *out_pk
         }
 
         eng->last_fault_type = FAULT_STORAGE_INTEGRITY;
-        bool already_quarantined = (eng->map.block_state[task->active_block] == BLOCK_DEAD);
         if (!already_quarantined) {
             eng->map.block_state[task->active_block] = BLOCK_DEAD;
             saturate_inc_u8(&eng->map.fail_count[task->active_block]);
@@ -785,16 +791,15 @@ aegis_err_t aegis_engine_tick(aegis_engine_t *eng, aegis_telemetry_pkt_t *out_pk
             break; /* one spare candidate per watchdog window */
         }
         if (rel_err == AEGIS_ERR_NO_SPARE) {
-            if (tick_err == AEGIS_OK) {
-                tick_err = rel_err;
-            }
-            continue;
+            tick_err = rel_err;
+            break; /* return to main loop before another task can consume watchdog time */
         }
         if (rel_err != AEGIS_OK) {
             return rel_err;
         }
         if (task->mode == TASK_SHED) {
-            continue;
+            tick_err = AEGIS_ERR_RECOVERY_PENDING;
+            break; /* durable degradation decision; service WDI before more work */
         }
 
         uint64_t rec_us = storage_time_us(eng) - t_detected;
@@ -865,8 +870,19 @@ aegis_err_t aegis_engine_tick(aegis_engine_t *eng, aegis_telemetry_pkt_t *out_pk
                 active_dead = true;
             }
         }
-        eng->map.sys_state = active_dead ? SYS_RELOCATING :
-                             ((any_dead || any_shed) ? SYS_DEGRADED : SYS_NORMAL);
+        aegis_sys_state_t derived_state = active_dead ? SYS_RELOCATING :
+                                           ((any_dead || any_shed) ? SYS_DEGRADED : SYS_NORMAL);
+        if (derived_state != eng->map.sys_state) {
+            eng->map.sys_state = derived_state;
+            aegis_err_t state_commit = aegis_journal_commit_storage(&eng->storage, &eng->map);
+            if (state_commit == AEGIS_ERR_POWER_CUT) {
+                eng->metrics.power_cuts_survived++;
+            }
+            if (state_commit != AEGIS_OK) {
+                return state_commit;
+            }
+            eng->metrics.journal_commits++;
+        }
     }
 
     if (aegis_is_telemetry_alive(eng)) {
