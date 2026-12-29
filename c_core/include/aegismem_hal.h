@@ -17,9 +17,10 @@
 #define AEGIS_TIMING_NOR_CRC_PROGRAM_US     480U    /* WREN + 4B header + 4B CRC + typical tPP */
 #define AEGIS_TIMING_NOR_BLOCK_PROGRAM_US  3670U    /* Sum of all 3 physical page-program commands */
 #define AEGIS_TIMING_NOR_BLOCK_PROGRAM_MAX_US 11460U /* 3 commands, each with 3ms max tPP */
-#define AEGIS_TIMING_NOR_SECTOR_ERASE_US    45000U   /* W25Q16JV typical 4 KiB tSE */
-#define AEGIS_TIMING_NOR_SECTOR_ERASE_MAX_US 400000U /* W25Q16JV max 4 KiB tSE */
-#define AEGIS_TIMING_FRAM_COMMIT_US         1060U    /* WREN + 3B header + 128B at 1 MHz */
+#define AEGIS_TIMING_NOR_SECTOR_ERASE_US    30000U   /* W25Q16RV_DTR Rev B tSE typical, 4 KiB */
+#define AEGIS_TIMING_NOR_SECTOR_ERASE_MAX_US 240000U /* W25Q16RV_DTR Rev B tSE max, 4 KiB */
+#define AEGIS_TIMING_FRAM_WRITE_US          1568U    /* WREN + 3B header + 192B at 1 MHz */
+#define AEGIS_TIMING_FRAM_READ_US           1560U    /* 3B header + 192B readback at 1 MHz */
 #define AEGIS_TIMING_SECDED_WORD_US         40U      /* First-order 4 MHz estimate, not measured */
 #define AEGIS_TIMING_CRC32C_BLOCK_US        500U     /* First-order 4 MHz estimate, not measured */
 
