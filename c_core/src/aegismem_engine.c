@@ -695,7 +695,8 @@ aegis_err_t aegis_engine_tick(aegis_engine_t *eng, aegis_telemetry_pkt_t *out_pk
     eng->metrics.total_ticks++;
 
     bool critical_crashed = false;
-    aegis_err_t tick_err = AEGIS_OK;
+    aegis_err_t tick_err = (eng->map.sys_state == SYS_FAIL_CLOSED)
+                               ? AEGIS_ERR_NO_SPARE : AEGIS_OK;
 
     for (uint8_t t = 0U; t < AEGIS_MAX_TASKS; ++t) {
         aegis_reloc_entry_t *task = &eng->map.tasks[t];
@@ -808,6 +809,10 @@ aegis_err_t aegis_engine_tick(aegis_engine_t *eng, aegis_telemetry_pkt_t *out_pk
         eng->metrics.recover_events++;
         tick_err = AEGIS_ERR_RECOVERY_PENDING;
         break; /* one relocation transaction per health cycle */
+    }
+
+    if (eng->map.sys_state == SYS_FAIL_CLOSED && tick_err == AEGIS_OK) {
+        tick_err = AEGIS_ERR_NO_SPARE;
     }
 
     if (critical_crashed) {
