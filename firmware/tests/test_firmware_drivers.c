@@ -453,21 +453,38 @@ static void test_journal_wire_rejects_bad_version_and_marker(void) {
 }
 
 static void test_health_policy_allows_bounded_recovery_progress(void) {
+    aegis_fault_map_t before = {0};
+    aegis_fault_map_t after = {0};
+
+    before.sys_state = SYS_RELOCATING;
+    after = before;
+    after.block_state[6] = BLOCK_DEAD;
+    after.fail_count[6] = 1U;
     TEST_CHECK(aegis_health_cycle_may_service_watchdog(AEGIS_ERR_RECOVERY_PENDING,
-                                                        SYS_RELOCATING),
-               "service WDI after durable recovery progress");
+                                                        SYS_RELOCATING, &before, &after),
+               "service WDI after durable spare quarantine");
+    after = before;
+    after.sys_state = SYS_DEGRADED;
     TEST_CHECK(aegis_health_cycle_may_service_watchdog(AEGIS_ERR_RECOVERY_PENDING,
-                                                        SYS_DEGRADED),
-               "service WDI while live but degraded");
+                                                        SYS_DEGRADED, &before, &after),
+               "service WDI after a durable transition to degraded mode");
+    after = before;
+    after.sys_state = SYS_CRASHED;
     TEST_CHECK(!aegis_health_cycle_may_service_watchdog(AEGIS_ERR_RECOVERY_PENDING,
-                                                         SYS_CRASHED),
+                                                         SYS_CRASHED, &before, &after),
                "never service WDI in crashed state");
     TEST_CHECK(!aegis_health_cycle_may_service_watchdog(AEGIS_ERR_CRITICAL_CRASH,
-                                                         SYS_CRASHED),
+                                                         SYS_CRASHED, NULL, NULL),
                "critical integrity loss must never service WDI");
+    after = before;
+    after.sys_state = SYS_FAIL_CLOSED;
     TEST_CHECK(aegis_health_cycle_may_service_watchdog(AEGIS_ERR_RECOVERY_PENDING,
-                                                        SYS_FAIL_CLOSED),
-               "continue bounded noncritical diagnostics after critical fail-closed");
+                                                        SYS_FAIL_CLOSED, &before, &after),
+               "service WDI after durable transition into fail-closed diagnostics");
+    after = before;
+    TEST_CHECK(!aegis_health_cycle_may_service_watchdog(AEGIS_ERR_RECOVERY_PENDING,
+                                                         SYS_RELOCATING, &before, &after),
+               "withhold WDI when pending repeats without logical progress");
     TEST_CHECK(aegis_boot_result_is_usable(AEGIS_ERR_RECOVERY_PENDING),
                "continue into main loop after bounded boot recovery");
 }
