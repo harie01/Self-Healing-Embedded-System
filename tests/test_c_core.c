@@ -891,6 +891,69 @@ static void test_boot_time_exhaustion_is_explicit_and_not_fatal(void) {
     ASSERT_TRUE(aegis_engine_tick(&second, &pkt) == AEGIS_ERR_NO_SPARE, "tick keeps reporting the failure");
 }
 
+
+static void test_correctable_single_bit_is_suspect_not_permanent_failure(void) {
+    aegis_engine_t eng;
+    aegis_telemetry_pkt_t pkt;
+    ASSERT_TRUE(aegis_engine_init(&eng, AEGIS_MODE_AEGISMEM, 100000U) == AEGIS_OK, "init");
+    uint8_t source = eng.map.tasks[0].active_block;
+    uint8_t backup = eng.map.tasks[0].backup_block;
+    uint64_t expected_word = eng.hal.blocks[backup].words[0].data;
+
+    ASSERT_TRUE(aegis_hal_inject_transient_flip(&eng.hal, source, 0U, 1ULL, 0U) == AEGIS_OK,
+                "inject a single data-bit upset");
+    ASSERT_TRUE(aegis_engine_tick(&eng, &pkt) == AEGIS_ERR_RECOVERY_PENDING,
+                "corrected upset must schedule bounded scrub relocation");
+    ASSERT_TRUE(eng.map.block_state[source] == BLOCK_SUSPECT,
+                "correctable ECC event must quarantine source as SUSPECT");
+    ASSERT_TRUE(eng.map.block_state[source] != BLOCK_DEAD,
+                "correctable ECC event is not proof of permanent hardware failure");
+    ASSERT_TRUE(eng.map.tasks[0].active_block != source,
+                "task must be moved to verified spare");
+    ASSERT_TRUE(eng.map.tasks[0].active_block != backup,
+                "the protected backup must not become the active destination");
+    ASSERT_TRUE(eng.hal.blocks[eng.map.tasks[0].active_block].words[0].data == expected_word,
+                "relocated data must match independently verified backup");
+    ASSERT_TRUE(eng.metrics.permanent_blocks_isolated == 0U,
+                "transient correction must not increment permanent isolation count");
+    ASSERT_TRUE(eng.metrics.transient_repairs == 1U,
+                "successful suspect-block scrub must increment transient repair metric");
+    ASSERT_TRUE(eng.map.sys_state == SYS_DEGRADED,
+                "a quarantined suspect block must leave system in explicit degraded state");
+    ASSERT_TRUE(aegis_is_telemetry_alive(&eng), "critical telemetry remains available");
+}
+
+static void test_cold_boot_resumes_suspect_scrub_after_power_cut(void) {
+    aegis_sim_hal_t persistent_nvm;
+    aegis_engine_t first;
+    aegis_engine_t rebooted;
+    aegis_telemetry_pkt_t pkt;
+
+    ASSERT_TRUE(aegis_engine_factory_init_with_hal(&first, AEGIS_MODE_AEGISMEM,
+                                                   &persistent_nvm, 100000U) == AEGIS_OK,
+                "factory provision persistent NVM");
+    uint8_t source = first.map.tasks[0].active_block;
+    ASSERT_TRUE(aegis_hal_inject_transient_flip(&persistent_nvm, source, 0U, 1ULL, 0U) == AEGIS_OK,
+                "inject correctable single-bit upset");
+    /* 3 writes commit SUSPECT; 3 writes commit erase intent; operation 7 cuts the erase. */
+    aegis_hal_arm_power_cut(&persistent_nvm, 7);
+    ASSERT_TRUE(aegis_engine_tick(&first, &pkt) == AEGIS_ERR_POWER_CUT,
+                "power cut must interrupt the destructive scrub step");
+    ASSERT_TRUE(persistent_nvm.power_cuts_triggered == 1U,
+                "the injected erase-boundary cut must occur");
+    ASSERT_TRUE(aegis_engine_cold_boot(&rebooted, AEGIS_MODE_AEGISMEM,
+                                       &persistent_nvm) == AEGIS_ERR_RECOVERY_PENDING,
+                "cold boot must resume the durable SUSPECT recovery state");
+    ASSERT_TRUE(rebooted.map.block_state[source] == BLOCK_SUSPECT,
+                "cold boot must not promote a correctable upset to permanent DEAD");
+    ASSERT_TRUE(rebooted.map.tasks[0].active_block != source,
+                "cold boot must commit a verified replacement mapping");
+    ASSERT_TRUE(rebooted.map.sys_state == SYS_DEGRADED,
+                "recovered suspect history remains visible as degraded operation");
+    ASSERT_TRUE(aegis_is_telemetry_alive(&rebooted),
+                "telemetry remains available after interrupted scrub");
+}
+
 int main(void) {
     printf("=== AegisMem C99 Core Test Suite ===\n");
     RUN_TEST(test_crc32c_known_vector);
@@ -927,6 +990,8 @@ int main(void) {
     RUN_TEST(test_restart_after_exhaustion_keeps_fail_closed);
     RUN_TEST(test_no_silent_corruption_under_repeated_exhaustion);
     RUN_TEST(test_boot_time_exhaustion_is_explicit_and_not_fatal);
+    RUN_TEST(test_correctable_single_bit_is_suspect_not_permanent_failure);
+    RUN_TEST(test_cold_boot_resumes_suspect_scrub_after_power_cut);
 
     printf("Summary: %d passed, %d failed\n", g_passed, g_failed);
     return (g_failed == 0) ? 0 : 1;
