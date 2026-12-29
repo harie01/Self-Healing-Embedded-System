@@ -1,4 +1,12 @@
-# AegisMem NUCLEO-L432KC Carrier — Rev B2-J
+# AegisMem
+
+NUCLEO-L432KC carrier hardware · current engineering revision: B2-J
+
+## Product identity and revision status
+
+The product name is **AegisMem**. `B2-J` is an engineering revision identifier only; it is not part of the product name. The board silkscreen and KiCad title block use AegisMem, while revision metadata remains B2-J for traceability.
+
+J1/J2 are 1×15 female sockets for the separate NUCLEO-L432KC module. The carrier-only STEP assembly intentionally shows these mating sockets without the NUCLEO module. The exact NUCLEO-L432KC module model is not supplied by this repository; do not substitute an approximate board model and claim it is exact.
 
 ## Revision status
 
