@@ -675,7 +675,10 @@ aegis_err_t aegis_engine_cold_boot_storage(aegis_engine_t *eng, aegis_engine_mod
         if (err != AEGIS_OK) {
             return err;
         }
-        if (task->mode == TASK_SHED) {
+        if (task->mode == TASK_SHED ||
+            (eng->map.block_state[failed_block] == BLOCK_SUSPECT &&
+             task->active_block != failed_block)) {
+            /* A completed suspect scrub is degraded service, not an unfinished relocation. */
             eng->map.sys_state = SYS_DEGRADED;
             aegis_err_t state_commit = aegis_journal_commit_storage(&eng->storage, &eng->map);
             if (state_commit != AEGIS_OK) {
