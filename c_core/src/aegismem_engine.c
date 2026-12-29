@@ -427,6 +427,21 @@ static aegis_err_t relocate_task_aegismem(aegis_engine_t *eng, uint8_t task_idx)
             if (task->priority == TASK_PRIO_CRITICAL) {
                 int reclaimed = shed_lowest_priority_task(eng, task->priority);
                 if (reclaimed >= 0) {
+                    /*
+                     * A reclaimed active block is not a free spare until the shed decision
+                     * is durable. Without this commit, a reset during erase/program could
+                     * restore the old journal mapping and expose a partially erased block
+                     * as an active task's data. Commit the service-degradation decision
+                     * before the first destructive operation on the reclaimed block.
+                     */
+                    aegis_err_t shed_commit = aegis_journal_commit_storage(&eng->storage, &eng->map);
+                    if (shed_commit == AEGIS_ERR_POWER_CUT) {
+                        eng->metrics.power_cuts_survived++;
+                    }
+                    if (shed_commit != AEGIS_OK) {
+                        return shed_commit;
+                    }
+                    eng->metrics.journal_commits++;
                     spare = reclaimed;
                 }
             }
