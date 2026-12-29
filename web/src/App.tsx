@@ -48,7 +48,7 @@ export default function App() {
     catch { setError("Clipboard access was blocked by the browser."); }
   };
   const share = async () => {
-    if (navigator.share) await navigator.share({ title: "AegisMem Engineering Console", url: window.location.href });
+    if (navigator.share) await navigator.share({ title: "AegisMem", url: window.location.href });
     else await copyLink();
   };
   const open = (path: string) => {
@@ -71,7 +71,7 @@ export default function App() {
 
   return <div className="app-shell">
     <aside className={mobileOpen ? "sidebar open" : "sidebar"}>
-      <div className="brand"><div className="brand-mark">A</div><div><strong>AEGISMEM</strong><small>ENGINEERING CONSOLE</small></div><button className="mobile-close icon-btn" onClick={() => setMobileOpen(false)} aria-label="Close navigation"><X size={17}/></button></div>
+      <div className="brand"><div className="brand-mark">A</div><div><strong>AEGISMEM</strong></div><button className="mobile-close icon-btn" onClick={() => setMobileOpen(false)} aria-label="Close navigation"><X size={17}/></button></div>
       <div className="workspace-label">PROJECT WORKSPACE</div>
       <nav>{nav.map(item => <button key={item.id} className={tab === item.id ? "nav-item active" : "nav-item"} onClick={() => navigate(item.id)}><item.icon size={17}/><span>{item.label}</span>{tab === item.id && <ChevronRight size={14}/>}</button>)}</nav>
       <div className="sidebar-bottom"><div className="repo-card"><span className="live-dot"/><div><b>challenge</b><small>Git branch · {branchSha.slice(0, 8)}</small></div></div><a href={manifest.project.repository} target="_blank" rel="noreferrer"><Github size={16}/> GitHub repository <ExternalLink size={12}/></a></div>
@@ -85,7 +85,7 @@ export default function App() {
         {tab === "simulation" && <Simulation evidence={evidence} manifest={manifest} open={open}/>}
         {tab === "evidence" && <Validation evidence={evidence} manifest={manifest} open={open}/>}
         {tab === "source" && <Source manifest={manifest} open={open}/>}
-        <footer className="footer"><span>AEGISMEM · {manifest.hardware.revision} · ENGINEERING PROTOTYPE</span><span>Data from <a href={manifest.project.repository} target="_blank" rel="noreferrer">challenge branch</a></span></footer>
+        <footer className="footer"><span>AEGISMEM · ENGINEERING PROTOTYPE</span><span>Data from <a href={manifest.project.repository} target="_blank" rel="noreferrer">challenge branch</a></span></footer>
       </div>
     </main>
   </div>;
@@ -105,7 +105,7 @@ function Metric({ value, label, detail }: { value: string; label: string; detail
 
 function Hardware({ manifest, stepUrl, open }: { manifest: ProjectManifest; stepUrl: string; open: (p: string) => void }) {
   const cad = manifest.hardware.cad;
-  return <><div className="page-intro"><Eyebrow>02 / HARDWARE</Eyebrow><h1>PCB explorer</h1><p>The actual Rev B2-J assembly exported from KiCad. Geometry is parsed from the committed STEP file in a browser worker.</p></div><PcbViewer stepUrl={stepUrl}/><div className="hardware-specs"><Metric value={manifest.hardware.revision} label="Board revision" detail={manifest.hardware.board}/><Metric value={`${manifest.hardware.dimensions_mm.width} × ${manifest.hardware.dimensions_mm.height} mm`} label="Board outline" detail={`${manifest.hardware.copper_layers} copper layers`}/><Metric value={String(manifest.hardware.footprint_count)} label="Footprints" detail="KiCad board source"/><Metric value={`${manifest.hardware.verification.erc_errors} / ${manifest.hardware.verification.drc_violations}`} label="ERC errors / DRC violations" detail="Reported release checks"/></div><div className="section-heading"><div><Eyebrow>DESIGN FILES</Eyebrow><h2>Source CAD and release package</h2></div></div><div className="file-grid">{[["KiCad PCB",cad.pcb],["Schematic",cad.schematic],["KiCad project",cad.project],["STEP assembly",cad.step],["Board layers PDF",cad.board_layers_pdf],["Schematic PDF",cad.schematic_pdf],["Bill of materials",cad.bom],["Release manifest",cad.release_manifest]].map(([name,path])=><button className="file-row" key={name} onClick={() => open(path)}><FileCode2 size={17}/><span>{name}<small>{path.split("/").pop()}</small></span><ExternalLink size={14}/></button>)}</div><div className="notice warning"><b>Fabrication hold</b><span>The release manifest explicitly requires independent manufacturing review and sign-off. CAD DRC/ERC results do not establish physical fit, electrical performance or assembly quality.</span></div></>;
+  return <><div className="page-intro"><Eyebrow>02 / HARDWARE</Eyebrow><h1>PCB explorer</h1><p>The AegisMem carrier assembly exported from KiCad. The current board revision is listed below; the STEP model is parsed in a browser worker. J1/J2 are mating sockets for the separate NUCLEO-L432KC module, which is not included in this carrier-only assembly.</p></div><PcbViewer stepUrl={stepUrl}/><div className="hardware-specs"><Metric value={manifest.hardware.revision} label="Board revision" detail={manifest.hardware.board}/><Metric value={`${manifest.hardware.dimensions_mm.width} × ${manifest.hardware.dimensions_mm.height} mm`} label="Board outline" detail={`${manifest.hardware.copper_layers} copper layers`}/><Metric value={String(manifest.hardware.footprint_count)} label="Footprints" detail="KiCad board source"/><Metric value={`${manifest.hardware.verification.erc_errors} / ${manifest.hardware.verification.drc_violations}`} label="ERC errors / DRC violations" detail="Reported release checks"/></div><div className="section-heading"><div><Eyebrow>DESIGN FILES</Eyebrow><h2>Source CAD and release package</h2></div></div><div className="file-grid">{[["KiCad PCB",cad.pcb],["Schematic",cad.schematic],["KiCad project",cad.project],["STEP assembly",cad.step],["Board layers PDF",cad.board_layers_pdf],["Schematic PDF",cad.schematic_pdf],["Bill of materials",cad.bom],["Release manifest",cad.release_manifest]].map(([name,path])=><button className="file-row" key={name} onClick={() => open(path)}><FileCode2 size={17}/><span>{name}<small>{path.split("/").pop()}</small></span><ExternalLink size={14}/></button>)}</div><div className="notice warning"><b>Fabrication hold</b><span>The release manifest explicitly requires independent manufacturing review and sign-off. CAD DRC/ERC results do not establish physical fit, electrical performance or assembly quality.</span></div></>;
 }
 
 function Simulation({ evidence, manifest, open }: { evidence: EvidenceManifest; manifest: ProjectManifest; open: (p: string) => void }) {
