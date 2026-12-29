@@ -25,9 +25,9 @@ A result is marked passed only when the complete stated check ran and its result
 | V-14 | Target structure budgets | Engine 304/320 B; fault map 176/192 B | Static target analysis | Compiler/build-specific |
 | V-15 | Target ELF and stack | `.text` 12,468 B; `.bss` 28 B; 8,192-B stack reserved; conservative reviewed path 3,660 B; 4,532-B static margin | Static analysis | Runtime stack watermark and real interrupt behaviour remain unmeasured |
 | V-16 | Rev B2-J ERC/DRC | Earlier recorded audit: 0 ERC errors/warnings and 0 DRC violations/unconnected pads | CAD static check | Historical result; not rerun in the current Windows run or CI #136 |
-| V-17 | Rev B2-J connector mapping | Earlier recorded audit: 16/16 assignments checked against ST UM1956 Rev 6 | CAD static check | Historical result; re-run after any PCB/pin changes |
+| V-18 | Confidence-aware transient ECC recovery | 36/36 C99 core tests passed in connected Windows run r3; includes two new regressions | Host test / software fault injection | Correctable single-bit + matching CRC maps source to SUSPECT; cold-boot scrub resumes after injected power cut |\n| V-17 | Rev B2-J connector mapping | Earlier recorded audit: 16/16 assignments checked against ST UM1956 Rev 6 | CAD static check | Historical result; re-run after any PCB/pin changes |
 
-## Important regression coverage
+## Important regression coverage\n\n- Correctable SECDED single-bit event with matching CRC is classified as transient/suspect, relocated from a verified backup, and not counted as a permanent block isolation.\n- Cold boot resumes a durable SUSPECT scrub after an injected power cut during the spare erase sequence.
 
 The 34-test C suite includes:
 - SECDED single-bit correction and double-bit detection.

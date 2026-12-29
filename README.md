@@ -126,6 +126,22 @@ NOR and FRAM share SPI signals and use separate chip-select signals. Rev A, Rev 
 | docs/ | Architecture, methodology, design decisions and presentation material |
 | site/, demo/ | Presentation/demo assets |
 
+## Implemented recovery-policy improvement
+
+The C recovery engine now separates **correctable transient evidence** from **permanent storage failure**.
+
+- SECDED single-bit correction is accepted as a transient/suspect event only if the block-level CRC32C also agrees.
+- The active block is durably marked `BLOCK_SUSPECT` before a spare is erased.
+- Recovery copies from the validated persistent backup, not from an untrusted active source.
+- The spare is committed to the task map only after erase, program and readback verification.
+- The retired source remains SUSPECT (not DEAD), is excluded from future allocation and keeps the system in degraded state.
+- Cold boot resumes an interrupted SUSPECT scrub from the persistent journal.
+- Permanent ECC/CRC/storage failures retain the permanent quarantine path.
+
+Two new C regressions cover correctable-bit scrub semantics and power-cut recovery during the scrub. The full core suite now contains 36 tests.
+
+This is a firmware recovery policy, not a claim that every corrected bit error is physically transient. A weak cell can also produce a correctable error; AegisMem conservatively retires the source from active use as SUSPECT. Physical device behaviour remains unmeasured.
+
 ## Verification status
 
 Latest completed CI evidence for the corrected test runner: [run #139](https://github.com/harie01/Self-Healing-Embedded-System/actions/runs/52441490851), source commit `6ba4ab0095c5ca8480f685765842fa1bd8361aa13781b270c35616d43d2f9c90`. Both validation and target-build jobs passed. Subsequent commits update documentation only and do not change executable sources. This is software/target-build evidence, not physical board qualification:

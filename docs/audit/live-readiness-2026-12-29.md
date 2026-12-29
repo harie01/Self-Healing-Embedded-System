@@ -135,3 +135,46 @@ The contribution is the integration of established integrity and storage-managem
 4. Keep all physical gates visibly open until a real board and measurement instruments are available.
 
 No documentation update can substitute for physical validation. The project can be made more rigorous and competition-ready without hardware, but it cannot honestly pass hardware-only checklist items.
+
+
+## 2026-12-29 implementation follow-up — code, not documentation only
+
+### Implemented in the C recovery engine
+
+The original recovery path treated `had_single_bit_fix` as sufficient reason to mark an active block `BLOCK_DEAD`, increment permanent-isolation metrics and relocate. That conflated a corrected bit upset with evidence of permanent hardware failure.
+
+The engine now applies this decision:
+
+1. Read active block and decode SECDED.
+2. If a single-bit correction occurred, require the independently calculated CRC32C and stored CRC to match the task's expected CRC.
+3. If both checks agree, persist `BLOCK_SUSPECT` and a fault-count increment before any destructive spare operation.
+4. Validate the persistent backup, choose an unallocated healthy spare, persist erase intent, erase/program/readback-verify it, then commit the new mapping.
+5. Keep the source SUSPECT (not DEAD), keep it out of allocation, and derive a degraded system state.
+6. On cold boot, a SUSPECT mapping is treated as an interrupted recovery transaction and resumes relocation rather than being promoted to permanent failure.
+7. Increment `transient_repairs` only after the replacement mapping commit succeeds.
+
+Double-bit ECC errors, CRC mismatch and other uncorrectable storage failures continue through the permanent-failure quarantine path.
+
+### New regression coverage
+
+- `test_correctable_single_bit_is_suspect_not_permanent_failure`
+- `test_cold_boot_resumes_suspect_scrub_after_power_cut`
+
+Existing expectations were updated to require SUSPECT classification for a corrected single-bit event. The previous wear-out test was also corrected: it now injects a genuinely persistent stuck-at fault and simulates a spare whose device-side erase count has reached its endurance limit, instead of repeatedly flipping a retired source block.
+
+### Local connected-PC verification
+
+Fresh clone path: `C:\\godot-mcp\\AegisMem-feature-validation`.
+
+Command:
+```powershell
+python scripts\run_all_tests.py --json-out results\data\transient-scrub-validation-r3.json
+```
+
+Observed result: **12 passed, 0 failed, 1 skipped** (H-03 full netlist check unavailable; correctly skipped). The C99 core suite, including the two new tests, passed; physical-layout tests, default and NUCLEO firmware driver profiles, Python tests, HIL mock, virtual SPI board HIL and Rev B2-J release manifest check also passed. This was a Windows host/model run, not physical hardware validation.
+
+The new engine change is committed on `challenge`; CI must complete for the latest commit before its target-build and sanitizer status can be accepted. The local runner does not replace that CI evidence.
+
+### Remaining implementation opportunities
+
+The next engineering increments should be: (a) explicit fault-evidence counters and service-diagnostic serialization, (b) power-budget model driven by exact manufacturer current limits and duty-cycle inputs, (c) boot-time and runtime recovery invariants with property/fuzz testing, and (d) independent failure-domain analysis. None should be called complete until code and tests exist.

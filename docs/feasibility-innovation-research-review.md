@@ -585,3 +585,39 @@ The current `challenge` HEAD `32a128f5af7521e3e965b06180d1175bf5046e8d2d08048444
 The new wear-threshold regression passed: after all free candidates and the shed task's reclaimable block reach the selected NOR's 100,000-cycle minimum threshold, the engine does not bypass the limit through emergency reclaim; it quarantines the worn block and reports critical-task fail-closed.
 
 **Still unverified:** ARM-target structure probe/ELF/stack rebuild after v3, physical assembly, electrical bring-up, measured power, real power-cut HIL, watchdog timing margin, thermal/environmental testing, manufacturing qualification and field reliability. CI success does not close these gates.
+
+
+## 25. Implemented confidence-aware recovery policy
+
+The earlier recommendation to distinguish transient and permanent fault evidence has now been implemented in `c_core/src/aegismem_engine.c`, with regression coverage in `tests/test_c_core.c`.
+
+### Policy now executed by firmware
+
+| Evidence | Classification | Action |
+|---|---|---|
+| SECDED corrects a single-bit codeword error AND block CRC32C matches expected task CRC | Transient / SUSPECT | Persist SUSPECT; recover from validated backup; relocate to verified spare; keep source excluded but not marked permanently DEAD |
+| SECDED double-bit detection | Uncorrectable integrity failure | Permanent quarantine path |
+| CRC mismatch or uncorrectable storage read | Storage integrity failure | Permanent quarantine path or explicit fail-closed if backup cannot be verified |
+| Power cut after SUSPECT and erase intent are durable | Interrupted recovery | Cold boot resumes from SUSPECT journal state |
+
+The SUSPECT status is conservative. It does not assert the physical cause is radiation or that the error is guaranteed transient; a weak cell can also produce a correctable error. AegisMem does not yet requalify/reuse SUSPECT blocks.
+
+### Transaction order
+
+`INSPECT → SECDED_CORRECT → CRC_CONFIRM → JOURNAL_SUSPECT → VERIFY_BACKUP → JOURNAL_ERASE_INTENT → ERASE_SPARE → PROGRAM_SPARE → READBACK_VERIFY → JOURNAL_NEW_MAP`
+
+The original source remains the committed mapping until the destination has passed readback verification and the new map has reached journal quorum. A reset before that point leaves the source mapping intact and the transaction resumable.
+
+### Regression results
+
+The C99 core suite now has 36 tests, including:
+- `test_correctable_single_bit_is_suspect_not_permanent_failure`
+- `test_cold_boot_resumes_suspect_scrub_after_power_cut`
+
+Connected Windows run r3: **12 passed, 0 failed, 1 skipped** across the standard runner. The single skip is the incomplete legacy H-03 pin-map path, which is explicitly not counted as a pass. This is host/simulation evidence; physical power-failure behaviour is still unverified.
+
+### Research basis and distinction
+
+ST AN4894 Rev 12 documents CRC-based corruption detection, recovery after asynchronous reset/power failure, and page-level recovery logic for STM32 EEPROM emulation. It also warns that ECC does not reliably identify interrupted program/erase operations by itself. AegisMem's implementation is not a replacement for AN4894 and does not claim a new ECC technique; the implemented distinction is the system policy that uses corrected-codeword plus independent block-CRC evidence to choose a persistent SUSPECT state and a backup-based, journaled scrub transaction.
+
+Reference: ST AN4894 Rev 12, July 2026: https://www.st.com/resource/en/application_note/dm00311483.pdf

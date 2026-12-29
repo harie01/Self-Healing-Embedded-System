@@ -37,11 +37,11 @@ Latest completed CI evidence: [run #139](https://github.com/harie01/Self-Healing
 |---|---|---|
 | Commercial components and implementable architecture | STM32L432KC + W25Q16RV + MB85RS64T + TPS3828-33 profiles and CAD | Design feasibility supported; procurement/lot qualification open |
 | ≤2 W power | Datasheet-based architecture estimate only | **Not verified**; no measured current or power |
-| Permanent-fault detection | SECDED/CRC checks and deterministic injected faults | Software model evidence; physical diagnostic coverage not established |
+| Fault classification and recovery policy | Implemented: corrected SECDED + matching CRC → durable SUSPECT; permanent integrity failures → DEAD; backup-verified relocation and cold-boot resume | 36/36 C99 core tests passed locally; physical diagnostic coverage remains unestablished |
 | Fault isolation | Persistent logical quarantine and fault-map journal | Host/virtual evidence |
 | Relocation | Spare validation, page-aware NOR writes, readback verification and mapping commit | Host/virtual evidence; physical operation not tested |
 | Safe degraded mode | Optional-task shedding and critical-task fail-closed policy | C regression evidence; target/physical behaviour unverified |
-| Power-loss safety | Journal-v3 intent protocol and operation-boundary software fault injection | Model evidence only; real supply-collapse behaviour unverified |
+| Power-loss safety | Journal-v3 intent protocol plus a new SUSPECT scrub interruption/resume regression | Model evidence only; real supply-collapse behaviour unverified |
 | Watchdog supervision | TPS3828 driver and health-cycle policy; one-candidate-per-cycle regression | Host/target-build evidence; timing margin not measured |
 | Memory/resource fit | Target structure budgets and static ELF/stack checks | Static cross-build evidence; runtime stack watermark open |
 | Manufacturing feasibility | Rev B2-J KiCad sources, BOM, Gerber/STEP release package, historical ERC/DRC | Design artifacts exist; independent DFM and physical assembly review open |

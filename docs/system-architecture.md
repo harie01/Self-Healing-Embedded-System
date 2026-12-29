@@ -125,3 +125,17 @@ See `docs/nucleo-l432kc-prototype.md`, `docs/hardware-bring-up-guide.md` and `ha
 - The current TPS3828 and MB85RS64T constrain the external-component temperature intersection to -40°C to +85°C; the selected NOR is specified to +105°C.
 - The board and software are an engineering demonstrator, not a production-qualified or safety-certified product.
 
+
+
+## Confidence-aware fault classification (implemented)
+
+The engine distinguishes a correctable SECDED event from an uncorrectable integrity failure.
+
+- A single-bit error is treated as a **transient/suspect** event only when SECDED corrects the codeword and the independent block CRC32C still matches the task's expected CRC.
+- Before any destructive relocation work, the source block is marked `BLOCK_SUSPECT` and that state is committed to the FRAM journal quorum.
+- Recovery data is read from the independently validated persistent task backup. A free spare is erased only after its erase-intent counter has been committed; the new copy is read back and verified before the task mapping is switched.
+- The original source remains `BLOCK_SUSPECT`, excluded from allocation, rather than being mislabeled `BLOCK_DEAD`. The system remains explicitly degraded.
+- An interrupted scrub resumes from the durable SUSPECT state after cold boot. A corrected event increments `transient_repairs` only after a replacement mapping is committed.
+- Double-bit ECC errors, CRC mismatches, bus failures and other uncorrectable integrity outcomes continue through the permanent-failure path; a single corrected bit alone does not prove a permanent cell defect.
+
+This is a firmware policy improvement, not physical proof that an error was transient. A persistent weak cell can also produce a correctable error; quarantining it as SUSPECT is deliberately conservative. The prototype does not yet perform a safe requalification/reuse test for suspect blocks.
