@@ -464,7 +464,15 @@ static aegis_err_t relocate_task_aegismem(aegis_engine_t *eng, uint8_t task_idx)
                         return shed_commit;
                     }
                     eng->metrics.journal_commits++;
-                    spare = reclaimed;
+                    if (storage_erase_count(eng, (uint8_t)reclaimed) < AEGIS_NOR_MIN_ENDURANCE_CYCLES) {
+                        spare = reclaimed;
+                    } else {
+                        /* The task is durably shed, but its block is beyond the selected
+                         * NOR's minimum endurance limit. Quarantine it; never bypass the
+                         * wear threshold through the emergency-reclaim path. */
+                        eng->map.block_state[(uint8_t)reclaimed] = BLOCK_DEAD;
+                        saturate_inc_u8(&eng->map.fail_count[(uint8_t)reclaimed]);
+                    }
                 }
             }
         }
