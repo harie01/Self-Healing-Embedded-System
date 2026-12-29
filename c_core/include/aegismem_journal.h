@@ -10,7 +10,7 @@
 uint32_t aegis_journal_compute_crc(const aegis_fault_map_t *map);
 bool     aegis_journal_is_valid(const aegis_fault_map_t *map);
 
-/* Package D: explicit fixed-endian versioned wire codec (128 B/slot, no raw struct cast). */
+/* Package D: explicit fixed-endian versioned wire codec (160 B/slot, no raw struct cast). */
 aegis_err_t aegis_journal_encode_wire(const aegis_fault_map_t *map,
                                       uint8_t out_wire[AEGIS_JOURNAL_WIRE_BYTES]);
 aegis_err_t aegis_journal_decode_wire(const uint8_t in_wire[AEGIS_JOURNAL_WIRE_BYTES],

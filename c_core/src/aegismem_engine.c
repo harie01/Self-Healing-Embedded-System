@@ -17,10 +17,8 @@ static void storage_add_time_us(aegis_engine_t *eng, uint64_t delta_us) {
 }
 
 static uint32_t storage_erase_count(const aegis_engine_t *eng, uint8_t block_id) {
-    if (eng->storage.ops != NULL && eng->storage.ops->get_erase_count != NULL) {
-        return eng->storage.ops->get_erase_count(eng->storage.ctx, block_id);
-    }
-    return 0U;
+    /* Persistent counters are used on both host and physical backends. */
+    return (block_id < AEGIS_NUM_BLOCKS) ? eng->map.erase_count[block_id] : UINT16_MAX;
 }
 
 static bool valid_engine_mode(aegis_engine_mode_t mode) {
@@ -87,7 +85,8 @@ static bool is_block_assigned_to_running_task(const aegis_fault_map_t *map, uint
 }
 
 static aegis_err_t write_and_verify_block(aegis_engine_t *eng, uint8_t block_id,
-                                          const uint64_t *plain, uint32_t expected_crc) {
+                                          const uint64_t *plain, uint32_t expected_crc,
+                                          bool durable_erase_intent) {
     aegis_ecc_word_t encoded[AEGIS_BLOCK_WORDS];
     aegis_ecc_word_t readback[AEGIS_BLOCK_WORDS];
     uint32_t rb_crc = 0U;
@@ -98,6 +97,26 @@ static aegis_err_t write_and_verify_block(aegis_engine_t *eng, uint8_t block_id,
     }
 
     encode_block_words(plain, encoded);
+
+    /*
+     * Count an erase intent before touching NOR. Runtime relocation persists this
+     * increment first, so a reset after/during erase cannot lose the wear history.
+     * A cut after the journal commit but before the erase can over-count by one;
+     * that conservative bias is safer than under-counting wear.
+     */
+    if (eng->map.erase_count[block_id] < UINT16_MAX) {
+        eng->map.erase_count[block_id]++;
+    }
+    if (durable_erase_intent) {
+        aegis_err_t journal_err = aegis_journal_commit_storage(&eng->storage, &eng->map);
+        if (journal_err == AEGIS_ERR_POWER_CUT) {
+            eng->metrics.power_cuts_survived++;
+        }
+        if (journal_err != AEGIS_OK) {
+            return journal_err; /* Never erase unless the intent has a durable quorum. */
+        }
+        eng->metrics.journal_commits++;
+    }
 
     aegis_err_t err = eng->storage.ops->erase_block(eng->storage.ctx, block_id);
     if (err != AEGIS_OK) {
@@ -212,6 +231,16 @@ static aegis_err_t engine_provision_on_storage(aegis_engine_t *eng) {
     uint64_t image[AEGIS_BLOCK_WORDS];
     uint32_t crc;
 
+    /* Initialize the persistent map before provisioning so factory erase intents are counted. */
+    memset(&eng->map, 0, sizeof(eng->map));
+    eng->map.magic = AEGIS_FAULT_MAP_MAGIC;
+    eng->map.seq_num = 0U;
+    eng->map.phase = 1U;
+    eng->map.sys_state = SYS_NORMAL;
+    for (uint8_t b = 0U; b < AEGIS_NUM_BLOCKS; ++b) {
+        eng->map.block_state[b] = (b == AEGIS_GOLDEN_BLOCK_ID) ? BLOCK_GOLDEN : BLOCK_HEALTHY;
+    }
+
     /* Initialize Golden Core in Block 0 */
     generate_deterministic_image(0x1000U, image);
     crc = compute_words_crc32c(image, AEGIS_BLOCK_WORDS);
@@ -219,20 +248,9 @@ static aegis_err_t engine_provision_on_storage(aegis_engine_t *eng) {
 #ifndef AEGIS_TARGET_NO_SIM
     memcpy(eng->golden_ref_image, image, sizeof(image));
 #endif
-    aegis_err_t gerr = write_and_verify_block(eng, AEGIS_GOLDEN_BLOCK_ID, image, crc);
+    aegis_err_t gerr = write_and_verify_block(eng, AEGIS_GOLDEN_BLOCK_ID, image, crc, false);
     if (gerr != AEGIS_OK) {
         return gerr;
-    }
-
-    /* Initialize Fault Map */
-    eng->map.magic = AEGIS_FAULT_MAP_MAGIC;
-    eng->map.seq_num = 0U;
-    eng->map.phase = 1U;
-    eng->map.sys_state = SYS_NORMAL;
-    eng->map.block_state[AEGIS_GOLDEN_BLOCK_ID] = BLOCK_GOLDEN;
-    for (uint8_t b = 1U; b < AEGIS_NUM_BLOCKS; ++b) {
-        eng->map.block_state[b] = BLOCK_HEALTHY;
-        eng->map.fail_count[b] = 0U;
     }
 
     const uint8_t prios[AEGIS_MAX_TASKS] = {
@@ -260,11 +278,11 @@ static aegis_err_t engine_provision_on_storage(aegis_engine_t *eng) {
         eng->map.tasks[t].expected_crc32c = crc;
         eng->map.tasks[t].version = 1U;
 
-        aegis_err_t aerr = write_and_verify_block(eng, act_blk, image, crc);
+        aegis_err_t aerr = write_and_verify_block(eng, act_blk, image, crc, false);
         if (aerr != AEGIS_OK) {
             return aerr;
         }
-        aegis_err_t berr = write_and_verify_block(eng, bak_blk, image, crc);
+        aegis_err_t berr = write_and_verify_block(eng, bak_blk, image, crc, false);
         if (berr != AEGIS_OK) {
             return berr;
         }
@@ -480,7 +498,7 @@ static aegis_err_t relocate_task_aegismem(aegis_engine_t *eng, uint8_t task_idx)
         }
 
         uint8_t cand = (uint8_t)spare;
-        aegis_err_t werr = write_and_verify_block(eng, cand, recovery_image, recovery_crc);
+        aegis_err_t werr = write_and_verify_block(eng, cand, recovery_image, recovery_crc, true);
         if (werr == AEGIS_ERR_POWER_CUT) {
             eng->metrics.power_cuts_survived++;
             return AEGIS_ERR_POWER_CUT;

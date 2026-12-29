@@ -2,7 +2,7 @@
 #include "aegismem_ecc.h"
 #include <string.h>
 
-#define WIRE_PAYLOAD_LEN 102U /* bytes [8..109]: seq_num..tasks */
+#define WIRE_PAYLOAD_LEN 134U /* bytes [8..141]: seq_num..tasks..erase counters */
 
 typedef struct {
     bool valid;
@@ -116,9 +116,14 @@ aegis_err_t aegis_journal_encode_wire(const aegis_fault_map_t *map,
         put_le32(&out_wire[base + 12U], task->version);
     }
 
-    uint32_t wire_crc = aegis_crc32c(out_wire, 120U);
-    put_le32(&out_wire[120], wire_crc);
-    put_le32(&out_wire[124], AEGIS_JOURNAL_COMMIT_MARKER);
+    for (uint8_t b = 0U; b < AEGIS_NUM_BLOCKS; ++b) {
+        put_le16(&out_wire[110U + ((size_t)b * 2U)], map->erase_count[b]);
+    }
+
+    /* Bytes 142..151 are reserved and zero-filled for future format extensions. */
+    uint32_t wire_crc = aegis_crc32c(out_wire, 152U);
+    put_le32(&out_wire[152], wire_crc);
+    put_le32(&out_wire[156], AEGIS_JOURNAL_COMMIT_MARKER);
     return AEGIS_OK;
 }
 
@@ -127,7 +132,7 @@ aegis_err_t aegis_journal_decode_wire(const uint8_t in_wire[AEGIS_JOURNAL_WIRE_B
     if (in_wire == NULL || out_map == NULL) {
         return AEGIS_ERR_INVALID_ARG;
     }
-    if (get_le32(&in_wire[124]) != AEGIS_JOURNAL_COMMIT_MARKER) {
+    if (get_le32(&in_wire[156]) != AEGIS_JOURNAL_COMMIT_MARKER) {
         return AEGIS_ERR_JOURNAL_CORRUPT;
     }
     if (get_le32(&in_wire[0]) != AEGIS_FAULT_MAP_MAGIC) {
@@ -139,7 +144,7 @@ aegis_err_t aegis_journal_decode_wire(const uint8_t in_wire[AEGIS_JOURNAL_WIRE_B
     if (get_le16(&in_wire[6]) != (uint16_t)WIRE_PAYLOAD_LEN) {
         return AEGIS_ERR_JOURNAL_CORRUPT;
     }
-    if (aegis_crc32c(in_wire, 120U) != get_le32(&in_wire[120])) {
+    if (aegis_crc32c(in_wire, 152U) != get_le32(&in_wire[152])) {
         return AEGIS_ERR_CRC_MISMATCH;
     }
 
@@ -161,6 +166,10 @@ aegis_err_t aegis_journal_decode_wire(const uint8_t in_wire[AEGIS_JOURNAL_WIRE_B
         task->mode = in_wire[base + 4U];
         task->expected_crc32c = get_le32(&in_wire[base + 8U]);
         task->version = get_le32(&in_wire[base + 12U]);
+    }
+
+    for (uint8_t b = 0U; b < AEGIS_NUM_BLOCKS; ++b) {
+        out_map->erase_count[b] = get_le16(&in_wire[110U + ((size_t)b * 2U)]);
     }
 
     out_map->record_crc32c = aegis_journal_compute_crc(out_map);
@@ -190,7 +199,8 @@ static bool maps_equal(const aegis_fault_map_t *a, const aegis_fault_map_t *b) {
         a->phase != b->phase || a->sys_state != b->sys_state ||
         a->record_crc32c != b->record_crc32c ||
         memcmp(a->block_state, b->block_state, sizeof(a->block_state)) != 0 ||
-        memcmp(a->fail_count, b->fail_count, sizeof(a->fail_count)) != 0) {
+        memcmp(a->fail_count, b->fail_count, sizeof(a->fail_count)) != 0 ||
+        memcmp(a->erase_count, b->erase_count, sizeof(a->erase_count)) != 0) {
         return false;
     }
     for (uint8_t t = 0U; t < AEGIS_MAX_TASKS; ++t) {

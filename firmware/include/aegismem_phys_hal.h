@@ -12,7 +12,7 @@
  *   - Block 0 (Golden Core) is guarded against erase/program unless explicitly unlocked.
  *
  * Physical layout inside MB85RS64V (8 KiB):
- *   - 6 alternating journal slots x 128-byte fixed-endian wire records = 768 bytes
+ *   - 6 alternating journal slots x 160-byte fixed-endian wire records = 960 bytes
  *     at offsets 0x0000..0x02FF (no raw C struct casts).
  */
 

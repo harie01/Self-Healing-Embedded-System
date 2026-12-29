@@ -623,6 +623,42 @@ static void test_reclaimed_block_is_not_erased_before_shed_commit(void) {
                 "old authoritative mapping must still reference intact data");
 }
 
+static void test_persistent_erase_counts_drive_spare_selection(void) {
+    aegis_engine_t eng;
+    aegis_engine_t reboot;
+    aegis_telemetry_pkt_t pkt;
+
+    ASSERT_TRUE(aegis_engine_init(&eng, AEGIS_MODE_AEGISMEM, 100000U) == AEGIS_OK,
+                "factory provisioning");
+
+    /* Bias the spare pool: block 11 is the least-worn candidate. */
+    for (uint8_t b = 9U; b < AEGIS_NUM_BLOCKS; ++b) {
+        eng.map.erase_count[b] = 20U;
+    }
+    eng.map.erase_count[11] = 1U;
+    ASSERT_TRUE(aegis_journal_commit(&eng.hal, &eng.map) == AEGIS_OK,
+                "persist synthetic wear profile");
+
+    uint8_t failed_active = eng.map.tasks[0].active_block;
+    ASSERT_TRUE(aegis_hal_inject_stuck_at(&eng.hal, failed_active, 0U,
+                                          0xFFFFFFFFFFFFFFFFULL, 0ULL) == AEGIS_OK,
+                "inject permanent active-block fault");
+    ASSERT_TRUE(aegis_engine_tick(&eng, &pkt) == AEGIS_OK,
+                "relocation should succeed using least-worn spare");
+    ASSERT_TRUE(eng.map.tasks[0].active_block == 11U,
+                "allocator must choose the lowest persistent erase count");
+    ASSERT_TRUE(eng.map.erase_count[11] == 2U,
+                "erase intent must increment before the physical erase");
+
+    memset(&reboot, 0, sizeof(reboot));
+    reboot.storage = eng.storage;
+    ASSERT_TRUE(aegis_engine_boot_recover(&reboot) == AEGIS_OK,
+                "journal must reload persistent wear counters");
+    ASSERT_TRUE(reboot.map.erase_count[11] == 2U &&
+                reboot.map.tasks[0].active_block == 11U,
+                "cold controller reconstruction must retain wear history and mapping");
+}
+
 static void test_normal_recovery_relocates_without_fail_closed(void) {
     aegis_engine_t eng;
     aegis_telemetry_pkt_t pkt;
@@ -796,6 +832,7 @@ int main(void) {
     RUN_TEST(test_both_active_and_backup_dead_simultaneously);
     RUN_TEST(test_golden_core_secded_scrub_and_unrecoverable_honesty);
     RUN_TEST(test_reclaimed_block_is_not_erased_before_shed_commit);
+    RUN_TEST(test_persistent_erase_counts_drive_spare_selection);
     RUN_TEST(test_normal_recovery_relocates_without_fail_closed);
     RUN_TEST(test_critical_exhaustion_returns_explicit_status);
     RUN_TEST(test_fail_closed_preserves_backup_metadata_and_golden_integrity);
