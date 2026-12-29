@@ -10,7 +10,7 @@ AegisMem is a fault-aware embedded storage controller demonstrator. It monitors 
 flowchart LR
     HOST["PC / serial console"] <-->|USB virtual COM| STLINK["Onboard ST-LINK"]
     STLINK <-->|SWD + VCP| MCU["STM32L432KC<br/>NUCLEO-L432KC"]
-    MCU <-->|SPI1 + separate CS| NOR["SPI NOR<br/>W25Q16JV family"]
+    MCU <-->|SPI1 + separate CS| NOR["SPI NOR<br/>W25Q16RVCNJM (W25Q16RV family)"]
     MCU <-->|SPI1 + separate CS| FRAM["SPI FRAM<br/>MB85RS64T"]
     MCU -->|WDI heartbeat after healthy cycle| WD["TPS3828-33<br/>external watchdog"]
     WD -->|open-drain RESET#| NRST["MCU NRST"]
@@ -49,7 +49,7 @@ The watchdog is serviced only after a successful complete health cycle. Driver p
 | Signal | Nucleo | Device |
 |---|---|---|
 | SPI SCK / MISO / MOSI | PA5 / PA6 / PA7 | Shared NOR and FRAM bus |
-| NOR CS# | PA4 | W25Q16JV |
+| NOR CS# | PA4 | W25Q16RVCNJM |
 | FRAM CS# | PB0 | MB85RS64T |
 | Watchdog WDI | PB1 | TPS3828 pin 4 |
 | Reset | NRST | TPS3828 pin 1, open-drain |
@@ -59,8 +59,8 @@ Use the dedicated wiring guide for bridge states, pin numbers, pull-ups, power s
 
 ## Boundaries and non-claims
 
-- The NOR and FRAM are separate external devices; neither is built into the Nucleo board.
+- The NOR and FRAM are separate external devices; neither is built into the Nucleo board. They share the MCU, SPI bus, PCB and supply, so they are not independent failure domains. Logical journal replicas on one FRAM die do not provide protection against complete FRAM, bus, MCU or common-power failure.
 - The TPS3828 is an independent reset/watchdog supervisor, not a storage-health detector.
 - The firmware's host simulations are models, not electrical simulation or proof of silicon behavior.
-- The custom Rev A PCB is optional and remains subject to its own schematic, DRC, DFM, and electrical sign-off.
-- Physical recovery, reset timing, power-cut tolerance, endurance, and reliability remain unverified until real hardware tests are captured.
+- The current carrier is Rev B2-J (2-layer, 62.1 × 48.1 mm) and remains subject to independent DFM and electrical sign-off.
+- Physical recovery, reset timing, power-cut tolerance, endurance, power consumption, watchdog margin and reliability remain unverified until real hardware tests are captured. The lowest-rated external component limits the system temperature range; the current TPS3828-33 and MB85RS64T combination is rated to +85°C.
