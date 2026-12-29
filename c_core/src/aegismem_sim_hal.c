@@ -138,7 +138,7 @@ aegis_err_t aegis_hal_fram_read(aegis_sim_hal_t *hal, uint8_t slot, aegis_fault_
     if (hal == NULL || slot >= AEGIS_FRAM_SLOTS || out_map == NULL) {
         return AEGIS_ERR_INVALID_ARG;
     }
-    hal->sim_time_us += AEGIS_TIMING_FRAM_COMMIT_US / 2U;
+    hal->sim_time_us += AEGIS_TIMING_FRAM_READ_US;
     if (!hal->fram_slots[slot].initialized) {
         memset(out_map, 0, sizeof(*out_map));
         return AEGIS_ERR_JOURNAL_CORRUPT;
@@ -151,7 +151,7 @@ aegis_err_t aegis_hal_fram_write(aegis_sim_hal_t *hal, uint8_t slot, const aegis
     if (hal == NULL || slot >= AEGIS_FRAM_SLOTS || in_map == NULL) {
         return AEGIS_ERR_INVALID_ARG;
     }
-    hal->sim_time_us += AEGIS_TIMING_FRAM_COMMIT_US;
+    hal->sim_time_us += AEGIS_TIMING_FRAM_WRITE_US;
     const uint8_t *src = (const uint8_t *)in_map;
     size_t sz = sizeof(aegis_fault_map_t);
 
@@ -227,7 +227,7 @@ static aegis_err_t sim_journal_read(void *ctx, uint8_t slot, uint8_t *out_bytes,
     if (hal == NULL || slot >= AEGIS_FRAM_SLOTS || out_bytes == NULL || len > AEGIS_JOURNAL_WIRE_BYTES) {
         return AEGIS_ERR_INVALID_ARG;
     }
-    hal->sim_time_us += AEGIS_TIMING_FRAM_COMMIT_US / 2U;
+    hal->sim_time_us += AEGIS_TIMING_FRAM_READ_US;
     if (!hal->fram_slots[slot].initialized) {
         memset(out_bytes, 0xFF, len);
         return AEGIS_ERR_JOURNAL_CORRUPT;
@@ -241,7 +241,7 @@ static aegis_err_t sim_journal_write(void *ctx, uint8_t slot, const uint8_t *in_
     if (hal == NULL || slot >= AEGIS_FRAM_SLOTS || in_bytes == NULL || len > AEGIS_JOURNAL_WIRE_BYTES) {
         return AEGIS_ERR_INVALID_ARG;
     }
-    hal->sim_time_us += AEGIS_TIMING_FRAM_COMMIT_US;
+    hal->sim_time_us += AEGIS_TIMING_FRAM_WRITE_US;
     if (check_power_cut(hal)) {
         memcpy(hal->fram_slots[slot].raw, in_bytes, len / 2U);
         hal->fram_slots[slot].initialized = true;
