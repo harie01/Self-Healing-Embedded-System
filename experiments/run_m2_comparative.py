@@ -21,6 +21,7 @@ is used for all three architectures of a trial, so comparisons are paired.
 Usage:
     python experiments/run_m2_comparative.py --complete-health-cycle --trials 100 --seed 20261229
     python experiments/verify_m2_current_source.py --replay
+"""
 
 
 import argparse
