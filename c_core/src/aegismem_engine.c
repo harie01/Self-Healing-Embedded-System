@@ -4,30 +4,70 @@
 #include <string.h>
 
 
+#if defined(AEGIS_TARGET_NO_SIM)
+static aegis_fault_event_t g_target_fault_ledger[AEGIS_FAULT_LEDGER_CAPACITY];
+static uint32_t g_target_fault_ledger_sequence;
+static uint8_t g_target_fault_ledger_head;
+static uint8_t g_target_fault_ledger_count;
+#define LEDGER_EVENTS(eng) g_target_fault_ledger
+#define LEDGER_SEQUENCE(eng) g_target_fault_ledger_sequence
+#define LEDGER_HEAD(eng) g_target_fault_ledger_head
+#define LEDGER_COUNT(eng) g_target_fault_ledger_count
+#else
+#define LEDGER_EVENTS(eng) ((eng)->fault_ledger)
+#define LEDGER_SEQUENCE(eng) ((eng)->fault_ledger_sequence)
+#define LEDGER_HEAD(eng) ((eng)->fault_ledger_head)
+#define LEDGER_COUNT(eng) ((eng)->fault_ledger_count)
+#endif
+
 static uint64_t storage_time_us(const aegis_engine_t *eng);
 static aegis_err_t verify_golden_block_storage(const aegis_storage_t *storage, uint32_t expected_crc);
-static void ledger_append(aegis_engine_t *eng, uint8_t task_id, uint8_t block_id, uint8_t fault_type, uint8_t evidence, uint8_t confidence) {
-    aegis_fault_event_t *event = &eng->fault_ledger[eng->fault_ledger_head];
+
+static void ledger_reset(aegis_engine_t *eng) {
+#if defined(AEGIS_TARGET_NO_SIM)
+    (void)eng;
+    memset(g_target_fault_ledger, 0, sizeof(g_target_fault_ledger));
+    g_target_fault_ledger_sequence = 0U;
+    g_target_fault_ledger_head = 0U;
+    g_target_fault_ledger_count = 0U;
+#else
+    memset(eng->fault_ledger, 0, sizeof(eng->fault_ledger));
+    eng->fault_ledger_sequence = 0U;
+    eng->fault_ledger_head = 0U;
+    eng->fault_ledger_count = 0U;
+#endif
+}
+
+static void ledger_append(aegis_engine_t *eng, uint8_t task_id, uint8_t block_id,
+                          uint8_t fault_type, uint8_t evidence, uint8_t confidence) {
+    aegis_fault_event_t *event = &LEDGER_EVENTS(eng)[LEDGER_HEAD(eng)];
     memset(event, 0, sizeof(*event));
-    if (eng->fault_ledger_sequence < UINT32_MAX) eng->fault_ledger_sequence++;
-    event->sequence = eng->fault_ledger_sequence;
-    event->timestamp_us = storage_time_us(eng);
-    event->fault_type = fault_type; event->task_id = task_id; event->block_id = block_id;
-    event->evidence = evidence; event->confidence = confidence; event->outcome = AEGIS_FAULT_OUTCOME_PENDING;
-    eng->fault_ledger_head = (uint8_t)((eng->fault_ledger_head + 1U) % AEGIS_FAULT_LEDGER_CAPACITY);
-    if (eng->fault_ledger_count < AEGIS_FAULT_LEDGER_CAPACITY) eng->fault_ledger_count++;
+    if (LEDGER_SEQUENCE(eng) < UINT32_MAX) LEDGER_SEQUENCE(eng)++;
+    event->sequence = LEDGER_SEQUENCE(eng);
+    event->timestamp_ms = (uint32_t)(storage_time_us(eng) / 1000ULL);
+    event->fault_type = fault_type;
+    event->task_id = task_id;
+    event->block_id = block_id;
+    event->evidence = evidence;
+    event->confidence = confidence;
+    event->outcome = AEGIS_FAULT_OUTCOME_PENDING;
+    LEDGER_HEAD(eng) = (uint8_t)((LEDGER_HEAD(eng) + 1U) % AEGIS_FAULT_LEDGER_CAPACITY);
+    if (LEDGER_COUNT(eng) < AEGIS_FAULT_LEDGER_CAPACITY) LEDGER_COUNT(eng)++;
 }
+
 static void ledger_set_latest_outcome(aegis_engine_t *eng, uint8_t outcome, uint8_t evidence) {
-    if (eng->fault_ledger_count == 0U) return;
-    uint8_t index = (uint8_t)((eng->fault_ledger_head + AEGIS_FAULT_LEDGER_CAPACITY - 1U) % AEGIS_FAULT_LEDGER_CAPACITY);
-    eng->fault_ledger[index].outcome = outcome;
-    eng->fault_ledger[index].evidence = (uint8_t)(eng->fault_ledger[index].evidence | evidence);
+    if (LEDGER_COUNT(eng) == 0U) return;
+    uint8_t index = (uint8_t)((LEDGER_HEAD(eng) + AEGIS_FAULT_LEDGER_CAPACITY - 1U) % AEGIS_FAULT_LEDGER_CAPACITY);
+    LEDGER_EVENTS(eng)[index].outcome = outcome;
+    LEDGER_EVENTS(eng)[index].evidence = (uint8_t)(LEDGER_EVENTS(eng)[index].evidence | evidence);
 }
+
 const aegis_fault_event_t *aegis_engine_fault_event_get(const aegis_engine_t *eng, uint8_t newest_index) {
-    if (eng == NULL || newest_index >= eng->fault_ledger_count || newest_index >= AEGIS_FAULT_LEDGER_CAPACITY) return NULL;
-    uint8_t index = (uint8_t)((eng->fault_ledger_head + AEGIS_FAULT_LEDGER_CAPACITY - 1U - newest_index) % AEGIS_FAULT_LEDGER_CAPACITY);
-    return &eng->fault_ledger[index];
+    if (eng == NULL || newest_index >= LEDGER_COUNT(eng) || newest_index >= AEGIS_FAULT_LEDGER_CAPACITY) return NULL;
+    uint8_t index = (uint8_t)((LEDGER_HEAD(eng) + AEGIS_FAULT_LEDGER_CAPACITY - 1U - newest_index) % AEGIS_FAULT_LEDGER_CAPACITY);
+    return &LEDGER_EVENTS(eng)[index];
 }
+
 /* Validate metadata ownership and re-read the immutable Golden Core before destructive NOR operations. */
 aegis_err_t aegis_engine_check_invariants(const aegis_engine_t *eng) {
     if (eng == NULL || eng->storage.ops == NULL || eng->storage.ops->read_block == NULL) return AEGIS_ERR_INVALID_ARG;
@@ -380,6 +420,7 @@ aegis_err_t aegis_engine_factory_init_storage(aegis_engine_t *eng, aegis_engine_
         return AEGIS_ERR_INVALID_ARG;
     }
     memset(eng, 0, sizeof(*eng));
+    ledger_reset(eng);
     eng->mode = mode;
     eng->storage = *storage;
     return engine_provision_on_storage(eng);
@@ -392,6 +433,7 @@ static aegis_err_t engine_factory_init_internal(aegis_engine_t *eng, aegis_engin
         return AEGIS_ERR_INVALID_ARG;
     }
     memset(eng, 0, sizeof(*eng));
+    ledger_reset(eng);
     eng->mode = mode;
     eng->hal_ref = (persistent_hal != NULL) ? persistent_hal : &eng->hal;
     aegis_hal_init(eng->hal_ref, block_endurance);
@@ -659,6 +701,7 @@ aegis_err_t aegis_engine_cold_boot_storage(aegis_engine_t *eng, aegis_engine_mod
     }
 
     memset(eng, 0, sizeof(*eng));
+    ledger_reset(eng);
     eng->mode = mode;
     eng->storage = *storage;
     eng->golden_ref_crc = golden_ref_crc;

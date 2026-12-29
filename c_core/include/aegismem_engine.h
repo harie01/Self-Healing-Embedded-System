@@ -13,7 +13,7 @@ typedef enum { AEGIS_CONFIDENCE_OBSERVED=1U, AEGIS_CONFIDENCE_CORROBORATED=2U } 
 typedef enum { AEGIS_FAULT_OUTCOME_PENDING=0U, AEGIS_FAULT_OUTCOME_RECOVERED=1U, AEGIS_FAULT_OUTCOME_FAILED=2U } aegis_fault_outcome_t;
 typedef struct {
     uint32_t sequence;
-    uint64_t timestamp_us;
+    uint32_t timestamp_ms;
     uint8_t fault_type, task_id, block_id, evidence, confidence, outcome;
     uint16_t reserved;
 } aegis_fault_event_t;
@@ -26,10 +26,12 @@ typedef struct {
     uint8_t             last_fault_type;
     uint16_t            telemetry_seq;
     uint32_t            golden_ref_crc;
+#ifndef AEGIS_TARGET_NO_SIM
     aegis_fault_event_t fault_ledger[AEGIS_FAULT_LEDGER_CAPACITY];
     uint32_t            fault_ledger_sequence;
     uint8_t             fault_ledger_head;
     uint8_t             fault_ledger_count;
+#endif
 #ifndef AEGIS_TARGET_NO_SIM
     aegis_sim_hal_t     hal; /* Embedded storage for legacy host single-instance API only. */
     aegis_sim_hal_t    *hal_ref;
