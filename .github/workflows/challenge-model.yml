@@ -73,12 +73,12 @@ jobs:
       - name: Install ARM GNU toolchain and CMake
         run: |
           sudo apt-get update
-          sudo apt-get install -y gcc-arm-none-eabi binutils-arm-none-eabi libnewlib-arm-none-eabi cmake ninja-build
+          sudo apt-get install -y gcc-arm-none-eabi binutils-arm-none-eabi libnewlib-arm-none-eabi cmake make
 
       - name: Build STM32L432KC firmware ELF
         run: |
-          cmake -S firmware -B build/target -G Ninja \
-            -DCMAKE_TOOLCHAIN_FILE=firmware/cmake/arm-none-eabi.cmake \
+          cmake -S "$GITHUB_WORKSPACE/firmware" -B "$GITHUB_WORKSPACE/build/target" -G "Unix Makefiles" \
+            -DCMAKE_TOOLCHAIN_FILE="$GITHUB_WORKSPACE/firmware/cmake/arm-none-eabi.cmake" \
             -DCMAKE_BUILD_TYPE=Release
           cmake --build build/target --parallel 2
 
