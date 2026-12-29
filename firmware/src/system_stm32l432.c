@@ -251,9 +251,10 @@ hw_status_t stm32l432_board_init(aegis_hw_ops_t *ops) {
     GPIO_MODER(GPIOB_BASE) &= ~((3UL << 0) | (3UL << 2));
     GPIO_MODER(GPIOB_BASE) |=  (1UL << 0);
 
-    /* SPI1: Master, fPCLK/4, SSM+SSI, Mode 0, 8-bit FRXTH */
+    /* SPI1: Master, fPCLK/2 = 2 MHz, SSM+SSI, Mode 0, 8-bit FRXTH */
     SPI_CR2 = (7UL << 8) | (1UL << 12);
-    SPI_CR1 = (1UL << 2) | (1UL << 8) | (1UL << 9) | (1UL << 3) | (1UL << 6);
+    SPI_CR1 = (1UL << 2) | (1UL << 8) | (1UL << 9) |
+              ((uint32_t)BOARD_SPI1_BR_BITS << 3) | (1UL << 6);
 
     /* Selected USART: 115200 baud @ 4 MHz MSI default. */
     USART_BRR = (s_sysclk_hz + 57600U) / 115200U;

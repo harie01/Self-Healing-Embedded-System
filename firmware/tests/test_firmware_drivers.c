@@ -6,6 +6,7 @@
 #include "mb85rs64v.h"
 #include "aegismem_phys_hal.h"
 #include "aegismem_engine.h"
+#include "aegismem_hal.h"
 #include "aegismem_journal.h"
 #include "watchdog.h"
 #include "uart_diag.h"
@@ -452,6 +453,26 @@ static void test_journal_wire_rejects_bad_version_and_marker(void) {
                "reject corrupted commit marker");
 }
 
+static void test_spi_and_watchdog_timing_profiles(void) {
+    TEST_CHECK(BOARD_SPI1_BR_BITS == 0U, "SPI1 uses the /2 baud prescaler");
+    TEST_CHECK(BOARD_SPI1_SCK_HZ == AEGIS_TIMING_SPI_CLOCK_HZ,
+               "firmware SPI1 clock and simulation timing model agree");
+    TEST_CHECK(BOARD_SPI1_SCK_HZ <= 10000000U,
+               "SPI1 clock remains within MB85RS64T maximum frequency");
+    TEST_CHECK(BOARD_SPI1_SCK_HZ <= 133000000U,
+               "SPI1 clock remains within W25Q16RV maximum frequency");
+    TEST_CHECK(BOARD_EXTERNAL_WATCHDOG_TIMEOUT_MIN_MS <
+               BOARD_EXTERNAL_WATCHDOG_TIMEOUT_MS &&
+               BOARD_EXTERNAL_WATCHDOG_TIMEOUT_MS <
+               BOARD_EXTERNAL_WATCHDOG_TIMEOUT_MAX_MS,
+               "TPS3828 watchdog min/nominal/max timing bounds are ordered");
+    TEST_CHECK(BOARD_EXTERNAL_RESET_DELAY_MIN_MS <
+               BOARD_EXTERNAL_RESET_DELAY_MS &&
+               BOARD_EXTERNAL_RESET_DELAY_MS <
+               BOARD_EXTERNAL_RESET_DELAY_MAX_MS,
+               "TPS3828 reset-delay min/nominal/max timing bounds are ordered");
+}
+
 static void test_health_policy_allows_bounded_recovery_progress(void) {
     aegis_fault_map_t before = {0};
     aegis_fault_map_t after = {0};
@@ -494,6 +515,7 @@ int main(void) {
 #if defined(AEGIS_BOARD_NUCLEO_L432KC)
     RUN_TEST(test_nucleo_vcp_pin_profile);
 #endif
+    RUN_TEST(test_spi_and_watchdog_timing_profiles);
     RUN_TEST(test_w25q16_wel_and_timeout);
     RUN_TEST(test_watchdog_first_health_kick_is_falling_edge);
     RUN_TEST(test_engine_over_physical_backend_end_to_end);

@@ -42,6 +42,10 @@
 #define BOARD_PIN_SPI_MOSI_PORT       BOARD_PORT_A
 #define BOARD_PIN_SPI_MOSI_BIT        7U
 
+/* Shared NOR/FRAM SPI1 profile: 4 MHz MSI PCLK / 2 = 2 MHz SCK. */
+#define BOARD_SPI1_BR_BITS             0U
+#define BOARD_SPI1_SCK_HZ              2000000U
+
 #define BOARD_PIN_FRAM_CS_NUM         14U  /* U1 pin 14 = PB0, net FRAM_CS_MCU (via J5) */
 #define BOARD_PIN_FRAM_CS_PORT        BOARD_PORT_B
 #define BOARD_PIN_FRAM_CS_BIT         0U
@@ -78,7 +82,11 @@
 /* Board passive constants from Rev A BOM */
 #define BOARD_VDD_NOMINAL_MV          3300U
 #define BOARD_SHUNT_MILLIOHM          100U   /* R14 = 0.1 ohm 1% 1206 */
-#define BOARD_EXTERNAL_WATCHDOG_TIMEOUT_MS  1600U /* Nominal TPS3823/TPS3828 timeout */
-#define BOARD_EXTERNAL_RESET_DELAY_MS        200U  /* Nominal TPS3823/TPS3828 reset delay */
+#define BOARD_EXTERNAL_WATCHDOG_TIMEOUT_MIN_MS  900U
+#define BOARD_EXTERNAL_WATCHDOG_TIMEOUT_MS      1600U /* Nominal TPS3823/TPS3828 timeout */
+#define BOARD_EXTERNAL_WATCHDOG_TIMEOUT_MAX_MS  2500U
+#define BOARD_EXTERNAL_RESET_DELAY_MIN_MS       120U
+#define BOARD_EXTERNAL_RESET_DELAY_MS            200U /* Nominal TPS3823/TPS3828 reset delay */
+#define BOARD_EXTERNAL_RESET_DELAY_MAX_MS       300U
 
 #endif /* AEGIS_BOARD_PINS_H */
