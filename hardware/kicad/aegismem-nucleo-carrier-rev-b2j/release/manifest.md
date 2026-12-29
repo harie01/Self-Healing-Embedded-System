@@ -1,7 +1,9 @@
-# Rev B2-J CAD release manifest
+# AegisMem CAD release manifest
+
+**Engineering revision:** B2-J
 
 **Status:** Candidate manufacturing data; engineering review required before fabrication.
-**Design:** AegisMem NUCLEO-L432KC carrier, 2-layer, 62.1 × 48.1 mm.
+**Design:** AegisMem carrier for a separate NUCLEO-L432KC module, 2-layer, 62.1 × 48.1 mm.
 **KiCad:** 10.0.6 CLI on Windows.
 **Board source:** `aegismem-nucleo-carrier.kicad_pcb`.
 **Schematic source:** `aegismem-nucleo-carrier.kicad_sch`.
@@ -37,6 +39,10 @@
 ## Design delta from Rev B2-I
 
 C1 was moved adjacent to U1 VDD. The VDD route is a short direct F.Cu connection; the GND return uses a local via into the B.Cu ground plane. U1.5-to-C1.1 pad-centre spacing is 1.552 mm, versus approximately 5.95 mm in B2-I. No electrical nets, component values, memory devices, connector pin assignments or watchdog resistor values were changed.
+
+## Source/export synchronization
+
+The PCB source now carries the simplified `AEGISMEM` silkscreen label and `AegisMem` title block. The Gerbers and board-layer PDF in this directory predate that branding-only edit and are not synchronized with the latest source. Regenerate the release package, rerun ERC/DRC and schematic/PCB parity, and refresh `SHA256SUMS.csv` before any manufacturing review. The STEP assembly geometry is unchanged by the silkscreen/title edit; it depicts the carrier only and does not include the mating NUCLEO module.
 
 ## Release boundary
 
