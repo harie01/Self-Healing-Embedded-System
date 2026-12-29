@@ -1,8 +1,6 @@
 DO NOT FABRICATE OR ASSEMBLE WITHOUT ENGINEERING SIGN-OFF.
 
-IMPORTANT RELEASE INVALIDATION: The native PCB/schematic sources now use the shortened AegisMem product name. Existing Gerbers and board-layer PDF predate this silkscreen-only branding edit. Regenerate all release outputs from the current native sources, rerun ERC/DRC and schematic/PCB parity, and replace the release manifest/checksums before any fabrication review. The current release exports must not be treated as matching the latest PCB source.
-
-Rev B2-J has passed KiCad ERC/DRC and schematic/PCB parity checks. These checks do not validate physical fit, assembly, power integrity, SPI timing, watchdog behaviour, fault injection, or safety.
+The manufacturing exports in this release were regenerated from the current AegisMem-branded PCB and schematic sources using KiCad 10.0.6 on 2026-12-29. ERC, DRC, schematic/PCB parity, connector pin-map, STEP structure/placement, and release-file checksum checks passed. This is a CAD/export verification result only, not a manufacturing or physical-validation sign-off.
 
 Required before sending to a PCB/assembly house:
 1. Independently inspect every Gerber layer and the drill files in a Gerber viewer.
@@ -14,4 +12,4 @@ Required before sending to a PCB/assembly house:
 7. Treat J7 as an unprotected lab/bench header only. Add and qualify ESD protection in a future revision if field cabling is required.
 8. After assembly, execute the physical validation plan and record measured rail voltage/current, SPI waveforms/timing, reset/watchdog behaviour, brownout recovery and fault-injection results.
 
-No physical target hardware was available during this CAD revision. Physical validation remains NOT TESTED.
+No physical target hardware was available during this CAD revision. Physical validation remains NOT TESTED. Do not describe this design as hardware-validated.

@@ -1,15 +1,15 @@
 (export
 	(version "E")
 	(design
-		(source "D:\\Development\\AegisMem-KiCad\\challenge-audit\\hardware\\kicad\\aegismem-nucleo-carrier-rev-b2j\\aegismem-nucleo-carrier.kicad_sch")
-		(date "2026-12-29T06:13:51")
+		(source "C:\\godot-mcp\\AegisMem-current\\hardware\\kicad\\aegismem-nucleo-carrier-rev-b2j\\aegismem-nucleo-carrier.kicad_sch")
+		(date "2026-12-29T11:33:30")
 		(tool "Eeschema 10.0.6")
 		(sheet
 			(number "1")
 			(name "/")
 			(tstamps "/")
 			(title_block
-				(title "AegisMem NUCLEO-L432KC Carrier Rev B2-J")
+				(title "AegisMem")
 				(company "AegisMem")
 				(rev "B2-J")
 				(date "2026-12-28")

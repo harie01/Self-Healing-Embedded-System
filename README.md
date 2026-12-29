@@ -8,7 +8,7 @@ It combines a portable C99 recovery engine, STM32L432KC firmware and storage dri
 
 ## AegisMem web app
 
-The React + TypeScript + Vite web app is maintained in [web/](web/README.md). It includes a native browser STEP viewer for the current Rev B2-J assembly, project/evidence manifests, and separate hardware, simulation-evidence, validation and source views.
+The React + TypeScript + Vite web app is maintained in [web/](web/README.md). It includes a native browser STEP viewer for the current AegisMem carrier assembly (the separate NUCLEO-L432KC module is not included), project/evidence manifests, and separate hardware, simulation-evidence, validation and source views.
 
 For Vercel, connect this repository, set the production branch to `challenge`, and set **Root Directory** to `web`. Use `npm install`, `npm run build`, and `dist` as the output directory. The console has its own [GitHub Actions build](.github/workflows/web-console.yml). The browser simulator remains a feasibility harness; the console does not claim full interactive C-engine simulation or physical hardware validation.
 
@@ -101,7 +101,7 @@ The AegisMem carrier is intended to plug into a separate NUCLEO-L432KC. The NUCL
 
 ### PCB design files and 3D model
 
-The current editable design is engineering revision B2-J. The release directory contains the STEP assembly, board-layer PDF, Gerbers, drill files, placement data and verification reports. J1/J2 are female mating sockets; the separate NUCLEO-L432KC module is not included in the carrier-only STEP assembly.
+The current editable design is engineering revision B2-J. The release directory contains the regenerated carrier-only STEP assembly, board-layer PDF, Gerbers, drill files, placement data and verification reports from the current AegisMem-branded sources. The release package passed KiCad 10.0.6 ERC/DRC, schematic/PCB parity, 16/16 NUCLEO connector pin-map checks, STEP connector placement checks and checksum verification on 2026-12-29. This is CAD/export verification, not physical validation or fabrication sign-off. J1/J2 are female mating sockets; the separate NUCLEO-L432KC module is not included in the carrier-only STEP assembly.
 
 ### KiCad sources and evidence
 
@@ -112,7 +112,7 @@ The current editable design is engineering revision B2-J. The release directory 
 - [Hardware design notes](hardware/kicad/aegismem-nucleo-carrier-rev-b2j/README.md)
 - [ERC report](hardware/kicad/aegismem-nucleo-carrier-rev-b2j/release/final-erc.rpt)
 - [DRC report](hardware/kicad/aegismem-nucleo-carrier-rev-b2j/release/final-drc.rpt)
-- [Full virtual assembly STEP](hardware/kicad/aegismem-nucleo-carrier-rev-b2j/release/assembly.step)
+- [Carrier-only assembly STEP](hardware/kicad/aegismem-nucleo-carrier-rev-b2j/release/assembly.step)
 - [Board-layer PDF](hardware/kicad/aegismem-nucleo-carrier-rev-b2j/release/board-layers.pdf)
 
 STEP exports are CAD representations, not proof of physical mating, assembly tolerances or electrical operation. Verify the exact NUCLEO revision and solder-bridge configuration before fabrication or connection.
