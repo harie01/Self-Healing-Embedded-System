@@ -459,6 +459,9 @@ static void test_health_policy_allows_bounded_recovery_progress(void) {
     TEST_CHECK(!aegis_health_cycle_may_service_watchdog(AEGIS_ERR_RECOVERY_PENDING,
                                                          SYS_CRASHED),
                "never service WDI in crashed state");
+    TEST_CHECK(!aegis_health_cycle_may_service_watchdog(AEGIS_ERR_CRITICAL_CRASH,
+                                                         SYS_CRASHED),
+               "critical integrity loss must never service WDI");
     TEST_CHECK(aegis_health_cycle_may_service_watchdog(AEGIS_ERR_RECOVERY_PENDING,
                                                         SYS_FAIL_CLOSED),
                "continue bounded noncritical diagnostics after critical fail-closed");
