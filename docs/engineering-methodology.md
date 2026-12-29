@@ -10,12 +10,16 @@ The branch uses established engineering patterns as references, not as borrowed 
 - **Renode:** future virtual-platform testing after a real target firmware and supported board/peripheral model exist.
 - **SHiFT:** firmware-aware fuzzing concepts for parsers, state machines and fault schedules.
 
+Reference links: littlefs design (https://github.com/littlefs-project/littlefs/blob/master/DESIGN.md); Zephyr NVS (https://docs.zephyrproject.org/latest/services/storage/nvs/nvs.html); MCUboot design (https://docs.mcuboot.com/design.html); Renode (https://renode.io/).
+
+The contribution is not a new ECC code, watchdog, flash translation layer or journaling primitive. It is the constrained system integration of integrity detection, recovery-source validation, transactional remapping, persistent intent, health-gated supervision and explicit degraded/fail-closed policy.
+
 ## 2. Storage protocol rules
 
-The target W25Q16JV family organizes storage into 256-byte programmable pages and 4-KiB sectors; programming must respect page boundaries and erase is sector-granular. The target FRAM MB85RS64V is byte-addressable SPI memory with high specified endurance, but its power-up/power-down timing and voltage requirements still matter. Exact ordering, timing and electrical behavior must be taken from the selected part/package datasheet revision.
+The current B2-J BOM uses Winbond W25Q16RV SPI NOR and RAMXEED MB85RS64T SPI FeRAM. W25Q16RV storage is organized as 256-byte programmable pages and 4-KiB sectors; programming must respect page boundaries and erase is sector-granular. MB85RS64T is byte-addressable SPI FeRAM. Exact ordering, timing, current and electrical behaviour must be taken from the selected part/package datasheet revision.
 
-The model must therefore distinguish:
-- byte-addressable FRAM writes;
+The model distinguishes:
+- byte-addressable FeRAM writes;
 - NOR page-program commands;
 - NOR sector erase;
 - device busy/status polling;
@@ -53,11 +57,35 @@ Every experiment must publish:
 
 A 100% finite-sample success rate is not proof of universal reliability. Host timing is not MCU timing. Datasheet-derived power is not measured power.
 
-## 5. Statistical reporting
+## 5. Circuit-level SPICE validation
+
+The B2-J carrier has an additional analogue validation layer in simulation/spice/. It is deliberately tied to the committed KiCad release netlist and BOM by verify_netlist.py, which checks the actual memory/supervisor part values, decoupling, WDI, reset and shared-SPI net membership. It also checks that the firmware uses the 2 MHz SPI profile and low GPIO speed on PA5/PA6/PA7.
+
+The reproducible matrix models:
+- 3V3 source impedance sweep and flash/FRAM/supervisor load envelope;
+- TPS3828 threshold, hysteresis and reset-delay bounds;
+- WDI worst-case input-current bias against 1 kΩ and 10 kΩ pull-downs;
+- watchdog timeout at minimum/typical/maximum datasheet bounds;
+- 2 MHz SPI SCK/MOSI edges with memory input capacitance and swept driver/trace parasitics;
+- deliberate simultaneous NOR/FRAM chip-select assertion as a negative MISO-contention test.
+
+Run:
+
+~~~powershell
+python simulation\spice\verify_netlist.py
+python simulation\spice\run_spice.py
+python scripts\run_all_tests.py --with-spice
+~~~
+
+The runner uses KiCad's bundled ngspice shared library when available, otherwise an ngspice CLI executable. It stores raw transient data, a JSON summary, a Markdown report and plots under results/spice/. matplotlib is optional; raw data and summary generation do not depend on it.
+
+**Model boundary:** this is a lumped, datasheet-bounded engineering model, not a transistor-level vendor macromodel, extracted PCB field solver, regulator-stability analysis or physical HIL. The TPS3828's comparator/timer behaviour is represented by behavioural switches and RC timing. NOR/FeRAM use current and input-capacitance envelopes, not internal memory-cell SPICE models. NUCLEO source impedance, GPIO output impedance, reset loading and trace parasitics are stated assumptions. No SPICE result proves data integrity during a real power cut, EMI compliance, physical signal integrity or field reliability.
+
+## 6. Statistical reporting
 
 For latency/throughput samples, report median, mean, standard deviation, minimum, maximum and a confidence interval appropriate to the distribution. For Bernoulli success rates, report the numerator/denominator and a binomial confidence interval; do not report a naked percentage. Keep baselines under identical workloads and seeds.
 
-## 6. Release gates
+## 7. Release gates
 
 - **R0:** branch baseline and source inventory captured.
 - **R1:** static audit and known-issue register published.
@@ -65,5 +93,6 @@ For latency/throughput samples, report median, mean, standard deviation, minimum
 - **R3:** C persistence architecture matches the model's invariants.
 - **R4:** cold-boot power-cut campaign passes and raw traces are archived.
 - **R5:** compiled target firmware and virtual-platform evidence are available.
+- **R5a:** datasheet-bounded circuit SPICE matrix passes and raw outputs are archived.
 - **R6:** hardware HIL results are measured and reproducible.
 - **R7:** research report and release README are synchronized to the evidence ledger.

@@ -1,0 +1,25 @@
+* AegisMem Rev B2-J 3V3 carrier rail - lumped parasitic envelope model
+* RSRC is swept by the runner. NUCLEO regulator is represented as a Thevenin source.
+* Carrier BOM has C1/C2/C3 = 100 nF; no carrier bulk capacitor is fitted.
+.param RSRC=@RSRC@
+VREG SRC 0 DC 3.3
+RSRC SRC NREG {RSRC}
+LSRC NREG V3V3 100n
+R_C1 V3V3 C1A 50m
+L_C1 C1A C1B 1n
+C1 C1B 0 100n
+R_C2 V3V3 C2A 50m
+L_C2 C2A C2B 1n
+C2 C2B 0 100n
+R_C3 V3V3 C3A 50m
+L_C3 C3A C3B 1n
+C3 C3B 0 100n
+* Assumed 5 mA carrier/host background allocation; not a measured NUCLEO load.
+R_HOST V3V3 0 660
+* Datasheet-envelope load: W25Q16RV program/erase max 15 mA; MB85RS64T
+* 0.8 mA max at 10 MHz (used conservatively at 2 MHz); TPS3828 25 uA placeholder only; the driven-WDI VDD current has no matching guaranteed bound in this model.
+I_NOR V3V3 0 PULSE(0 15m 2m 10n 10n 4m 20m)
+I_FRAM V3V3 0 PULSE(0 800u 2m 10n 10n 4m 20m)
+I_SUP V3V3 0 DC 25u
+.tran 1u 10m 0 1u
+.end

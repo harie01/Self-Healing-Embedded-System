@@ -1,0 +1,20 @@
+* Negative test: overlapping NOR and FRAM chip-selects can contend on shared MISO.
+* 50 ohm output resistance per device is an illustrative driver assumption,
+* not a manufacturer-guaranteed output-stage model.
+VDD VDD 0 3.3
+V_CSN CS_NOR 0 PWL(0 3.3 1u 3.3 1.01u 0 3u 0 3.01u 3.3 5u 3.3)
+V_CSF CS_FRAM 0 PWL(0 3.3 2u 3.3 2.01u 0 4u 0 4.01u 3.3 5u 3.3)
+R3 VDD CS_NOR 10k
+R4 VDD CS_FRAM 10k
+B_EN_NOR EN_NOR 0 V = {3.3 - V(CS_NOR)}
+B_EN_FRAM EN_FRAM 0 V = {3.3 - V(CS_FRAM)}
+V_NOR_DATA NOR_SRC 0 3.3
+R_NOR_OUT NOR_SRC NOR_DRV 50
+S_NOR NOR_DRV MISO EN_NOR 0 SW_EN
+V_FRAM_DATA FRAM_SRC 0 0
+R_FRAM_OUT FRAM_SRC FRAM_DRV 50
+S_FRAM FRAM_DRV MISO EN_FRAM 0 SW_EN
+.model SW_EN SW(Ron=1 Roff=1G Vt=1.65 Vh=0.05)
+C_MISO MISO 0 15p
+.tran 10n 5u 0 10n
+.end

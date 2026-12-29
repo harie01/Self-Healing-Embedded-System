@@ -1,0 +1,36 @@
+* AegisMem Rev B2-J brownout/reset-network model.
+* VIT is swept across TPS3828-33 datasheet min/typ/max thresholds.
+.param VIT=@VIT@ RDELAY=@RDELAY@
+VREG SRC 0 PWL(0 0 0.5m 3.3 250m 3.3 250.1m 2.7 251m 2.7 251.1m 3.3 650m 3.3)
+RSRC SRC NREG 0.25
+LSRC NREG V3V3 100n
+R_C1 V3V3 C1A 50m
+L_C1 C1A C1B 1n
+C1 C1B 0 100n
+R_C2 V3V3 C2A 50m
+L_C2 C2A C2B 1n
+C2 C2B 0 100n
+R_C3 V3V3 C3A 50m
+L_C3 C3A C3B 1n
+C3 C3B 0 100n
+R_HOST V3V3 0 660
+* TPS3828-33 RESET is open-drain; R1=10k pull-up is from the B2-J BOM.
+R1 V3V3 RESET_N 10k
+C_RESET RESET_N 0 50p
+* Behavioral undervoltage comparator: assert when VDD < VIT.
+B_UV UVCTRL 0 V = {VIT - V(V3V3) + 25m}
+S_UV RESET_N 0 UVCTRL 0 SW_UV
+.model SW_UV SW(Ron=10 Roff=1G Vt=0 Vh=25m)
+* 200 ms nominal POR/reset release envelope, represented by RC delay.
+* RDELAY x 100 nF is swept to represent the TI 120/200/300 ms reset-delay bounds.
+R_DELAY V3V3 TIMER {RDELAY}
+C_DELAY TIMER 0 100n IC=0
+* Rapidly discharge the delay state while the supply is below the supervisor threshold.
+R_DIS TIMER DIS_NODE 100
+S_DIS DIS_NODE 0 UVCTRL 0 SW_DIS
+.model SW_DIS SW(Ron=1 Roff=1G Vt=0 Vh=25m)
+B_READY RDYCTRL 0 V = {3.3 - V(TIMER)}
+S_POR RESET_N 0 RDYCTRL 0 SW_POR
+.model SW_POR SW(Ron=10 Roff=1G Vt=0.99 Vh=0)
+.tran 10u 650m 0 10u
+.end

@@ -13,7 +13,32 @@ class PowerTests(unittest.TestCase):
         report = estimate(manifest)
         self.assertEqual(report["complete_node_compliance_status"], "INCOMPLETE")
         self.assertFalse(report["pass_claim_permitted"])
-        self.assertAlmostEqual(report["known_load_peak_subtotal_power_w"], 0.106360369, places=6)
+        self.assertAlmostEqual(report["known_load_peak_subtotal_power_w"], 0.108880369, places=6)
+        self.assertEqual(report["design_envelope_status"], "PASS_CONDITIONAL")
+        self.assertAlmostEqual(report["input_power_envelope"]["maximum_input_power_w"], 1.65, places=6)
+        self.assertAlmostEqual(report["input_power_envelope"]["compliance_margin_w"], 0.35, places=6)
+
+    def test_usb_input_envelope_is_conditional_and_below_two_watts(self):
+        report = estimate(default_manifest())
+        envelope = report["input_power_envelope"]
+        self.assertEqual(report["design_envelope_status"], "PASS_CONDITIONAL")
+        self.assertAlmostEqual(envelope["maximum_input_power_w"], 1.65, places=6)
+        self.assertAlmostEqual(envelope["compliance_margin_w"], 0.35, places=6)
+        self.assertEqual(report["complete_node_compliance_status"], "INCOMPLETE")
+        self.assertFalse(report["pass_claim_permitted"])
+
+    def test_usb_envelope_over_two_watts_fails_design_bound(self):
+        manifest = default_manifest()
+        manifest["input_power_envelope"]["max_input_current_mA"] = 400.0
+        report = estimate(manifest)
+        self.assertEqual(report["design_envelope_status"], "FAIL")
+        self.assertEqual(report["complete_node_compliance_status"], "INCOMPLETE")
+
+    def test_usb_envelope_without_conditions_is_not_established(self):
+        manifest = default_manifest()
+        manifest["input_power_envelope"]["conditions"] = ""
+        report = estimate(manifest)
+        self.assertEqual(report["design_envelope_status"], "NOT_ESTABLISHED")
 
     def test_default_is_incomplete_not_fake_pass(self):
         report = estimate(default_manifest())
@@ -24,8 +49,8 @@ class PowerTests(unittest.TestCase):
 
     def test_rev_b2j_known_load_subtotal_includes_board_resistors_and_leds(self):
         report = estimate(default_manifest())
-        self.assertAlmostEqual(report["known_load_peak_subtotal_current_mA"], 29.544547, places=5)
-        self.assertAlmostEqual(report["known_load_peak_subtotal_power_w"], 0.106360, places=5)
+        self.assertAlmostEqual(report["known_load_peak_subtotal_current_mA"], 30.244547, places=5)
+        self.assertAlmostEqual(report["known_load_peak_subtotal_power_w"], 0.108880, places=5)
         self.assertEqual(report["datasheet_peak_model_status"], "INCOMPLETE")
 
     def test_carrier_only_model_cannot_claim_complete_node_compliance(self):

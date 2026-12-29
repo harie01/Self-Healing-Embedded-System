@@ -38,6 +38,7 @@ Requirements: Python 3.10+, Tkinter and GCC (MSYS2 UCRT64 GCC on Windows). See [
 | Carrier PCB | Rev B2-J, 2 layers, 62.1 × 48.1 mm |
 | CAD | KiCad 10 |
 | Verification | Host tests, virtual SPI HIL, seeded campaigns, ARM build, KiCad ERC/DRC |
+| Circuit simulation | ngspice B2-J rail, brownout/reset, WDI, watchdog, SPI edge and MISO-contention matrix |
 | Physical status | Not assembled or physically validated |
 
 ## Problem and methodology
@@ -137,6 +138,7 @@ NOR and FRAM share SPI signals and use separate chip-select signals. Rev A, Rev 
 | challenge_model/ | Host-side challenge model |
 | simulator/ | Teaching and experiment simulator |
 | simulation/wasm-feasibility/ | Experimental WebAssembly build of the real C core with native parity and browser smoke tests; not a full dashboard or MCU emulator |
+| simulation/spice/ | Datasheet-bounded ngspice testbenches mapped to the B2-J KiCad release netlist |
 | tools/hil/ | HIL procedure, mock runner and virtual SPI-board harness |
 | experiments/ | Reproducible benchmark and campaign drivers |
 | hardware/kicad/ | KiCad projects, schematics, PCB layouts, renders and exports |
@@ -305,3 +307,17 @@ No physical results should be claimed until these gates have been performed and 
 [harie01 / Self-Healing-Embedded-System — challenge branch](https://github.com/harie01/Self-Healing-Embedded-System/tree/challenge)
 
 Review the working tree before committing. Documentation completeness and clean software/CAD checks do not imply physical validation.
+
+## Circuit-level SPICE validation
+
+The current B2-J carrier now has a reproducible ngspice testbench tied to the committed KiCad release netlist. It covers 3.3 V rail load/source-impedance corners, TPS3828 brownout/reset timing, WDI pull-down margin, watchdog timeout bounds, 2 MHz SPI edge/loading corners and an intentional MISO-contention negative test.
+
+Run on Windows with KiCad 10 installed, or with ngspice on PATH:
+
+~~~powershell
+python simulation\spice\verify_netlist.py
+python simulation\spice\run_spice.py
+python scripts\run_all_tests.py --with-spice
+~~~
+
+Raw transient vectors, plots, machine-readable summary and model limitations are written to results/spice/. The model uses behavioural supervisor/timer abstractions and stated PCB/source parasitic assumptions; it is not a transistor-level vendor model or physical hardware qualification. See simulation/spice/README.md and docs/engineering-methodology.md.

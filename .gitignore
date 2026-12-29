@@ -68,3 +68,9 @@ hardware/kicad/aegismem-nucleo-carrier-rev-b2i/*-audit-2026-12-28*
 hardware/kicad/aegismem-nucleo-carrier-rev-b2i/*-final-2026-12-28*
 tools/create_rev_b2i.py
 tools/freerouting-2.6.0/
+
+# Generated local validation output; CI uploads these as artifacts.
+.tools/
+results/local_validation/
+results/power_budget_rev_b2j.json
+results/spice/

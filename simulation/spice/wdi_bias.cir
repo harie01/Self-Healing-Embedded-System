@@ -1,0 +1,14 @@
+* B2-J WDI pull-down electrical margin.
+* TI TPS382x Rev O WDI high input current max is 190 uA.
+* 1k and 10k cases are compared as a worst-case current-source equivalent.
+VDD VDD 0 3.3
+I_LEAK_1K VDD WDI_1K DC 190u
+R2_1K WDI_1K 0 1k
+I_LEAK_10K VDD WDI_10K DC 190u
+R2_10K WDI_10K 0 10k
+V_MCU MCU_OUT 0 3.3
+R_MCU MCU_OUT WDI_DRIVE 40
+I_LEAK_DRV VDD WDI_DRIVE DC 190u
+R2_DRIVE WDI_DRIVE 0 1k
+.tran 1u 100u 0 1u
+.end

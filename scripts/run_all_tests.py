@@ -13,6 +13,7 @@ Runs:
   8. Model-driven virtual SPI board HIL (actual firmware drivers against stateful device models)
   9. Rev B2-J release manifest integrity (SHA-256 and file-set check)
  10. Optional KiCad ERC/DRC check (--with-kicad)
+ 11. Optional circuit-level ngspice validation (--with-spice)
 
 Never modifies source files; writes temporary executables to a build temp directory.
 """
@@ -116,6 +117,7 @@ def find_kicad_cli() -> Optional[Path]:
 def main() -> int:
     parser = argparse.ArgumentParser(description="Run all AegisMem automated checks.")
     parser.add_argument("--with-kicad", action="store_true", help="Also run KiCad ERC and DRC on the current Rev B2-J carrier")
+    parser.add_argument("--with-spice", action="store_true", help="Also run the B2-J ngspice circuit-level validation matrix")
     parser.add_argument("--json-out", type=Path, default=None, help="Optional path to write JSON summary")
     args = parser.parse_args()
 
@@ -300,6 +302,15 @@ def main() -> int:
             else:
                 results.append({"name": "KiCad ERC/DRC (Rev B2-J)", "status": "SKIP", "reason": "KiCad CLI not found; CAD checks were not run."})
                 print("[SKIP] KiCad CLI not found; Rev B2-J ERC/DRC were not run.")
+
+        # 11. Optional analogue circuit simulation. Missing ngspice is reported as SKIP, never PASS.
+        if args.with_spice:
+            results.append(
+                run_step(
+                    "B2-J circuit-level SPICE validation",
+                    [sys.executable, "simulation/spice/run_spice.py", "--allow-skip"],
+                )
+            )
 
     passed = sum(1 for r in results if r["status"] == "PASS")
     failed = sum(1 for r in results if r["status"] == "FAIL")

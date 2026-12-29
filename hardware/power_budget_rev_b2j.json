@@ -14,9 +14,10 @@
   "assumptions": [
     "Carrier-only model at the 3.3 V NUCLEO rail. NUCLEO-L432KC board, ST-LINK, regulator losses and USB input are outside this model.",
     "2 W is the complete-node requirement. Complete-node measurements must be made at the project's actual external power input.",
-    "Firmware starts STM32L432KC at 4 MHz MSI; the 0.8 mA maximum baseline excludes enabled peripherals.",
+    "Firmware starts STM32L432KC at 4 MHz MSI and configures SPI1 at 2 MHz; the 0.8 mA maximum baseline excludes enabled peripherals.",
     "WDI 1 kohm and LED/pull-up current bounds use VDD_MAX 3.6 V and resistor tolerance -1 percent.",
-    "No external loads are connected to J7. Any attached loads must be added before testing."
+    "No external loads are connected to J7. Any attached loads must be added before testing.",
+    "Complete-node design-envelope case: use the NUCLEO-L432KC CN1 USB input, SB1 OFF, successful enumeration and no external loads beyond the AegisMem carrier. ST UM1956 Rev 6 states the Nucleo board plus shield is limited to 300 mA in this USB profile. USB-IF permits VBUS up to 5.5 V; the conservative product is 1.65 W. This is a conditional interface-limit envelope, not a measured current result and does not apply to VIN/external supply modes."
   ],
   "components": [
     {
@@ -35,24 +36,24 @@
     },
     {
       "name": "MB85RS64T FeRAM",
-      "peak_current_mA": 0.1,
+      "peak_current_mA": 0.8,
       "average_current_mA": null,
-      "source": "RAMXEED DS501-00051-3v1-E; 1 MHz; 100 uA MAX",
-      "notes": "Transaction duty is unknown."
+      "source": "RAMXEED DS501-00051-3v1-E; 0.8 mA MAX at 10 MHz",
+      "notes": "Used as a conservative upper envelope at the firmware 2 MHz SPI clock; transaction duty is unknown."
     },
     {
       "name": "W25Q16RV program/erase",
       "peak_current_mA": 15.0,
       "average_current_mA": null,
       "source": "Winbond W25Q16RV Rev J; page program/sector erase maximum",
-      "notes": "1 MHz read-current maximum is separately unknown."
+      "notes": "2 MHz read-current maximum is separately unknown."
     },
     {
-      "name": "W25Q16RV 1 MHz read",
+      "name": "W25Q16RV 2 MHz read",
       "peak_current_mA": null,
       "average_current_mA": null,
       "source": "No matching guaranteed maximum established",
-      "notes": "Do not substitute a 50 MHz current figure."
+      "notes": "No matching guaranteed maximum established at 2 MHz. Do not substitute a 50 MHz current figure."
     },
     {
       "name": "TPS3828 VDD current with driven WDI",
@@ -97,5 +98,13 @@
       "notes": "Unknown until physical measurement."
     }
   ],
-  "measurements": []
+  "measurements": [],
+  "input_power_envelope": {
+    "profile": "NUCLEO-L432KC CN1 USB bus-powered, SB1 OFF, target and carrier enabled",
+    "max_input_voltage_v": 5.5,
+    "max_input_current_mA": 300.0,
+    "source": "ST UM1956 Rev 6 sections 7.4.1/Table 4; USB-IF USB 2.0 VBUS maximum-voltage ECN",
+    "conditions": "USB host successfully enumerates the NUCLEO-L432KC; SB1 remains OFF (300 mA profile); NUCLEO-L432KC plus attached AegisMem shield only; no other external loads; input measured at CN1 VBUS/GND. This bound is not applicable to VIN, external +5V, +3V3, USB charger without enumeration, or a modified board.",
+    "evidence_class": "manufacturer_interface_limit_not_measurement"
+  }
 }

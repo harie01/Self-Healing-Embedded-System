@@ -227,7 +227,8 @@ hw_status_t stm32l432_board_init(aegis_hw_ops_t *ops) {
     GPIO_MODER(GPIOA_BASE) |=  (1UL << 0) | (1UL << 2) | (1UL << 8) |
                                (2UL << 10) | (2UL << 12) | (2UL << 14) |
                                (2UL << 4) | (2UL << 30);
-    GPIO_OSPEEDR(GPIOA_BASE) |= (2UL << 10) | (2UL << 12) | (2UL << 14);
+    /* 2 MHz SPI1 only needs low GPIO speed; slower edges reduce ringing/EMI on the shared memory bus. */
+    GPIO_OSPEEDR(GPIOA_BASE) &= ~((3UL << 10) | (3UL << 12) | (3UL << 14));
     GPIO_AFRL(GPIOA_BASE) &= ~((0xFUL << 20) | (0xFUL << 24) | (0xFUL << 28) | (0xFUL << 8));
     GPIO_AFRL(GPIOA_BASE) |=  (5UL << 20) | (5UL << 24) | (5UL << 28) | (7UL << 8);
     GPIO_AFRH(GPIOA_BASE) &= ~(0xFUL << 28);
@@ -240,7 +241,8 @@ hw_status_t stm32l432_board_init(aegis_hw_ops_t *ops) {
     GPIO_MODER(GPIOA_BASE) |=  (1UL << 0) | (1UL << 2) | (1UL << 8) |
                                (2UL << 10) | (2UL << 12) | (2UL << 14) |
                                (2UL << 18) | (2UL << 20);
-    GPIO_OSPEEDR(GPIOA_BASE) |= (2UL << 10) | (2UL << 12) | (2UL << 14);
+    /* 2 MHz SPI1 only needs low GPIO speed; slower edges reduce ringing/EMI on the shared memory bus. */
+    GPIO_OSPEEDR(GPIOA_BASE) &= ~((3UL << 10) | (3UL << 12) | (3UL << 14));
     GPIO_AFRL(GPIOA_BASE) &= ~((0xFUL << 20) | (0xFUL << 24) | (0xFUL << 28));
     GPIO_AFRL(GPIOA_BASE) |=  (5UL << 20) | (5UL << 24) | (5UL << 28);
     GPIO_AFRH(GPIOA_BASE) &= ~((0xFUL << 4) | (0xFUL << 8));

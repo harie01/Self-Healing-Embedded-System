@@ -10,7 +10,7 @@
 
 ## 1. Component Selection (Verified COTS Datasheets)
 
-Every component below is a commercially available (COTS) industrial-grade semiconductor selected specifically to eliminate single points of failure while staying orders of magnitude below the **2 W** power ceiling.
+The following component-selection table is a historical Rev-A concept record, not the current Rev B2-J BOM or power-compliance evidence. The current B2-J parts and the conditional complete-node USB power envelope are defined in Section 3.
 
 | Subsystem | Part Number | Manufacturer | Key Verified Datasheet Specifications | Why Chosen for AegisMem | Primary Datasheet URL |
 | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -49,7 +49,28 @@ The current Rev B2-J BOM is the authority for the carrier: W25Q16RVCNJM NOR, MB8
 
 The Rev B2-J board is a NUCLEO-L432KC carrier. Its 3.3 V rail load is only a subsystem budget. The complete-node 2 W requirement must include the NUCLEO board, ST-LINK/debug circuitry, onboard regulator losses, carrier and all attached loads, measured at the official external input. Do not claim full-node compliance from the 3.3 V carrier estimate.
 
-### 3.2 Known-load subtotal (not total power)
+### 3.2 Complete-node input envelope — conditional design pass
+
+The demonstrator's bounded power configuration is **USB bus power through NUCLEO-L432KC CN1**, with the NUCLEO board's SB1 left OFF (the documented 300 mA USB profile), successful USB enumeration, the AegisMem carrier as the only attached shield, and no external loads on J7.
+
+ST UM1956 Rev 6 §7.4.1 states that the NUCLEO-32 board plus its shield is limited to 300 mA after enumeration in this configuration. USB-IF's USB 2.0 VBUS ECN permits a maximum VBUS of 5.5 V. Using both upper bounds:
+
+| Quantity | Bound |
+|---|---:|
+| USB input voltage maximum | 5.5 V |
+| NUCLEO + carrier input current maximum | 300 mA |
+| Complete-node input power upper envelope | **1.650 W** |
+| Official design limit | 2.000 W |
+| Remaining margin | **0.350 W (17.5% of limit)** |
+| Limit utilization | 82.5% |
+
+This is a **conditional design-envelope PASS**, not a measured power result. It bounds the complete NUCLEO + ST-LINK + carrier input at CN1 under the documented USB-powered configuration, so regulator losses and the carrier are inside the boundary. It does not rely on adding the carrier-only 0.1089 W subtotal to the Nucleo limit; that would double-count the carrier because UM1956's 300 mA limit explicitly includes the shield.
+
+The envelope is invalid if the board is powered from VIN, external +5 V, external +3V3, a USB charger without enumeration, if SB1 is changed, if any additional load is attached, or if the NUCLEO power path is modified. UM1956 lists external +5 V input up to 500 mA and VIN input up to 800 mA; those modes do **not** independently prove the 2 W limit. The supported competition/demo configuration must therefore be stated as USB CN1 bus-powered, SB1 OFF, no additional external loads.
+
+The current model emits design_envelope_status = PASS_CONDITIONAL, maximum_input_power_w = 1.65, and compliance_margin_w = 0.35. The 300 mA USB profile is the documented steady-state bus-current allocation after enumeration; it is not an oscilloscope-derived transient/inrush peak measurement. The physical complete-node status intentionally remains INCOMPLETE until measured average and peak input power are recorded for all four required modes. Do not describe the conditional interface-limit proof as physical measurement or product qualification.
+
+### 3.3 Known-load subtotal (not total power)
 
 At a conservative 3.6 V carrier rail:
 
@@ -83,6 +104,10 @@ python tools/engineering/power_budget.py --manifest hardware/power_measurement_t
 ```
 
 The empty template intentionally remains INCOMPLETE. Physical measurements are not available yet; do not invent them or claim the 2 W limit has been physically verified.
+
+Power-interface references:
+- ST UM1956 Rev 6, §7.4.1 and Table 4 (USB 300 mA profile including the shield): https://www.st.com/resource/en/user_manual/dm00231744-stm32-nucleo32-boards-mb1180-stmicroelectronics.pdf
+- USB-IF USB 2.0 electrical ECN, VBUS maximum 5.5 V: https://www.usb.org/sites/default/files/USB20_32_BC12_Drop_Droop_1_4_1.pdf
 
 Datasheets:
 - ST STM32L432KC DS11451 Rev 4: https://www.st.com/resource/en/datasheet/stm32l432kc.pdf
@@ -123,5 +148,5 @@ Datasheets:
 | TMR FRAM journal torn-write & 2-of-3 corruption survival | **Validated in Software** | 300 power-cut trials + 400 FRAM corruption trials via `libaegismem.so` |
 | Cascading permanent fault survival vs. Watchdog & Dual-Bank | **Validated in Software** | 3,600 Monte Carlo runs across 1–12 permanent faults |
 | Real SPI bus signal integrity @ 20 MHz & actual `tSE`/`tPP` variance | **Requires Physical Prototype** | Oscilloscope / logic analyzer capture on Nucleo-L432KC + breakout boards |
-| Actual power draw under active erase + RF TX (< 2 W verification) | **Requires Physical Prototype** | INA219 / USB power meter bench measurement |
+| Complete-node input power and transient peak (< 2 W verification) | **Requires Physical Prototype** | Calibrated shunt/current probe or power analyzer at CN1; capture idle, read, program, erase and recovery |
 | Physical brownout / power-pull testing on FRAM & NOR rails | **Requires Physical Prototype** | Programmable PSU / MOSFET power-interruption test rig |

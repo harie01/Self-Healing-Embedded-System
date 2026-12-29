@@ -1,0 +1,70 @@
+name: AegisMem Circuit SPICE
+
+on:
+  push:
+    branches: [challenge]
+    paths:
+      - 'simulation/spice/**'
+      - 'hardware/kicad/aegismem-nucleo-carrier-rev-b2j/**'
+      - 'firmware/src/system_stm32l432.c'
+      - 'firmware/include/board_pins.h'
+      - 'scripts/run_all_tests.py'
+      - '.github/workflows/spice-validation.yml'
+  pull_request:
+    branches: [challenge]
+    paths:
+      - 'simulation/spice/**'
+      - 'hardware/kicad/aegismem-nucleo-carrier-rev-b2j/**'
+      - 'firmware/src/system_stm32l432.c'
+      - 'firmware/include/board_pins.h'
+      - 'scripts/run_all_tests.py'
+      - '.github/workflows/spice-validation.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  b2j-circuit-validation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout SHA-256 repository
+        shell: bash
+        run: |
+          git init --object-format=sha256
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          git -c protocol.version=2 fetch --no-tags --depth=1 origin "${GITHUB_REF}"
+          git checkout --detach FETCH_HEAD
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install ngspice and plotting dependency
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ngspice
+          python -m pip install --upgrade pip matplotlib
+      - name: Compile simulation and netlist-check scripts
+        run: |
+          python -m py_compile simulation/spice/run_spice.py simulation/spice/verify_netlist.py
+      - name: Verify KiCad-to-SPICE mapping
+        run: python simulation/spice/verify_netlist.py
+      - name: Run B2-J SPICE corner matrix
+        run: python simulation/spice/run_spice.py
+      - name: Verify result contract
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          p = Path("results/spice/summary.json")
+          d = json.loads(p.read_text())
+          assert d["status"] == "PASS", d
+          assert d["passed"] == d["total"] == 17, (d["passed"], d["total"])
+          assert all(x["pass"] for x in d["checks"])
+          print(f"SPICE matrix passed: {d['passed']}/{d['total']}")
+          PY
+      - name: Upload raw transient data, plots and report
+        uses: actions/upload-artifact@v4
+        with:
+          name: aegismem-b2j-spice-results
+          path: results/spice/
+          if-no-files-found: error

@@ -1,0 +1,21 @@
+* AegisMem B2-J shared 2 MHz SPI edge envelope.
+* W25Q16RV and MB85RS64T input capacitance max: 6 pF each; firmware selects STM32 low-speed GPIO mode.
+* 3 pF trace capacitance, swept 5-50 nH trace inductance and 20-80 ohm MCU output
+* resistance are engineering assumptions pending extracted routing/parasitics.
+.param RDRV=@RDRV@ LTRACE=@LTRACE@
+V_SCK MCU_SCK 0 PULSE(0 3.3 1u 25n 25n 250n 500n)
+R_SCK_DRV MCU_SCK SCK_D {RDRV}
+R_SCK_TRACE SCK_D SCK_L 0.5
+L_SCK_TRACE SCK_L SCK_PIN {LTRACE}
+C_SCK_NOR SCK_PIN 0 6p
+C_SCK_FRAM SCK_PIN 0 6p
+C_SCK_TRACE SCK_PIN 0 3p
+V_MOSI MCU_MOSI 0 PULSE(0 3.3 1.125u 25n 25n 250n 500n)
+R_MOSI_DRV MCU_MOSI MOSI_D {RDRV}
+R_MOSI_TRACE MOSI_D MOSI_L 0.5
+L_MOSI_TRACE MOSI_L MOSI_PIN {LTRACE}
+C_MOSI_NOR MOSI_PIN 0 6p
+C_MOSI_FRAM MOSI_PIN 0 6p
+C_MOSI_TRACE MOSI_PIN 0 3p
+.tran 1n 5u 0 1n
+.end

@@ -41,24 +41,38 @@ The model reports (a) a known-load subtotal, (b) completeness of the datasheet p
 
 ### 3.1 Correct hardware boundary
 
-The current KiCad Rev B2-J design is a carrier for a NUCLEO-L432KC. Its 3.3 V rail budget is not the complete-node input budget. Complete-node power must include the NUCLEO board, ST-LINK/debug circuitry, onboard regulator/conversion losses, carrier and any connected external loads. Measure at the official external input connector used by the challenge requirement. If the requirement's input boundary is not specified in the challenge rules, record that ambiguity and obtain confirmation before claiming compliance.
+The current KiCad Rev B2-J design is a carrier for a NUCLEO-L432KC. Its 3.3 V rail budget is not the complete-node input budget. For the bounded demonstrator configuration, define the complete-node boundary at NUCLEO CN1 USB VBUS/GND; this includes the NUCLEO board, ST-LINK/debug circuitry, onboard regulator/conversion losses and carrier. Confirm that the competition evaluator accepts this same input boundary. Any different external input or added load requires a new budget.
 
-### 3.2 Rev B2-J known-load subtotal
+### 3.2 Complete-node input envelope (conditional pass)
+
+A bounded operating configuration is now defined: power the NUCLEO-L432KC through USB CN1, keep SB1 OFF (the documented 300 mA profile), allow successful USB enumeration, attach only the AegisMem carrier, and leave J7 external loads disconnected.
+
+ST UM1956 Rev 6 §7.4.1/Table 4 states that the NUCLEO-32 plus its shield consumes no more than 300 mA in this USB profile. USB-IF's USB 2.0 VBUS ECN gives a 5.5 V maximum. Therefore the complete-node input envelope is:
+
+- 5.5 V × 0.300 A = 1.650 W
+- 2.000 W limit minus 1.650 W = **0.350 W margin**
+- 82.5% of the allowed power is consumed at the conservative envelope.
+
+This is a **conditional design-envelope PASS**, not a measurement or proof of a hard on-board current clamp. The 300 mA figure is the documented steady-state USB bus-current allocation after enumeration; if the load exceeds it, the host may reject/limit power and the target may fail to power. It is not a measured transient/inrush peak. The ST current limit includes the NUCLEO target, ST-LINK and attached shield, so it bounds the whole node at CN1 and includes regulator losses. Do not add the carrier-only subtotal again. The bound does not apply to VIN, external +5 V, +3V3, a USB charger without enumeration, a changed SB1 setting, any extra J7 load, or modified NUCLEO power circuitry. ST lists external +5 V up to 500 mA and VIN up to 800 mA; those supply modes are not shown to meet 2 W.
+
+The estimator reports design_envelope_status = PASS_CONDITIONAL and a 0.350 W margin while preserving physical_measurement_status = INCOMPLETE and pass_claim_permitted = false. This separation is deliberate: the manufacturer interface bound supports a conditional feasibility case, but measured complete-node power still requires bench data in all four modes.
+
+### 3.3 Rev B2-J known-load subtotal
 
 At a conservative 3.6 V carrier rail, the current evidence supports the following partial load subtotal:
 
 | Load | Peak current used | Basis |
 |---|---:|---|
 | STM32L432KC core baseline | 0.800 mA | 4 MHz, Range 2, 85 °C MAX; all peripherals disabled |
-| MB85RS64T | 0.100 mA | 1 MHz SCK MAX |
+| MB85RS64T | 0.800 mA | 10 MHz datasheet MAX; conservative upper envelope at the firmware's 2 MHz SCK |
 | W25Q16RV program/erase | 15.000 mA | Datasheet maximum for specified operation |
 | TPS3828 WDI input | 0.190 mA | WDI input-current maximum |
 | R2 WDI pull-down | 3.636 mA | 3.6 V / 990 ohm |
 | Two 1 kohm LED paths | 7.273 mA | Conservative resistor bound; LED Vf ignored |
 | Seven 10 kohm pull-ups | 2.545 mA | Conservative simultaneous-low bound |
-| **Known-load subtotal** | **29.545 mA** | **0.1064 W at 3.6 V** |
+| **Known-load subtotal** | **30.245 mA** | **0.1089 W at 3.6 V** |
 
-**This 0.1064 W is not total board power and is not a 2 W compliance result.** It is only the sum of currently quantifiable loads. In particular, it excludes unbounded MCU peripheral overhead, NOR read current at the firmware's 1 MHz clock, TPS3828 supply current in the actual driven-WDI condition, board leakage, NUCLEO/ST-LINK consumption, regulator loss and any external loads.
+**This 0.1089 W is not total board power and is not a 2 W compliance result.** It is only the sum of currently quantifiable loads. In particular, it excludes unbounded MCU peripheral overhead, NOR read current at the firmware's 2 MHz clock, TPS3828 supply current in the actual driven-WDI condition, board leakage, NUCLEO/ST-LINK consumption, regulator loss and any external loads.
 
 The WDI pull-down is 3.636 mA instantaneous at the maximum rail and minimum resistor tolerance. The healthy-loop 50% duty cycle is code-derived and nominal only. A stalled/faulted firmware state can hold the line at one level until the external watchdog resets the MCU, so 50% must not be used as the worst-case average.
 
@@ -66,7 +80,7 @@ The TPS3828 datasheet's 25 uA maximum supply-current condition explicitly has WD
 
 The STM32 0.8 mA figure is the 4 MHz, 85 °C maximum with peripherals disabled. The firmware enables SPI1, USART, SysTick and GPIO. Treating 0.8 mA as total MCU current would undercount.
 
-### 3.3 Physical measurement gate
+### 3.4 Physical measurement gate
 
 Use the empty, version-controlled template at `hardware/power_measurement_template.json`. Record four operating profiles at the complete-node input:
 - idle after boot and all external interfaces in their defined idle state;
@@ -89,8 +103,10 @@ python tools/engineering/power_budget.py \
 
 The template intentionally returns INCOMPLETE until genuine measurements are entered. Do not fill it with simulated, estimated or invented readings.
 
-### 3.4 Datasheet references
+### 3.5 Datasheet and power-interface references
 
+- ST UM1956 Rev 6 §7.4.1/Table 4 (USB-powered NUCLEO + shield 300 mA limit): https://www.st.com/resource/en/user_manual/dm00231744-stm32-nucleo32-boards-mb1180-stmicroelectronics.pdf
+- USB-IF USB 2.0 VBUS maximum-voltage ECN (5.5 V): https://www.usb.org/sites/default/files/USB20_32_BC12_Drop_Droop_1_4_1.pdf
 - ST STM32L432KC DS11451 Rev 4, Table 26: https://www.st.com/resource/en/datasheet/stm32l432kc.pdf
 - RAMXEED MB85RS64T DS501-00051-3v1-E: https://www.ramxeed.com/assets/images/products/datasheet/FeRAM/s3/MB85RS64T-DS3v1-E.pdf
 - Winbond W25Q16RV Revision J: https://mm.digikey.com/Volume0/opasdata/d220001/medias/docus/8919/W25Q16RV.pdf

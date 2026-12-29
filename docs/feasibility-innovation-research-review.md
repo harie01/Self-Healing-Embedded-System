@@ -1,7 +1,7 @@
 # AegisMem Feasibility and Innovation Research Review
 
 **Review date:** 2026-12-29
-**Validated software baseline:** `challenge` at `95398f8cd6ae58d1d94cf8134bf5b12b149525c97e5126edca411a402a27f650`
+**Prior software-evidence baseline:** `challenge` at `95398f8cd6ae58d1d94cf8134bf5b12b149525c97e5126edca411a402a27f650`
 **Purpose:** Strengthen the Round 1 feasibility and innovation case using manufacturer documentation, established memory-reliability methods, current research, system-level failure analysis, manufacturing constraints and India deployment realities.
 
 > **Evidence rule:** This is a design/research review, not a qualification report. It does not certify the PCB, prove physical recovery, establish a safety integrity level, or turn simulated outcomes into field reliability data. Features marked **proposed** are not claimed as implemented.
@@ -684,3 +684,89 @@ These are build and static-analysis figures. They do not replace physical runtim
 **Engineering verdict:** software architecture and CI are substantially more mature, with repeatable host evidence and a reproducible current-source M2 baseline. The design is still a prototype candidate, not a hardware-validated or manufacturing-released product. The strongest innovation claim remains the bounded integration of verified-source relocation, persistent recovery intent, quorum repair, wear-aware spare policy and task-criticality-aware fail-safe behaviour. Do not claim faster recovery, superior success rate to dual bank, independent TMR, safety certification or field reliability.
 
 **Additional firmware finding — watchdog progress gate:** The software policy now snapshots the persistent logical recovery map around each engine tick and permits WDI on `AEGIS_ERR_RECOVERY_PENDING` only when meaningful map state advances. Sequence/CRC-only churn is rejected. Host tests cover valid transitions and stuck-pending rejection; target integration tests are being extended to the same API. This is not an all-critical-tasks-healthy proof and does not validate the assembled supervisor timing. The physical TPS3828 WDI/RESET waveform, timeout tolerance and worst-case recovery-cycle margin remain open hardware gates. See [watchdog progress-gate audit](audit/watchdog-progress-gate-2026-12-29.md).
+
+## 28. Current B2-J circuit-level feasibility update � 2026-12-29
+
+**Current GitHub source baseline:** challenge at c2eb2df575ccff80391d7296ada9d77b1b6bc2fe2d5b4830dad702284ee88d2f.
+**Working tree:** changes described in this section are local and uncommitted in the separate working copy D:\Development\AegisMem-Spice. The original local checkout was not modified. No commit or push was made.
+
+### Circuit simulation result
+
+The new simulation/spice/ testbench runs through the ngspice shared library bundled with KiCad 10.0. The KiCad-to-SPICE verifier checks eight component values, nine net memberships, the B2-J revision, and the firmware's 2 MHz SPI/low-speed GPIO profile before running. The current matrix reports 17/17 model checks passed.
+
+| Test group | Result | Interpretation |
+|---|---:|---|
+| 3V3 source resistance | 4/4 corners | Minimum rail 3.1967 V at the 5 ohm assumed source-resistance corner; above the 3.00 V maximum TPS3828 falling threshold |
+| Supervisor threshold/reset | 5/5 corners | 2.86/2.93/3.00 V threshold sweep; 120.2/200.3/300.0 ms release-delay corners |
+| WDI bias | 1/1 | 1 kOhm yields 0.190 V; 10 kOhm yields 1.900 V, between the guaranteed low and high thresholds |
+| Watchdog timing envelope | 3/3 | Abstract timer crosses 0.9/1.6/2.5 s; 500 ms falling-edge servicing keeps the healthy timer below all three |
+| SPI edge/loading | 3/3 | 2 MHz; 20/40/80 ohm driver and 50/20/5 nH trace corners all remain within the chosen -0.30 to 3.60 V pin envelope and the stricter FRAM 0.2/0.8 VDD input thresholds |
+| MISO contention negative test | 1/1 | Deliberately overlapping both chip selects produces 33.0 mA in the illustrative 50 ohm-per-driver model; firmware must enforce chip-select mutual exclusion |
+
+The rail result uses three 100 nF capacitors, a 5 mA assumed background load, a 15 mA NOR program/erase pulse, a 0.8 mA FRAM current envelope and a provisional 25 uA supervisor VDD placeholder. The TPS3828's 25 uA supply-current maximum is specified with WDI/MR/outputs unconnected; it is not a guaranteed bound for the populated driven-WDI condition. The model and report state this limitation.
+
+### Firmware adjustment from the circuit review
+
+The firmware previously selected high GPIO speed (OSPEEDR=10) on PA5/PA6/PA7 despite the 2 MHz SPI1 clock. The local revision now selects low GPIO speed (OSPEEDR=00) for those pins in both board profiles. ST DS11451 Rev 4 Table 59 specifies low-speed I/O up to 5 MHz at 50 pF and up to 25 ns rise/fall at 50 pF. The 2 MHz bus is within that specification. The SPICE test uses a 25 ns edge envelope.
+
+This is a datasheet-supported firmware configuration improvement. It is not a measured physical waveform. The change still needs target build/CI review and oscilloscope verification at both memory pins.
+
+### Power-budget correction
+
+The firmware SPI profile is 2 MHz, not the 1 MHz stated in older timing notes. The MB85RS64T current entry is now 0.8 mA maximum at 10 MHz, used as a conservative upper envelope for the 2 MHz bus. The updated known-load peak subtotal is 30.244547 mA, or 0.10888 W at 3.6 V.
+
+The power review now has a **conditional complete-node design-envelope PASS** for one explicit operating mode: NUCLEO-L432KC powered through USB CN1, SB1 OFF, successful enumeration, AegisMem as the only shield and no J7 external loads. ST UM1956 Rev 6 §7.4.1/Table 4 limits the NUCLEO-32 plus shield to 300 mA in this profile; USB-IF permits VBUS up to 5.5 V. The conservative complete-node input envelope is therefore 1.650 W, leaving 0.350 W below the 2.000 W requirement. This includes the NUCLEO target, ST-LINK, onboard conversion losses and AegisMem carrier; the carrier subtotal must not be added a second time.
+
+This is not a measured pass. The estimator now reports design_envelope_status = PASS_CONDITIONAL, but retains physical_measurement_status = INCOMPLETE and pass_claim_permitted = false until calibrated complete-node average/peak measurements exist for idle, nominal, recovery and worst-case modes. The envelope is invalid for VIN, external +5 V/+3V3, USB charger without enumeration, changed SB1, extra external loads or modified NUCLEO power circuitry. The project must state USB CN1/SB1 OFF/no-extra-load as its bounded demonstration configuration. MCU peripheral current, NOR 2 MHz read current, TPS3828 driven-WDI supply current and carrier leakage remain unknown at the component-model level, but they do not invalidate the external USB interface ceiling while the documented configuration is respected.
+
+### Innovation and feasibility conclusion
+
+The strongest innovation claim remains the system-level integration of evidence-based fault classification, verified recovery-source selection, durable transaction intent, write/readback/verify relocation, cold-boot transaction reconstruction and health-gated watchdog policy. ECC, CRC, journaling, spare-block remapping, watchdogs and fault injection are established methods; the project should not claim to have invented them.
+
+Technical feasibility is credible for a bounded demonstrator: the selected parts are COTS, the data geometry is understood, the 2 MHz SPI profile is below both memory devices' maximum interface rates, the journal fits in the 8 KiB FeRAM, and software/virtual-device/circuit models can be run reproducibly.
+
+Product feasibility is not established. Remaining gates include physical assembly, real regulator/source-impedance characterization, oscilloscope SPI measurements, reset/WDI timing, full recovery-cycle timing against the 0.9 s minimum watchdog timeout, real NOR/FeRAM power-cut tests, complete-node power measurement and common-mode fault handling. The three logical journal replicas still share one FRAM die; the NOR active/backup/Golden Core regions share one NOR die; MCU, power and SPI remain common cut sets.
+
+### Reproduction and artifact location
+
+Run:
+
+~~~powershell
+python simulation\spice\verify_netlist.py
+python simulation\spice\run_spice.py
+python scripts\run_all_tests.py --with-kicad --with-spice
+~~~
+
+Raw data, summary, plots and report are under results/spice/. The new .github/workflows/spice-validation.yml installs ngspice on Ubuntu, runs the same matrix and uploads the result artifact. That workflow has been authored locally but has not run on GitHub because these changes have not been pushed.
+
+**Evidence boundary:** 17/17 means the specified behavioural SPICE test cases met their scripted checks. It does not mean the physical carrier passed, that the assumed parasitics match the PCB, or that AegisMem is manufacturing-ready.
+
+### Component sourcing gate
+
+The exact Winbond W25Q16RVCNJM ordering code is listed by DigiKey as an active 16-Mbit, 8-SOP SPI NOR part, but the distributor listing reports it as not normally stocked and a 32-week manufacturer lead time. Winbond's product notice identifies W25Q16RV as the replacement family for W25Q16JV. RAMXEED's official product list includes the exact MB85RS64TPNF-G-AME2 industrial 64-Kbit FeRAM, rated for 10 MHz SPI and -40 to +85 C. This confirms the part selections are real order codes, but it does not prove immediate stock. Before fabrication, obtain written supplier confirmation, verify the delivered top-mark/JEDEC ID and keep any alternate package/part under an explicit engineering change.
+
+### Firmware compilation evidence for the GPIO-speed change
+
+The modified system_stm32l432.c compiled to an ARM Cortex-M4 Thumb object using the locally installed Clang cross-target with -ffreestanding, C99, -Wall, -Wextra, -Werror, -Wshadow and -Wconversion. The full GNU Arm Embedded link was not rerun because arm-none-eabi-gcc is not installed on this PC. Host firmware-driver tests and the full repository test runner passed; retain the existing ARM-target CI build as the final linked-image gate.
+
+
+## 29. Complete-node power design envelope — 2026-12-29
+
+The power estimator and Rev B2-J manifest now include an explicit external-input envelope, rather than relying solely on the carrier 3.3 V subtotal.
+
+- **Power entry:** NUCLEO-L432KC CN1 USB VBUS/GND.
+- **Nucleo configuration:** SB1 OFF (300 mA profile), successful enumeration.
+- **Attached load:** NUCLEO-L432KC plus AegisMem carrier only; J7 external loads disconnected.
+- **Manufacturer limit:** ST UM1956 Rev 6 §7.4.1/Table 4 states the NUCLEO-32 board and shield are limited to 300 mA in this mode.
+- **Voltage ceiling:** USB-IF USB 2.0 VBUS ECN maximum 5.5 V.
+- **Calculated input envelope:** 5.5 V × 0.300 A = **1.650 W**.
+- **Margin to 2 W:** **0.350 W**, or 17.5% of the limit.
+- **Estimator status:** PASS_CONDITIONAL for the design envelope; physical complete-node compliance remains INCOMPLETE.
+
+This is a manufacturer-interface-limit argument, not a measured result. The 300 mA value applies to the complete NUCLEO board and shield, so it includes the target MCU, ST-LINK, regulator losses and AegisMem carrier. The 0.1089 W carrier-only subtotal is diagnostic and must not be added to the 1.650 W complete-node envelope. External VIN, external +5 V, +3V3, USB charger without enumeration, changed SB1 state, added loads or modified board power paths are outside the conditional pass.
+
+References:
+- ST UM1956 Rev 6, §7.4.1/Table 4: https://www.st.com/resource/en/user_manual/dm00231744-stm32-nucleo32-boards-mb1180-stmicroelectronics.pdf
+- USB-IF USB 2.0 VBUS maximum-voltage ECN: https://www.usb.org/sites/default/files/USB20_32_BC12_Drop_Droop_1_4_1.pdf
+
+Physical validation still requires a calibrated power analyzer at CN1 and captures for idle, nominal, recovery and worst-case modes, including uncertainty and peak-current bandwidth. Until those readings exist, pass_claim_permitted remains false.
