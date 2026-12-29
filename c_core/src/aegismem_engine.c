@@ -902,7 +902,7 @@ aegis_err_t aegis_engine_tick(aegis_engine_t *eng, aegis_telemetry_pkt_t *out_pk
         aegis_err_t backup_err = read_verified_task_backup(eng, t, verified_backup);
         if (backup_err != AEGIS_OK) {
             eng->last_fault_type = FAULT_STORAGE_INTEGRITY;
-            ledger_append(eng, t, task->active_block, eng->last_fault_type, 0U,
+            ledger_append(eng, t, task->active_block, AEGIS_EVENT_BACKUP_INVALID, 0U,
                           AEGIS_CONFIDENCE_OBSERVED);
             ledger_set_latest_outcome(eng, AEGIS_FAULT_OUTCOME_FAILED, 0U);
             aegis_err_t handled = handle_unrecoverable_task(eng, t, backup_err);
@@ -924,7 +924,11 @@ aegis_err_t aegis_engine_tick(aegis_engine_t *eng, aegis_telemetry_pkt_t *out_pk
             evidence = (uint8_t)(evidence | AEGIS_EVIDENCE_PERSISTED_SUSPECT);
             confidence = AEGIS_CONFIDENCE_CORROBORATED;
         }
-        ledger_append(eng, t, task->active_block, eng->last_fault_type, evidence, confidence);
+        uint8_t diagnostic_fault_type = transient_corrected
+            ? AEGIS_EVENT_CORRECTABLE_SINGLE_BIT
+            : ((active_state == BLOCK_SUSPECT) ? AEGIS_EVENT_SUSPECT_RECOVERY_RESUMED
+                                               : AEGIS_EVENT_STORAGE_INTEGRITY);
+        ledger_append(eng, t, task->active_block, diagnostic_fault_type, evidence, confidence);
         if (transient_corrected) {
             /* SECDED corrected the read and the independent CRC agreed. Do not
              * label this a permanent defect; persist a SUSPECT quarantine first. */

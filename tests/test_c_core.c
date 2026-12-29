@@ -982,7 +982,7 @@ static void test_fault_ledger_records_correlated_recovery(void) {
     ASSERT_TRUE(aegis_engine_tick(&eng, &pkt) == AEGIS_ERR_RECOVERY_PENDING, "bounded recovery");
     const aegis_fault_event_t *event=aegis_engine_fault_event_get(&eng, 0U);
     ASSERT_TRUE(event != NULL, "event accessible");
-    ASSERT_TRUE(event->fault_type == FAULT_TRANSIENT_SINGLE_SEU, "fault type retained");
+    ASSERT_TRUE(event->fault_type == AEGIS_EVENT_CORRECTABLE_SINGLE_BIT, "fault type retained");
     ASSERT_TRUE(event->confidence == AEGIS_CONFIDENCE_CORROBORATED, "ECC and CRC corroborated");
     ASSERT_TRUE((event->evidence & AEGIS_EVIDENCE_BACKUP_VERIFIED) != 0U, "backup evidence retained");
     ASSERT_TRUE(event->outcome == AEGIS_FAULT_OUTCOME_RECOVERED, "successful relocation closes event");
