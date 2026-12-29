@@ -1,68 +1,127 @@
-﻿# AegisMem System Architecture
+# AegisMem System Architecture — Rev B2-J / Journal v3
 
-## Purpose
+**Current implementation reference:** `challenge` branch. The current carrier is Rev B2-J and the persistent journal wire format is v3. Earlier Rev A / v2 descriptions are historical and must not be used to assemble or provision the current prototype.
 
-AegisMem is a fault-aware embedded storage controller demonstrator. It monitors persistent storage, detects selected data-integrity faults, records recovery metadata, and attempts a controlled recovery path. The first physical implementation uses a commercial development board and external memory/supervisor parts; a custom PCB is not required to validate the core concept.
+## Purpose and scope
 
-## System block diagram
+AegisMem is a fault-aware embedded storage controller demonstrator. It detects selected persistent-data integrity failures, validates a recovery source, records recovery intent, quarantines a suspect logical block, relocates recoverable data to a tested spare, verifies the new copy, and enters a defined degraded or fail-closed state when recovery cannot be justified.
 
-~~~mermaid
-flowchart LR
-    HOST["PC / serial console"] <-->|USB virtual COM| STLINK["Onboard ST-LINK"]
-    STLINK <-->|SWD + VCP| MCU["STM32L432KC<br/>NUCLEO-L432KC"]
-    MCU <-->|SPI1 + separate CS| NOR["SPI NOR<br/>W25Q16RVCNJM (W25Q16RV family)"]
-    MCU <-->|SPI1 + separate CS| FRAM["SPI FRAM<br/>MB85RS64T"]
-    MCU -->|WDI heartbeat after healthy cycle| WD["TPS3828-33<br/>external watchdog"]
-    WD -->|open-drain RESET#| NRST["MCU NRST"]
-    NRST --> MCU
-    PWR["USB / regulated 3.3 V"] --> MCU
-    PWR --> NOR
-    PWR --> FRAM
-    PWR --> WD
-~~~
+It is a firmware-managed external-storage prototype. It does not repair memory cells, repair arbitrary internal MCU flash, authenticate hostile writers, or establish safety certification.
 
-## Firmware control flow
+## Current hardware configuration
 
-~~~mermaid
-flowchart TD
-    BOOT["Reset / startup"] --> INIT["Initialize clocks, GPIO, SPI and UART"]
-    INIT --> PROBE["Probe NOR JEDEC ID and FRAM RDID"]
-    PROBE --> LOAD["Load persistent journal and mapping"]
-    LOAD --> VERIFY["Verify Golden reference and storage metadata"]
-    VERIFY --> HEALTH{"Healthy state?"}
-    HEALTH -->|Yes| SERVICE["Run one complete health cycle"]
-    SERVICE --> KICK["Toggle external WDI"]
-    KICK --> WAIT["Bounded delay / next cycle"]
-    WAIT --> HEALTH
-    HEALTH -->|No| RECOVER["Diagnose, quarantine, restore or relocate"]
-    RECOVER --> CHECK{"Recovery verified?"}
-    CHECK -->|Yes| SERVICE
-    CHECK -->|No| NO_KICK["Do not service WDI"]
-    NO_KICK --> RESET["External watchdog asserts RESET#"]
-    RESET --> BOOT
-~~~
+| Function | Current design |
+|---|---|
+| MCU | STM32L432KC on NUCLEO-L432KC |
+| External NOR | Winbond W25Q16RVCNJM, W25Q16RV family, 16 Mbit / 2 MiB |
+| Journal | RAMXEED MB85RS64T, 64 Kbit / 8 KiB SPI FeRAM |
+| Supervisor | TI TPS3828-33DBVR, active-low open-drain RESET |
+| Carrier | KiCad Rev B2-J, 2-layer, 62.1 × 48.1 mm |
+| Initial clocks | 4 MHz MSI SYSCLK; 1 MHz SPI1 |
+| Firmware | Portable C99 recovery engine plus STM32L432 target adapter |
 
-The watchdog is serviced only after a successful complete health cycle. Driver polling loops do not refresh it. The worst-case healthy-cycle execution time must be measured on the physical target and shown to fit safely within the supervisor's timeout.
+The NUCLEO supplies the MCU, ST-LINK/debug interface and USB virtual COM. The carrier adds external NOR, FRAM and reset/watchdog supervision. Confirm the exact NUCLEO board revision, solder bridges, component order codes and connector mating before assembly.
 
-The persistent journal uses format v2: six 192-byte FRAM slots (960 bytes total) store the recovery map and 16 saturating 16-bit erase-intent counters. Spare selection uses the persisted counters on both host and physical backends. Before a runtime NOR erase, the engine commits the updated counter and recovery map to a 2-of-3 journal quorum. A power cut after that commit but before the erase can over-count one erase intent; this conservative bias is intentional. Journal v2 is not in-place compatible with v1, so existing media require factory re-provisioning in this prototype.
+## Data and recovery path
 
-## Physical prototype wiring summary
+```text
+Application data
+    |
+    v
+C99 recovery engine
+    |-- SECDED / CRC integrity checks
+    |-- recovery-source verification
+    |-- fault classification and spare validation
+    |-- durable journal intent
+    |-- quarantine -> erase -> program -> readback verify
+    |-- mapping commit -> degraded / fail-closed policy
+    |
+    +---- Host/model storage backend
+    |
+    +---- STM32 physical storage adapter
+              |-- SPI NOR (W25Q16RV)
+              +-- SPI FRAM (MB85RS64T)
+```
 
-| Signal | Nucleo | Device |
+The NOR and FRAM share the MCU, SPI bus, carrier PCB and power domain. They are separate devices, but they are **not independent failure domains**. Three logical journal replicas on one FRAM die do not protect against complete FRAM, MCU, SPI-bus, PCB or common-power failure.
+
+## Journal v3 — current persistent format
+
+The current serialized journal is **192 bytes per slot**, encoded explicitly in fixed-endian fields; firmware does not persist a compiler-dependent C struct image.
+
+- Three logical replicas, each with two alternating slots: six slots total.
+- Six slots consume 1,152 bytes of the 8,192-byte MB85RS64T (14.06%).
+- The journal stores the recovery map, generation/sequence metadata, integrity fields and 16 saturating 32-bit erase-intent counters.
+- Journal commits require a 2-of-3 replica quorum. Each replica alternates between its two slots.
+- The commit marker is validated during decode; a torn/incomplete record is not accepted as committed.
+- NOR erase intent is persisted before an erase that may start. A power cut after the journal commit but before the NOR erase can conservatively over-count one erase intent; the policy must not under-count an erase that may have started.
+- The allocator refuses a spare/reclaimed sector at or above the configured 100,000-cycle minimum-endurance threshold for the selected W25Q16RV profile.
+- Journal v1/v2 media are not migrated in place by this prototype. Provisioning must be treated as destructive and explicitly controlled; a deployed product needs a transactional migration procedure.
+
+This is a logical redundancy scheme, not independent physical TMR. The FRAM is one physical component and one common failure domain.
+
+## Transactional relocation
+
+A recovery transaction is designed around durable, verifiable state transitions:
+
+1. Verify the source/recovery copy before destructive work.
+2. Commit quarantine/recovery intent to the journal quorum.
+3. Select and reserve a spare using persisted wear counters.
+4. Commit erase intent before NOR erase.
+5. Erase and program using page-aware NOR operations.
+6. Read back and verify the destination.
+7. Commit the new mapping.
+8. Retire/release the old mapping only after the new mapping is durable.
+
+The exact implementation and error propagation are defined in `c_core/src/aegismem_engine.c`, `c_core/src/aegismem_journal.c` and the physical storage adapter. Host fault injection and virtual SPI tests exercise software interruption points; they do not reproduce analog supply collapse or silicon-internal flash behaviour.
+
+## Watchdog policy
+
+The TPS3828 watchdog is edge-triggered by a falling transition on WDI. The firmware keeps WDI inactive during early startup and services it only after a successful health cycle. Driver polling loops, delays and UART routines must not independently refresh the watchdog. Recovery is deliberately bounded so a bad spare candidate does not cause an unbounded blocking retry loop in one health cycle.
+
+TI lists a **1.6-second nominal** watchdog timeout for TPS3828 and a 200-ms reset delay. Do not treat the nominal value as a guaranteed minimum. The acceptance budget must use the minimum timing limit and conditions in the exact TI datasheet revision and must be measured on the assembled target. The TPS3828 WDI high-impedance behaviour and external pull-down arrangement must match the schematic and bring-up guide.
+
+The watchdog is a reset supervisor, not a memory-fault detector or independent recovery controller.
+
+## Current firmware control flow
+
+```text
+Reset
+  -> clocks / GPIO / SPI / UART init
+  -> probe NOR JEDEC ID and FRAM RDID
+  -> load and validate journal
+  -> verify Golden Core integrity anchor
+  -> execute one bounded health/recovery cycle
+       -> successful cycle: service WDI
+       -> recovery pending: preserve durable state; continue next cycle
+       -> unsafe / invalid state: do not service WDI; fail closed
+  -> repeat
+```
+
+The 80-byte Golden Core is an integrity anchor, not an executable bootloader or an independent recovery processor. It does not provide a second physical MCU or a separate power domain.
+
+## Board interface summary
+
+| Signal | NUCLEO-L432KC | Device |
 |---|---|---|
-| SPI SCK / MISO / MOSI | PA5 / PA6 / PA7 | Shared NOR and FRAM bus |
+| SPI SCK / MISO / MOSI | PA5 / PA6 / PA7 | Shared NOR + FRAM |
 | NOR CS# | PA4 | W25Q16RVCNJM |
 | FRAM CS# | PB0 | MB85RS64T |
 | Watchdog WDI | PB1 | TPS3828 pin 4 |
-| Reset | NRST | TPS3828 pin 1, open-drain |
-| UART | PA2 / PA15 via ST-LINK | USB VCP |
+| RESET# | NRST | TPS3828 pin 1, open-drain |
+| UART | ST-LINK VCP | USB serial diagnostics |
 
-Use the dedicated wiring guide for bridge states, pin numbers, pull-ups, power sequencing, and first-boot steps: [NUCLEO-L432KC prototype guide](nucleo-l432kc-prototype.md).
+See `docs/nucleo-l432kc-prototype.md`, `docs/hardware-bring-up-guide.md` and `hardware/kicad/aegismem-nucleo-carrier-rev-b2j/` for the revision-specific wiring and CAD source.
 
-## Boundaries and non-claims
+## Evidence boundaries and non-claims
 
-- The NOR and FRAM are separate external devices; neither is built into the Nucleo board. They share the MCU, SPI bus, PCB and supply, so they are not independent failure domains. Logical journal replicas on one FRAM die do not provide protection against complete FRAM, bus, MCU or common-power failure.
-- The TPS3828 is an independent reset/watchdog supervisor, not a storage-health detector.
-- The firmware's host simulations are models, not electrical simulation or proof of silicon behavior.
-- The current carrier is Rev B2-J (2-layer, 62.1 × 48.1 mm) and remains subject to independent DFM and electrical sign-off.
-- Physical recovery, reset timing, power-cut tolerance, endurance, power consumption, watchdog margin and reliability remain unverified until real hardware tests are captured. The lowest-rated external component limits the system temperature range; the current TPS3828-33 and MB85RS64T combination is rated to +85°C.
+- C99 unit tests and sanitizer runs are host execution.
+- Python campaign results are software simulation.
+- Model-driven SPI tests are virtual HIL against software device models.
+- ARM ELF/linker/stack checks are cross-build and static analysis, not target execution.
+- KiCad ERC/DRC and release-manifest checks are CAD/static artifact checks, not physical assembly validation.
+- Physical NOR/FRAM communication, power-cut recovery, brownout behaviour, reset timing, watchdog margin, power consumption, runtime stack watermark, thermal/environmental performance, EMI/ESD and endurance have **not** been measured on an assembled board.
+- The <=2 W requirement remains an unmeasured design target; do not present a datasheet-based estimate as measured power.
+- The current TPS3828 and MB85RS64T constrain the external-component temperature intersection to -40°C to +85°C; the selected NOR is specified to +105°C.
+- The board and software are an engineering demonstrator, not a production-qualified or safety-certified product.
+
