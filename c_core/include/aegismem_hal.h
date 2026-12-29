@@ -6,7 +6,8 @@
 
 /* Target-profile timing estimates (microseconds), not measured silicon timings.
  * NUCLEO-L432KC firmware currently uses 4 MHz MSI and 1 MHz SPI1.
- * NOR values separate typical and datasheet-maximum internal operation times.
+ * NOR values separate typical and datasheet-maximum internal operation times. The host NOR simulator
+ * initialises payload, ECC and CRC storage to the physical erased state (all 1s), not zero-filled RAM.
  * Recalibrate from logic-analyzer and GPIO timing captures before reliability claims.
  */
 #define AEGIS_TIMING_TARGET_SYSCLK_HZ       4000000U

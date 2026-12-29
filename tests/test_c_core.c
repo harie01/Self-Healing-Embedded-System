@@ -1168,6 +1168,7 @@ static void test_fault_ledger_records_correlated_recovery(void) {
 
 int main(void) {
     printf("=== AegisMem C99 Core Test Suite ===\n");
+    RUN_TEST(test_simulator_nor_starts_in_erased_state);
     RUN_TEST(test_crc32c_known_vector);
     RUN_TEST(test_hamming7264_all_single_bit_flips);
     RUN_TEST(test_hamming7264_double_bit_detection);
