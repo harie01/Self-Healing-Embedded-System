@@ -177,6 +177,16 @@ static aegis_err_t write_and_verify_block(aegis_engine_t *eng, uint8_t block_id,
             return journal_err; /* Never erase unless the intent has a durable quorum. */
         }
         eng->metrics.journal_commits++;
+
+        /* Verify the durable erase-intent through the normal 2-of-3 quorum
+         * decoder. Never mutate NOR unless this exact map is recoverable. */
+        aegis_fault_map_t committed_map;
+        aegis_err_t quorum_err = aegis_journal_load_storage(&eng->storage, &committed_map, NULL);
+        if (quorum_err != AEGIS_OK ||
+            committed_map.seq_num != eng->map.seq_num ||
+            aegis_journal_compute_crc(&committed_map) != aegis_journal_compute_crc(&eng->map)) {
+            return AEGIS_ERR_JOURNAL_CORRUPT;
+        }
     }
 
     aegis_err_t err = eng->storage.ops->erase_block(eng->storage.ctx, block_id);
@@ -845,6 +855,10 @@ aegis_err_t aegis_engine_tick(aegis_engine_t *eng, aegis_telemetry_pkt_t *out_pk
         uint64_t verified_backup[AEGIS_BLOCK_WORDS];
         aegis_err_t backup_err = read_verified_task_backup(eng, t, verified_backup);
         if (backup_err != AEGIS_OK) {
+            eng->last_fault_type = FAULT_STORAGE_INTEGRITY;
+            ledger_append(eng, t, task->active_block, eng->last_fault_type, 0U,
+                          AEGIS_CONFIDENCE_OBSERVED);
+            ledger_set_latest_outcome(eng, AEGIS_FAULT_OUTCOME_FAILED, 0U);
             aegis_err_t handled = handle_unrecoverable_task(eng, t, backup_err);
             if (handled != AEGIS_OK) {
                 return handled;
@@ -903,6 +917,7 @@ aegis_err_t aegis_engine_tick(aegis_engine_t *eng, aegis_telemetry_pkt_t *out_pk
             break; /* one spare candidate per watchdog window */
         }
         if (rel_err == AEGIS_ERR_NO_SPARE) {
+            ledger_set_latest_outcome(eng, AEGIS_FAULT_OUTCOME_FAILED, 0U);
             tick_err = rel_err;
             break; /* return to main loop before another task can consume watchdog time */
         }
