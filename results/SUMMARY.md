@@ -1,16 +1,16 @@
 # AegisMem — Experimental Results Summary (Simulated)
 
-> **Auto-generated from the compiled C99 reference engine** (libaegismem.dll) via experiments/run_experiments.py on 2026-12-28 04:16 UTC.
+> **Auto-generated from the compiled C99 reference engine** (libaegismem.dll) via experiments/run_experiments.py on 2026-12-29 01:23 UTC.
 > **Evidence boundary:** These are host-model simulations and model-derived storage sizes. They are not MCU timing, physical power, measured endurance or hardware reliability results. The watchdog and dual-bank curves are simplified software baselines, not measurements of commercial products.
 
 ## 1. Static Footprint & Bandwidth (Exact sizeof from Compiled C99 Binary)
 
 | Metric | Exact Measured Value | Notes |
 | :--- | :--- | :--- |
-| Host engine structure size | **20136 bytes** | Simulator build only; not MCU RAM usage |
-| Host fault-map structure size | **112 bytes** | In-memory map; not serialized FRAM record size |
-| Host-model journal slots | **672 bytes** | Six in-memory structures in the host model |
-| Target FRAM journal wire format | **768 bytes** | Six 128-byte records; **9.38%** of 8-KiB FRAM |
+| Host engine structure size | **20584 bytes** | Simulator build only; not MCU RAM usage |
+| Host fault-map structure size | **176 bytes** | In-memory map; not serialized FRAM record size |
+| Host-model journal slots | **1056 bytes** | Six in-memory structures in the host model |
+| Target FRAM journal wire format | **1152 bytes** | Six 192-byte records; **14.06%** of 8-KiB FRAM |
 | Compact binary telemetry packet | **20 bytes** | Includes 4-byte CRC32C; target design limit is 32 bytes |
 | Target heap policy | **0 bytes allocated** | ELF checker rejects heap allocation and POSIX syscall symbols |
 
@@ -24,7 +24,7 @@
 | 5 | 38.0% | 74.0% | **85.0%** | 92.6% | 0.0% |
 | 8 | 16.0% | 50.0% | **71.0%** | 86.6% | 0.0% |
 | 10 | 7.0% | 26.0% | **49.0%** | 77.1% | 0.0% |
-| 12 | 0.0% | 9.0% | **19.0%** | 65.6% | 4.0% |
+| 12 | 0.0% | 9.0% | **19.0%** | 65.6% | 0.0% |
 
 ![Survival vs Faults](plots/survival_vs_faults.png)
 
@@ -32,11 +32,11 @@
 
 | Fault Class | Samples | Mean Detection (ms) | Mean Recovery (ms) | Max Recovery (ms) |
 | :--- | :---: | :---: | :---: | :---: |
-| Single-bit SEU (SECDED) | 50 | 0.269 | 48.460 | 48.460 |
-| Multi-bit Transient SEU | 50 | 0.208 | 48.460 | 48.460 |
-| 1-Block Permanent Stuck-At | 50 | 0.242 | 48.460 | 48.460 |
-| Permanent + 2 Bad Spares | 50 | 0.242 | 142.140 | 142.140 |
-| Exhaustion -> Golden Core | 30 | 0.182 | 0.000 | 0.000 |
+| Single-bit SEU (SECDED) | 50 | 2.489 | 89.260 | 89.260 |
+| Multi-bit Transient SEU | 50 | 2.428 | 89.260 | 89.260 |
+| 1-Block Permanent Stuck-At | 50 | 2.462 | 89.260 | 89.260 |
+| Permanent + 2 Bad Spares | 50 | 2.462 | 235.920 | 235.920 |
+| Exhaustion -> Golden Core | 30 | 2.402 | 0.000 | 0.000 |
 
 ![Recovery Latency](plots/recovery_latency_dist.png)
 

@@ -31,7 +31,7 @@ num_permanent_faults,mode_id,architecture,trials,survival_rate_pct,mean_uptime_p
 10,2,AegisMem (Ours),100,49.0,77.13,0,2.4,0.64,0.0
 11,0,Standard Watchdog,100,7.0,42.19,25.57,0,0,0.0
 11,1,Static Dual-Bank A/B,100,17.0,63.0,13.94,1.83,0,0.0
-11,2,AegisMem (Ours),100,43.0,76.38,0,2.39,0.8,4.0
+11,2,AegisMem (Ours),100,43.0,76.38,0,2.39,0.8,0.0
 12,0,Standard Watchdog,100,0.0,40.41,30.29,0,0,0.0
 12,1,Static Dual-Bank A/B,100,9.0,58.76,18.56,1.83,0,0.0
-12,2,AegisMem (Ours),100,19.0,65.59,0,2.37,0.81,4.0
+12,2,AegisMem (Ours),100,19.0,65.59,0,2.37,0.81,0.0
