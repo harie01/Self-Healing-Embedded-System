@@ -175,7 +175,7 @@ def main():
     summary = summarize(rows)
     for s in summary:
         print(f"k={s['faults_k']:2d} {s['architecture']:13s} survival={s['survival_pct']:6.2f}% "
-              f"explicit_fc={s['explicit_fail_closed_pct']:6.2f}% crash={s['fail_closed_pct']:6.2f}% "
+              f"explicit_fc={s['explicit_fail_closed_pct']:6.2f}% crash={s['telemetry_lost_pct']:6.2f}% "
               f"golden_fb={s['flagged_golden_fallback_pct']:6.2f}% silent={s['silent_corruption']} "
               f"reloc={s['mean_relocations']}")
     import hashlib, json, os, platform

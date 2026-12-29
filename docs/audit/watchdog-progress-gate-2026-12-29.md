@@ -41,7 +41,7 @@ The gate does not claim that a fail-closed application task is healthy. It prese
 
 ## Hardware timing constraint
 
-TI specifies that TPS3828 WDI is triggered by a negative transition and that timeout occurs if no valid edge arrives within the device timeout. The product page lists a nominal 1.6 s watchdog interval. The firmware's 250 ms loop delay is not itself a worst-case bound: SPI timeouts, NOR erase/program maxima, UART blocking, interrupt latency, clock tolerance and supervisor tolerance must be measured together on the assembled board. No physical WDI/RESET timing claim is made here.
+TI specifies that TPS3828 WDI is triggered by a negative transition and that timeout occurs if no valid edge arrives within the device timeout. The Rev O datasheet specifies a 0.9 s minimum, 1.6 s nominal and 2.5 s maximum timeout (not a fixed 1.6 s). The firmware's 250 ms loop delay is not itself a worst-case bound: SPI timeouts, NOR erase/program maxima, UART blocking, interrupt latency, clock tolerance and supervisor tolerance must be measured together on the assembled board. No physical WDI/RESET timing claim is made here.
 
 References:
 - TI TPS382x datasheet Rev O: https://www.ti.com/lit/ds/symlink/tps3828.pdf
