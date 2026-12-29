@@ -29,6 +29,10 @@ int main(void) {
     uint8_t fram_id[4] = { 0U, 0U, 0U, 0U };
     bool nor_ok;
     bool fram_ok;
+    hw_status_t nor_init_rc;
+    hw_status_t fram_init_rc;
+    hw_status_t nor_id_rc = HW_ERR_BUS;
+    hw_status_t fram_id_rc = HW_ERR_BUS;
     bool env_ok;
     bool engine_ok = false;
     bool golden_ok;
@@ -40,16 +44,22 @@ int main(void) {
     /* Keep MCU PB1 Hi-Z during startup; external 1k WDI pulldown keeps TPS3828 active. */
     aegis_watchdog_init(&wd, &hw, BOARD_PIN_WDI_PORT, BOARD_PIN_WDI_BIT, false);
 
-    (void)w25q16_init(&nor, &hw, BOARD_PIN_NOR_CS_PORT, BOARD_PIN_NOR_CS_BIT);
-    (void)mb85rs64v_init(&fram, &hw, BOARD_PIN_FRAM_CS_PORT, BOARD_PIN_FRAM_CS_BIT);
+    nor_init_rc = w25q16_init(&nor, &hw, BOARD_PIN_NOR_CS_PORT, BOARD_PIN_NOR_CS_BIT);
+    fram_init_rc = mb85rs64v_init(&fram, &hw, BOARD_PIN_FRAM_CS_PORT, BOARD_PIN_FRAM_CS_BIT);
     aegis_phys_hal_init(&phal, &nor, &fram);
     aegis_phys_hal_bind_storage(&phal, &storage);
 
-    (void)w25q16_read_jedec_id(&nor, nor_id);
-    (void)mb85rs64v_read_id(&fram, fram_id);
+    if (nor_init_rc == HW_OK) {
+        nor_id_rc = w25q16_read_jedec_id(&nor, nor_id);
+    }
+    if (fram_init_rc == HW_OK) {
+        fram_id_rc = mb85rs64v_read_id(&fram, fram_id);
+    }
 
-    nor_ok = w25q16_is_approved_jedec_id(nor_id);
-    fram_ok = mb85rs64v_is_supported_id(fram_id);
+    nor_ok = (nor_init_rc == HW_OK) && (nor_id_rc == HW_OK) &&
+             w25q16_is_approved_jedec_id(nor_id);
+    fram_ok = (fram_init_rc == HW_OK) && (fram_id_rc == HW_OK) &&
+              mb85rs64v_is_supported_id(fram_id);
     golden_ok = aegis_golden_core_header_valid() && aegis_golden_core_verify_crc();
 
     /* Package G: never fabricate 3300 mV or 0 C when ADC is unsupported */
