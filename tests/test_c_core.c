@@ -228,7 +228,7 @@ static void test_secretly_dead_spare_rejected_safely(void) {
     ASSERT_TRUE(aegis_hal_inject_stuck_at(&eng.hal, 11U, 0U, 0xFF00ULL, 0ULL) == AEGIS_OK, "bad spare 11");
     ASSERT_TRUE(aegis_hal_inject_stuck_at(&eng.hal, 1U, 2U, 0xFFULL, 0ULL) == AEGIS_OK, "kill active 1");
 
-    ASSERT_TRUE(aegis_engine_tick(&eng, &pkt) == AEGIS_OK, "tick");
+    ASSERT_TRUE(tick_until_quiescent(&eng, &pkt) == AEGIS_OK, "tick");
     ASSERT_TRUE(eng.metrics.relocations_failed_bad_spare >= 3U, "expected >=3 bad spares rejected");
     ASSERT_TRUE(eng.map.block_state[9] == BLOCK_DEAD && eng.map.block_state[10] == BLOCK_DEAD && eng.map.block_state[11] == BLOCK_DEAD,
                 "bad spares must be blacklisted");
@@ -579,10 +579,17 @@ static aegis_err_t exhaust_spares_and_fault_critical(aegis_engine_t *eng, aegis_
     for (uint8_t b = 9U; b < AEGIS_NUM_BLOCKS; ++b) {
         (void)aegis_hal_inject_stuck_at(hal, b, 0U, 0xFFFFULL, 0ULL);
     }
+    aegis_err_t rc = AEGIS_OK;
     (void)aegis_hal_inject_stuck_at(hal, eng->map.tasks[0].active_block, 0U, 0xFFFFULL, 0ULL);
-    (void)aegis_engine_tick(eng, pkt);
+    rc = tick_until_quiescent(eng, pkt);
+    if (rc == AEGIS_ERR_NO_SPARE) {
+        return rc;
+    }
     (void)aegis_hal_inject_stuck_at(hal, eng->map.tasks[1].active_block, 0U, 0xFFFFULL, 0ULL);
-    (void)aegis_engine_tick(eng, pkt);
+    rc = tick_until_quiescent(eng, pkt);
+    if (rc == AEGIS_ERR_NO_SPARE) {
+        return rc;
+    }
     (void)aegis_hal_inject_stuck_at(hal, eng->map.tasks[0].active_block, 0U, 0xFFFFULL, 0ULL);
     return tick_until_quiescent(eng, pkt);
 }
@@ -864,8 +871,13 @@ static void test_boot_time_exhaustion_is_explicit_and_not_fatal(void) {
     ASSERT_TRUE(aegis_hal_inject_stuck_at(&nvm, critical_active, 0U, 0xFFFFULL, 0ULL) == AEGIS_OK, "kill critical");
 
     /* Fault discovered at boot with no spare left: explicit NO_SPARE, not a fatal boot error. */
-    ASSERT_TRUE(aegis_engine_cold_boot(&second, AEGIS_MODE_AEGISMEM, &nvm) == AEGIS_ERR_NO_SPARE,
-                "boot-time exhaustion must report NO_SPARE explicitly");
+    aegis_err_t boot_rc = aegis_engine_cold_boot(&second, AEGIS_MODE_AEGISMEM, &nvm);
+    ASSERT_TRUE(boot_rc == AEGIS_ERR_RECOVERY_PENDING || boot_rc == AEGIS_ERR_NO_SPARE,
+                "boot must enter watchdog-safe recovery or explicit fail-closed state");
+    if (boot_rc == AEGIS_ERR_RECOVERY_PENDING) {
+        ASSERT_TRUE(tick_until_quiescent(&second, &pkt) == AEGIS_ERR_NO_SPARE,
+                    "bounded main-loop recovery must eventually report NO_SPARE");
+    }
     ASSERT_TRUE(second.map.tasks[0].mode == TASK_FAILED_CLOSED, "critical task must fail closed at boot");
     ASSERT_TRUE(second.map.sys_state == SYS_FAIL_CLOSED, "boot must expose the fail-closed state");
     ASSERT_TRUE(second.map.tasks[1].mode != TASK_NORMAL,
