@@ -277,7 +277,7 @@ static bool slot_bytes_are_blank(const uint8_t wire[AEGIS_JOURNAL_WIRE_BYTES]) {
     return true;
 }
 
-static void read_replica(const aegis_storage_t *storage, uint8_t replica,
+static __attribute__((noinline)) void read_replica(const aegis_storage_t *storage, uint8_t replica,
                          journal_replica_t *out, bool *any_valid) {
     aegis_fault_map_t records[AEGIS_JOURNAL_SLOTS_PER_REPLICA];
     bool valid[AEGIS_JOURNAL_SLOTS_PER_REPLICA] = { false, false };

@@ -39,8 +39,8 @@ power interruption on the STM32/FRAM/NOR hardware.
 Strict C99 flags: -std=c99 -O2 -Wall -Wextra -Werror -pedantic -Wshadow -Wconversion.
 
 - C99 core suite: 40 passed, 0 failed.
-- Repeated journal commit matrix: all 9 combinations of two cuts across the three replica-write
-  boundaries pass; a later commit succeeds and the quorum remains readable.
+- Repeated journal commit matrix: all 9 combinations of first/second commit countdown positions 1–3
+  pass, including cuts during quorum repair; a later commit succeeds and the quorum remains readable.
 - Data-safe relocation campaign: 16 initial persistent-operation boundaries, 131 boot-recovery
   interruptions, 147 cases. It checks journal quorum, source preservation before publication,
   exact post-reboot payload equality with the trusted backup, stored CRC, mapping invariants, and
