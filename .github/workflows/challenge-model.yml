@@ -52,7 +52,7 @@ jobs:
       - name: Exercise comparative M2 FFI harness (ABI smoke test)
         run: python experiments/run_m2_comparative.py --trials 2 --out "$RUNNER_TEMP/m2-abi-smoke"
 
-      - name: Verify archived M2 source-benchmark provenance
+      - name: Verify current-source M2 benchmark provenance
         run: python experiments/verify_m2_current_source.py
 
       - name: Exercise complete-health-cycle M2 FFI harness
