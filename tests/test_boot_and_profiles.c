@@ -33,7 +33,9 @@ static void test_device_profiles(void) {
     const uint8_t bad_id[4] = { 0xFFU, 0xFFU, 0xFFU, 0xFFU };
 
     const aegis_mem_profile_t *p = aegis_find_nor_profile_by_id(nor_iq);
-    CHECK(p && p->approved_for_default && p->capacity_bytes == 2U * 1024U * 1024U, "W25Q16JV-IQ");
+    CHECK(p && p->approved_for_default && p->capacity_bytes == 2U * 1024U * 1024U &&
+          strcmp(p->mpn, "W25Q16RVCNJM") == 0 && p->t_pp_max_us == 2000U && p->t_se_max_ms == 240U,
+          "W25Q16RVCNJM profile and RV timing limits");
     p = aegis_find_nor_profile_by_id(nor_im);
     CHECK(p && !p->approved_for_default, "W25Q16JV-IM requires explicit reel approval");
     p = aegis_find_nor_profile_by_id(nor_32);

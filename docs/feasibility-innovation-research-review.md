@@ -490,3 +490,14 @@ The journal-v2 changes were validated by GitHub Actions run #91 at commit `eeed7
 The new regressions for pre-erase durable task shedding and persistent wear-aware spare selection both passed. The journal-v2 integration is now closed for the host/virtual-HIL scope.
 
 **Still open:** ARM runtime/factory images and stack analysis must be rebuilt after the map/journal structure change. Physical assembly, electrical measurements, real power-cut HIL, watchdog timing and environmental qualification remain unperformed. Software CI does not close these physical feasibility gates.
+
+
+## 21. Device-profile and timing consistency update
+
+The runtime device profile previously labelled JEDEC ID `EF 40 15` as `W25Q16JVSSIQ` and retained JV timing limits (3 ms page program / 400 ms sector erase), while the current Rev B2-J BOM names `W25Q16RVCNJM`. This was a genuine manufacturer-profile inconsistency.
+
+The profile now names the current BOM part and uses W25Q16RV Rev J limits: 2 ms maximum page program and 240 ms maximum 4-KiB sector erase. The target-integration profile test now asserts the exact profile MPN and both timing fields.
+
+**Important identity limitation:** JEDEC ID is a device-family identifier, not a complete orderable-part/lot/grade certificate. The profile's matching ID cannot independently prove the package suffix, temperature grade, automotive status or manufacturing lot. The exact MPN must remain controlled by the BOM, procurement records and receiving inspection. Winbond's exact product page lists W25Q16RVCNJM at 2.7–3.6 V, -40°C to +105°C, SOP-8 150 mil, with no built-in ECC, no automotive grade/status and no longevity date. Do not describe the part as automotive-qualified.
+
+The timing budget has also been recalculated for journal v2. A 160-byte FRAM journal record is written and read back; the lower-bound SPI transfer estimate is about 2.616 ms per replica at 1 MHz, or 7.848 ms for a three-replica commit. A normal relocation requires at least quarantine, erase-intent and mapping commits. Combined with the NOR sector-erase and page-program datasheet maxima, this creates a useful analytical budget, but not a measured watchdog-margin result. The complete health/recovery cycle still requires physical timing capture.

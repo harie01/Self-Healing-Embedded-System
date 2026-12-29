@@ -2,12 +2,12 @@
 
 static const aegis_mem_profile_t g_mem_profiles[] = {
     {
-        "Winbond", "W25Q16JVSSIQ", "active",
+        "Winbond", "W25Q16RVCNJM", "active",
         MEM_KIND_SPI_NOR, 2U * 1024U * 1024U, 256U, 4096U,
         133000000U, (1U << 0) | (1U << 3),
         3U, { 0xEFU, 0x40U, 0x15U, 0x00U },
-        3000U, 400U, 2700U, 3600U,
-        "min 100k P/E cycles (datasheet family spec)",
+        2000U, 240U, 2700U, 3600U,
+        "min 100k P/E cycles; exact MPN has no listed automotive grade/longevity commitment",
         true
     },
     {

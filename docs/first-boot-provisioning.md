@@ -49,7 +49,7 @@ Before using the Nucleo profile, verify SB2 and SB3 are ON for the ST-LINK VCP r
 ## Board procedure
 
 1. Confirm exact MCU, NOR and FRAM orderable part numbers and board revision.
-2. Use a current-limited bench supply set to regulated 3.3 V. Rev A J3 is an unkeyed 3.3-V input and has no reverse-polarity or transient protection. Never apply 5 V.
+2. Use the NUCLEO USB supply path for first bring-up unless the current Rev B2-J hardware README explicitly specifies another approved input. The external memory/supervisor interface is 3.3-V only; never apply 5 V. The old Rev A J3 warning applies only to the archived Rev A board.
 3. Connect SWD and UART. Keep a copy of the runtime image before provisioning.
 4. Flash the factory image over SWD. It temporarily unlocks the software guard for NOR block 0, provisions deterministic reference data and task/backup sectors, writes the journal, and then re-locks the software guard.
 5. Confirm the UART reports FACTORY PROVISION: PASS and all storage readbacks succeed. A successful host mock is not evidence of this physical step.
@@ -62,4 +62,5 @@ Before using the Nucleo profile, verify SB2 and SB3 are ON for the ST-LINK VCP r
 - The software lock on NOR block 0 is not hardware write protection. A raw programmer or other firmware can alter the sector.
 - The internal .golden_core region is currently an 80-byte integrity anchor. It is not a standalone recovery bootloader.
 - The runtime image does not automatically provision blank media.
+- Journal v2 is not backward-compatible with v1. Existing provisioned media require a controlled factory re-provisioning; no in-place migration is implemented.
 - No factory provisioning or runtime boot has been performed on physical hardware yet.
