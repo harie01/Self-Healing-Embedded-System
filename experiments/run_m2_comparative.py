@@ -1,11 +1,16 @@
 #!/usr/bin/env python3
 """M2 comparative fault campaign: watchdog_only vs dual_bank vs aegismem.
 
-Reconstructed from the archived Python 3.12 bytecode of the original harness
-(experiments/__pycache__/run_m2_comparative.cpython-312.pyc, 28 Dec 2026).
-The reconstruction is accepted only if it regenerates the archived datasets
-row for row (see experiments/verify_m2_reproduction.py and
-docs/benchmark-recovery.md).
+The legacy/default mode preserves the reconstructed historical harness semantics.
+Historical reproduction is a separate evidence question and is checked by
+experiments/verify_m2_reproduction.py against the historical binary and datasets.
+Do not treat a current-source run as restoration of missing historical artifacts.
+
+The --complete-health-cycle mode is the current-source campaign: it continues
+bounded health ticks while recovery is pending and records explicit fail-closed,
+hard-crash and silent-corruption outcomes separately. Its DLL, sources, CSVs,
+summaries and reports are archived under results/m2/current_source_2026-12-29/
+and verified by experiments/verify_m2_current_source.py.
 
 Evidence class: compiled host C-engine simulation. Latencies are model-derived,
 not MCU measurements. Do not quote these results as field reliability.
@@ -13,11 +18,10 @@ not MCU measurements. Do not quote these results as field reliability.
 Trial seeds: seed = base + scenario_index * 100000 + trial_index. The same seed
 is used for all three architectures of a trial, so comparisons are paired.
 
-Usage (after experiments/build_library.py):
-    python experiments/run_m2_comparative.py --trials 100 --seed 20261229
-    python experiments/run_m2_comparative.py --trials 50 --seed 20261228 --out results/m2/campaign_900
-"""
-from __future__ import annotations
+Usage:
+    python experiments/run_m2_comparative.py --complete-health-cycle --trials 100 --seed 20261229
+    python experiments/verify_m2_current_source.py --replay
+
 
 import argparse
 import csv
