@@ -7,6 +7,16 @@
 #include "aegismem_hal.h"
 #endif
 
+#define AEGIS_FAULT_LEDGER_CAPACITY 8U
+enum { AEGIS_EVIDENCE_ECC_CORRECTED=0x01U, AEGIS_EVIDENCE_BLOCK_CRC_MATCH=0x02U, AEGIS_EVIDENCE_TASK_CRC_MATCH=0x04U, AEGIS_EVIDENCE_BACKUP_VERIFIED=0x08U, AEGIS_EVIDENCE_REPLACEMENT_READBACK=0x10U, AEGIS_EVIDENCE_PERSISTED_SUSPECT=0x20U };
+typedef enum { AEGIS_CONFIDENCE_OBSERVED=1U, AEGIS_CONFIDENCE_CORROBORATED=2U } aegis_fault_confidence_t;
+typedef enum { AEGIS_FAULT_OUTCOME_PENDING=0U, AEGIS_FAULT_OUTCOME_RECOVERED=1U, AEGIS_FAULT_OUTCOME_FAILED=2U } aegis_fault_outcome_t;
+typedef struct {
+    uint32_t sequence;
+    uint64_t timestamp_us;
+    uint8_t fault_type, task_id, block_id, evidence, confidence, outcome;
+    uint16_t reserved;
+} aegis_fault_event_t;
 typedef struct {
     aegis_engine_mode_t mode;
     aegis_storage_t     storage; /* Backend-neutral storage interface (Package A) */
@@ -16,6 +26,10 @@ typedef struct {
     uint8_t             last_fault_type;
     uint16_t            telemetry_seq;
     uint32_t            golden_ref_crc;
+    aegis_fault_event_t fault_ledger[AEGIS_FAULT_LEDGER_CAPACITY];
+    uint32_t            fault_ledger_sequence;
+    uint8_t             fault_ledger_head;
+    uint8_t             fault_ledger_count;
 #ifndef AEGIS_TARGET_NO_SIM
     aegis_sim_hal_t     hal; /* Embedded storage for legacy host single-instance API only. */
     aegis_sim_hal_t    *hal_ref;
@@ -32,6 +46,8 @@ aegis_err_t aegis_engine_factory_init_storage(aegis_engine_t *eng, aegis_engine_
                                               const aegis_storage_t *storage);
 aegis_err_t aegis_engine_boot_recover(aegis_engine_t *eng);
 uint32_t aegis_engine_default_golden_crc(void);
+aegis_err_t aegis_engine_check_invariants(const aegis_engine_t *eng);
+const aegis_fault_event_t *aegis_engine_fault_event_get(const aegis_engine_t *eng, uint8_t newest_index);
 aegis_err_t aegis_engine_tick(aegis_engine_t *eng, aegis_telemetry_pkt_t *out_pkt);
 
 #ifndef AEGIS_TARGET_NO_SIM

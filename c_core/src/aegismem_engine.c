@@ -3,6 +3,62 @@
 #include "aegismem_journal.h"
 #include <string.h>
 
+
+static uint64_t storage_time_us(const aegis_engine_t *eng);
+static aegis_err_t verify_golden_block_storage(const aegis_storage_t *storage, uint32_t expected_crc);
+static void ledger_append(aegis_engine_t *eng, uint8_t task_id, uint8_t block_id, uint8_t fault_type, uint8_t evidence, uint8_t confidence) {
+    aegis_fault_event_t *event = &eng->fault_ledger[eng->fault_ledger_head];
+    memset(event, 0, sizeof(*event));
+    if (eng->fault_ledger_sequence < UINT32_MAX) eng->fault_ledger_sequence++;
+    event->sequence = eng->fault_ledger_sequence;
+    event->timestamp_us = storage_time_us(eng);
+    event->fault_type = fault_type; event->task_id = task_id; event->block_id = block_id;
+    event->evidence = evidence; event->confidence = confidence; event->outcome = AEGIS_FAULT_OUTCOME_PENDING;
+    eng->fault_ledger_head = (uint8_t)((eng->fault_ledger_head + 1U) % AEGIS_FAULT_LEDGER_CAPACITY);
+    if (eng->fault_ledger_count < AEGIS_FAULT_LEDGER_CAPACITY) eng->fault_ledger_count++;
+}
+static void ledger_set_latest_outcome(aegis_engine_t *eng, uint8_t outcome, uint8_t evidence) {
+    if (eng->fault_ledger_count == 0U) return;
+    uint8_t index = (uint8_t)((eng->fault_ledger_head + AEGIS_FAULT_LEDGER_CAPACITY - 1U) % AEGIS_FAULT_LEDGER_CAPACITY);
+    eng->fault_ledger[index].outcome = outcome;
+    eng->fault_ledger[index].evidence = (uint8_t)(eng->fault_ledger[index].evidence | evidence);
+}
+const aegis_fault_event_t *aegis_engine_fault_event_get(const aegis_engine_t *eng, uint8_t newest_index) {
+    if (eng == NULL || newest_index >= eng->fault_ledger_count || newest_index >= AEGIS_FAULT_LEDGER_CAPACITY) return NULL;
+    uint8_t index = (uint8_t)((eng->fault_ledger_head + AEGIS_FAULT_LEDGER_CAPACITY - 1U - newest_index) % AEGIS_FAULT_LEDGER_CAPACITY);
+    return &eng->fault_ledger[index];
+}
+/* Validate metadata ownership and re-read the immutable Golden Core before destructive NOR operations. */
+aegis_err_t aegis_engine_check_invariants(const aegis_engine_t *eng) {
+    if (eng == NULL || eng->storage.ops == NULL || eng->storage.ops->read_block == NULL) return AEGIS_ERR_INVALID_ARG;
+    const aegis_fault_map_t *map = &eng->map;
+    if (map->magic != AEGIS_FAULT_MAP_MAGIC || map->phase != 1U || map->sys_state > SYS_FAIL_CLOSED ||
+        map->block_state[AEGIS_GOLDEN_BLOCK_ID] != BLOCK_GOLDEN) return AEGIS_ERR_JOURNAL_CORRUPT;
+    for (uint8_t b=0U; b<AEGIS_NUM_BLOCKS; ++b) {
+        if (map->block_state[b] > BLOCK_GOLDEN || (b != AEGIS_GOLDEN_BLOCK_ID && map->block_state[b] == BLOCK_GOLDEN))
+            return AEGIS_ERR_JOURNAL_CORRUPT;
+    }
+    for (uint8_t t=0U; t<AEGIS_MAX_TASKS; ++t) {
+        const aegis_reloc_entry_t *task=&map->tasks[t];
+        if (task->task_id != t || task->priority < TASK_PRIO_CRITICAL || task->priority > TASK_PRIO_OPTIONAL ||
+            task->mode > TASK_FAILED_CLOSED || task->active_block >= AEGIS_NUM_BLOCKS || task->backup_block >= AEGIS_NUM_BLOCKS ||
+            task->active_block == AEGIS_GOLDEN_BLOCK_ID || task->backup_block == AEGIS_GOLDEN_BLOCK_ID ||
+            task->active_block == task->backup_block || map->block_state[task->backup_block] != BLOCK_HEALTHY)
+            return AEGIS_ERR_JOURNAL_CORRUPT;
+        for (uint8_t p=(uint8_t)(t+1U); p<AEGIS_MAX_TASKS; ++p) {
+            const aegis_reloc_entry_t *peer=&map->tasks[p];
+            if (task->backup_block == peer->backup_block) return AEGIS_ERR_JOURNAL_CORRUPT;
+            if (task->mode != TASK_SHED && peer->mode != TASK_SHED && task->active_block == peer->active_block)
+                return AEGIS_ERR_JOURNAL_CORRUPT;
+        }
+        if (task->mode != TASK_SHED) {
+            for (uint8_t owner=0U; owner<AEGIS_MAX_TASKS; ++owner)
+                if (task->active_block == map->tasks[owner].backup_block) return AEGIS_ERR_JOURNAL_CORRUPT;
+        }
+    }
+    return verify_golden_block_storage(&eng->storage, eng->golden_ref_crc);
+}
+
 static uint64_t storage_time_us(const aegis_engine_t *eng) {
     if (eng->storage.ops != NULL && eng->storage.ops->get_time_us != NULL) {
         return eng->storage.ops->get_time_us(eng->storage.ctx);
@@ -97,6 +153,11 @@ static aegis_err_t write_and_verify_block(aegis_engine_t *eng, uint8_t block_id,
     }
 
     encode_block_words(plain, encoded);
+
+    if (durable_erase_intent) {
+        aegis_err_t invariant_err = aegis_engine_check_invariants(eng);
+        if (invariant_err != AEGIS_OK) return invariant_err;
+    }
 
     /*
      * Count an erase intent before touching NOR. Runtime relocation persists this
@@ -793,6 +854,17 @@ aegis_err_t aegis_engine_tick(aegis_engine_t *eng, aegis_telemetry_pkt_t *out_pk
 
         eng->last_fault_type = (transient_corrected || active_state == BLOCK_SUSPECT)
                                    ? FAULT_TRANSIENT_SINGLE_SEU : FAULT_STORAGE_INTEGRITY;
+        uint8_t evidence = AEGIS_EVIDENCE_BACKUP_VERIFIED;
+        uint8_t confidence = AEGIS_CONFIDENCE_OBSERVED;
+        if (transient_corrected) {
+            evidence = (uint8_t)(evidence | AEGIS_EVIDENCE_ECC_CORRECTED |
+                                 AEGIS_EVIDENCE_BLOCK_CRC_MATCH | AEGIS_EVIDENCE_TASK_CRC_MATCH);
+            confidence = AEGIS_CONFIDENCE_CORROBORATED;
+        } else if (active_state == BLOCK_SUSPECT) {
+            evidence = (uint8_t)(evidence | AEGIS_EVIDENCE_PERSISTED_SUSPECT);
+            confidence = AEGIS_CONFIDENCE_CORROBORATED;
+        }
+        ledger_append(eng, t, task->active_block, eng->last_fault_type, evidence, confidence);
         if (transient_corrected) {
             /* SECDED corrected the read and the independent CRC agreed. Do not
              * label this a permanent defect; persist a SUSPECT quarantine first. */
@@ -835,7 +907,14 @@ aegis_err_t aegis_engine_tick(aegis_engine_t *eng, aegis_telemetry_pkt_t *out_pk
             break; /* return to main loop before another task can consume watchdog time */
         }
         if (rel_err != AEGIS_OK) {
+            if (rel_err != AEGIS_ERR_POWER_CUT && rel_err != AEGIS_ERR_RECOVERY_PENDING)
+                ledger_set_latest_outcome(eng, AEGIS_FAULT_OUTCOME_FAILED, 0U);
             return rel_err;
+        }
+        if (task->mode == TASK_SHED) {
+            ledger_set_latest_outcome(eng, AEGIS_FAULT_OUTCOME_FAILED, 0U);
+        } else {
+            ledger_set_latest_outcome(eng, AEGIS_FAULT_OUTCOME_RECOVERED, AEGIS_EVIDENCE_REPLACEMENT_READBACK);
         }
         if (task->mode == TASK_SHED) {
             tick_err = AEGIS_ERR_RECOVERY_PENDING;

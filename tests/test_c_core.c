@@ -963,6 +963,33 @@ static void test_cold_boot_resumes_suspect_scrub_after_power_cut(void) {
                 "telemetry remains available after interrupted scrub");
 }
 
+
+static void test_recovery_invariant_checker_rejects_mapping_aliases(void) {
+    aegis_engine_t eng;
+    ASSERT_TRUE(aegis_engine_init(&eng, AEGIS_MODE_AEGISMEM, 100000U) == AEGIS_OK, "init");
+    ASSERT_TRUE(aegis_engine_check_invariants(&eng) == AEGIS_OK, "factory map and Golden Core valid");
+    uint8_t old_backup=eng.map.tasks[1].backup_block;
+    eng.map.tasks[1].backup_block=eng.map.tasks[0].active_block;
+    ASSERT_TRUE(aegis_engine_check_invariants(&eng) == AEGIS_ERR_JOURNAL_CORRUPT, "active/backup alias rejected");
+    eng.map.tasks[1].backup_block=old_backup;
+    ASSERT_TRUE(aegis_engine_check_invariants(&eng) == AEGIS_OK, "restored map valid");
+}
+static void test_fault_ledger_records_correlated_recovery(void) {
+    aegis_engine_t eng; aegis_telemetry_pkt_t pkt;
+    ASSERT_TRUE(aegis_engine_init(&eng, AEGIS_MODE_AEGISMEM, 100000U) == AEGIS_OK, "init");
+    uint8_t source=eng.map.tasks[0].active_block;
+    ASSERT_TRUE(aegis_hal_inject_transient_flip(&eng.hal, source, 0U, 1ULL, 0U) == AEGIS_OK, "inject SEU");
+    ASSERT_TRUE(aegis_engine_tick(&eng, &pkt) == AEGIS_ERR_RECOVERY_PENDING, "bounded recovery");
+    const aegis_fault_event_t *event=aegis_engine_fault_event_get(&eng, 0U);
+    ASSERT_TRUE(event != NULL, "event accessible");
+    ASSERT_TRUE(event->fault_type == FAULT_TRANSIENT_SINGLE_SEU, "fault type retained");
+    ASSERT_TRUE(event->confidence == AEGIS_CONFIDENCE_CORROBORATED, "ECC and CRC corroborated");
+    ASSERT_TRUE((event->evidence & AEGIS_EVIDENCE_BACKUP_VERIFIED) != 0U, "backup evidence retained");
+    ASSERT_TRUE(event->outcome == AEGIS_FAULT_OUTCOME_RECOVERED, "successful relocation closes event");
+    ASSERT_TRUE((event->evidence & AEGIS_EVIDENCE_REPLACEMENT_READBACK) != 0U, "readback evidence retained");
+    ASSERT_TRUE(aegis_engine_fault_event_get(&eng, 1U) == NULL, "out-of-range history returns NULL");
+}
+
 int main(void) {
     printf("=== AegisMem C99 Core Test Suite ===\n");
     RUN_TEST(test_crc32c_known_vector);
@@ -1001,6 +1028,8 @@ int main(void) {
     RUN_TEST(test_boot_time_exhaustion_is_explicit_and_not_fatal);
     RUN_TEST(test_correctable_single_bit_is_suspect_not_permanent_failure);
     RUN_TEST(test_cold_boot_resumes_suspect_scrub_after_power_cut);
+    RUN_TEST(test_recovery_invariant_checker_rejects_mapping_aliases);
+    RUN_TEST(test_fault_ledger_records_correlated_recovery);
 
     printf("Summary: %d passed, %d failed\n", g_passed, g_failed);
     return (g_failed == 0) ? 0 : 1;
