@@ -10,7 +10,7 @@ type MeshPayload = {
 };
 type ImportPayload = { success: boolean; meshes?: MeshPayload[]; error?: { message?: string } };
 
-const CAD_HOME_DIRECTION = new THREE.Vector3(1.35, 1.05, 1.55).normalize();
+const CAD_HOME_DIRECTION = new THREE.Vector3(1.4, -1.5, 1.55).normalize();
 
 export default function PcbViewer({ stepUrl }: { stepUrl: string }) {
   const host = useRef<HTMLDivElement>(null);
@@ -35,7 +35,9 @@ export default function PcbViewer({ stepUrl }: { stepUrl: string }) {
     const scene = new THREE.Scene();
     scene.background = new THREE.Color("#171b1e");
     const camera = new THREE.PerspectiveCamera(34, Math.max(1, node.clientWidth) / Math.max(1, node.clientHeight), 0.1, 10000);
-    camera.position.set(145, 112, 166);
+    // KiCad STEP is Z-up. Keep its native coordinate system instead of treating Y as vertical.
+    camera.up.set(0, 0, 1);
+    camera.position.set(145, -112, 166);
 
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: "high-performance" });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
@@ -54,7 +56,7 @@ export default function PcbViewer({ stepUrl }: { stepUrl: string }) {
 
     scene.add(new THREE.HemisphereLight(0xeaf1f5, 0x34413d, 2.0));
     const key = new THREE.DirectionalLight(0xfff4df, 3.0);
-    key.position.set(100, 180, 120);
+    key.position.set(100, -130, 180);
     key.castShadow = true;
     key.shadow.mapSize.set(2048, 2048);
     key.shadow.camera.left = -180; key.shadow.camera.right = 180;
@@ -63,10 +65,10 @@ export default function PcbViewer({ stepUrl }: { stepUrl: string }) {
     key.shadow.normalBias = 0.025;
     scene.add(key);
     const fill = new THREE.DirectionalLight(0xd7e5f2, 1.45);
-    fill.position.set(-130, 75, -90);
+    fill.position.set(-130, 75, 115);
     scene.add(fill);
     const rim = new THREE.DirectionalLight(0xffffff, 0.85);
-    rim.position.set(20, 80, -150);
+    rim.position.set(20, 150, 125);
     scene.add(rim);
 
     const controls = new OrbitControls(camera, renderer.domElement);
@@ -80,15 +82,15 @@ export default function PcbViewer({ stepUrl }: { stepUrl: string }) {
     controls.maxDistance = 1800;
 
     const model = new THREE.Group();
-    model.name = "AegisMem Rev B2-J STEP assembly";
+    model.name = "AegisMem carrier assembly";
     scene.add(model);
 
     const ground = new THREE.Mesh(
       new THREE.PlaneGeometry(2000, 2000),
       new THREE.ShadowMaterial({ color: 0x080b0d, opacity: 0.28 })
     );
-    ground.rotation.x = -Math.PI / 2;
-    ground.position.y = -1;
+    // STEP board lies in XY with +Z as its top face.
+    ground.position.z = -1;
     ground.receiveShadow = true;
     scene.add(ground);
 
@@ -100,7 +102,8 @@ export default function PcbViewer({ stepUrl }: { stepUrl: string }) {
         material.opacity = 0.24;
       }
     });
-    grid.position.y = -0.98;
+    grid.rotation.x = Math.PI / 2;
+    grid.position.z = -0.98;
     scene.add(grid);
 
     const raycaster = new THREE.Raycaster();
@@ -124,8 +127,9 @@ export default function PcbViewer({ stepUrl }: { stepUrl: string }) {
       });
     };
 
-    const frameModel = (direction = CAD_HOME_DIRECTION) => {
+    const frameModel = (direction = CAD_HOME_DIRECTION, up = new THREE.Vector3(0, 0, 1)) => {
       const distance = modelRadius / Math.tan(THREE.MathUtils.degToRad(camera.fov * 0.5)) * 1.5;
+      camera.up.copy(up);
       camera.position.copy(modelCenter).addScaledVector(direction.clone().normalize(), distance);
       camera.near = Math.max(0.05, modelRadius / 1200);
       camera.far = Math.max(5000, distance * 12);
@@ -143,9 +147,9 @@ export default function PcbViewer({ stepUrl }: { stepUrl: string }) {
     };
     const changeView = (event: Event) => {
       const view = (event as CustomEvent<string>).detail;
-      if (view === "top") frameModel(new THREE.Vector3(0, 1, 0.001));
-      else if (view === "front") frameModel(new THREE.Vector3(0, 0.32, 1));
-      else if (view === "side") frameModel(new THREE.Vector3(1, 0.32, 0));
+      if (view === "top") frameModel(new THREE.Vector3(0, 0, 1), new THREE.Vector3(0, 1, 0));
+      else if (view === "front") frameModel(new THREE.Vector3(0, -1, 0.32));
+      else if (view === "side") frameModel(new THREE.Vector3(1, 0, 0.32));
       else home();
     };
 
@@ -238,9 +242,9 @@ export default function PcbViewer({ stepUrl }: { stepUrl: string }) {
       model.position.sub(modelCenter);
       modelCenter.set(0, 0, 0);
 
-      const floorY = -modelSize.y * 0.5 - Math.max(0.6, maxDimension * 0.008);
-      ground.position.y = floorY;
-      grid.position.y = floorY + 0.01;
+      const floorZ = -modelSize.z * 0.5 - Math.max(0.6, maxDimension * 0.008);
+      ground.position.z = floorZ;
+      grid.position.z = floorZ + 0.01;
       const groundScale = Math.max(500, maxDimension * 8);
       ground.scale.set(groundScale / 2000, 1, groundScale / 2000);
       grid.scale.setScalar(Math.max(1, maxDimension / 150));
@@ -249,7 +253,7 @@ export default function PcbViewer({ stepUrl }: { stepUrl: string }) {
       homePosition.copy(camera.position);
       homeTarget.copy(controls.target);
       setMeshCount(payload.meshes.length);
-      setStatus(`Loaded committed Rev B2-J STEP assembly · ${payload.meshes.length} CAD bodies · millimetres`);
+      setStatus(`Loaded AegisMem carrier STEP · ${payload.meshes.length} CAD bodies · native Z-up · millimetres`);
     };
 
     worker.onerror = () => setStatus("CAD import worker failed to initialise. Use the source STEP download.");
@@ -316,6 +320,6 @@ export default function PcbViewer({ stepUrl }: { stepUrl: string }) {
       <button onClick={() => view("home")}>Fit</button>
       <span>{meshCount ? `${meshCount} CAD bodies` : "STEP / OCCT"}</span>
     </div>
-    <div className="cad-caption">{selectedPart} · hover to highlight · click to select · drag to orbit · scroll to zoom</div>
+    <div className="cad-caption">{selectedPart} · Carrier-only assembly · J1/J2 are NUCLEO mating sockets; the NUCLEO module is not part of this STEP · hover to highlight · click to select · drag to orbit · scroll to zoom</div>
   </div>;
 }
