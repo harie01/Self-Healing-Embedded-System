@@ -12,7 +12,7 @@
  *   - Block 0 (Golden Core) is guarded against erase/program unless explicitly unlocked.
  *
  * Physical layout inside MB85RS64T (8 KiB):
- *   - 6 alternating journal slots x 160-byte fixed-endian wire records = 960 bytes
+ *   - 6 alternating journal slots x 192-byte fixed-endian wire records = 1,152 bytes
  *     at offsets 0x0000..0x02FF (no raw C struct casts).
  */
 
@@ -24,7 +24,7 @@
 #define PHYS_NOR_BASE_SECTOR         0U
 #define PHYS_NOR_SECTOR_STRIDE       1U
 #define PHYS_FRAM_JOURNAL_BASE_ADDR  0x0000U
-#define PHYS_FRAM_SLOT_STRIDE        AEGIS_JOURNAL_WIRE_BYTES /* 160 B */
+#define PHYS_FRAM_SLOT_STRIDE        AEGIS_JOURNAL_WIRE_BYTES /* 192 B */
 
 typedef struct {
     w25q16_t    *nor;

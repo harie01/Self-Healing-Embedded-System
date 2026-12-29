@@ -443,7 +443,7 @@ static void test_journal_wire_rejects_bad_version_and_marker(void) {
     wire[4] = AEGIS_JOURNAL_FORMAT_VERSION;
 
     /* The v2 commit marker occupies bytes 156..159; corrupt its first byte. */
-    wire[156] ^= 0xFFU;
+    wire[188] ^= 0xFFU;
     TEST_CHECK(aegis_journal_decode_wire(wire, &decoded) == AEGIS_ERR_JOURNAL_CORRUPT,
                "reject corrupted commit marker");
 }

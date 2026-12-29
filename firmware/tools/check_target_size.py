@@ -19,8 +19,8 @@ def run(command: list[str]) -> str:
 def main() -> int:
     parser = argparse.ArgumentParser(description="Measure target ABI structure sizes.")
     parser.add_argument("--toolchain-bin", type=Path, default=None)
-    parser.add_argument("--max-engine-bytes", type=int, default=256)
-    parser.add_argument("--max-map-bytes", type=int, default=128)
+    parser.add_argument("--max-engine-bytes", type=int, default=320)
+    parser.add_argument("--max-map-bytes", type=int, default=192)
     args = parser.parse_args()
 
     suffix = ".exe" if os.name == "nt" else ""
