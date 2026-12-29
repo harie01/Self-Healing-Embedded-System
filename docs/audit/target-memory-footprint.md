@@ -16,9 +16,9 @@ The checked-in ELF/map/stack measurements below were generated before the fault-
 
 ## Current journal-v2 sizes
 
-The current `aegis_fault_map_t` includes 16 saturating 16-bit erase-intent counters. Its expected C ABI size is 144 bytes (verify with the ARM target compiler before release). The target engine contains this map, so the prior 240-byte engine measurement is no longer valid; the expected size rises by at least 32 bytes, to approximately 272 bytes, subject to target ABI alignment and other source changes.
+The current `aegis_fault_map_t` includes 16 saturating 32-bit erase-intent counters. Its expected C ABI size is 176 bytes (verify with the ARM target compiler before release). The target engine contains this map, so the prior 240-byte engine measurement is no longer valid; the expected size rises by at least 64 bytes, to approximately 304 bytes, subject to target ABI alignment and other source changes.
 
-The journal wire record is 160 bytes. Six slots consume 960 bytes of the 8,192-byte MB85RS64T (11.72%). The experiment harness now obtains the journal wire footprint from the compiled C library rather than hard-coding the old 6 × 128-byte value.
+The journal wire record is 192 bytes. Six slots consume 1,152 bytes of the 8,192-byte MB85RS64T (14.06%). The experiment harness now obtains the journal wire footprint from the compiled C library rather than hard-coding the old 6 × 128-byte value.
 
 ## Required remeasurement
 

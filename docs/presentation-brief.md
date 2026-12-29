@@ -57,7 +57,7 @@ Use the actual order and explain the safety condition at each step:
 - Supervisor: TPS3828-33DBVR, nominal 1.6-s watchdog, -40°C to +85°C.
 - Component temperature intersection: -40°C to +85°C. This is not a board-level qualification.
 - Firmware timeouts: 20 ms page program and 600 ms sector erase. These are software timeout ceilings, not measured timings.
-- Journal v2: six 160-byte slots (960 bytes / 11.72% of FRAM) store the map plus 16 saturating 16-bit erase-intent counters.
+- Journal v2: six 192-byte slots (1,152 bytes / 11.72% of FRAM) store the map plus 16 saturating 16-bit erase-intent counters.
 - The allocator uses those persisted counters on the physical backend; it commits each runtime erase intent before issuing NOR erase. A reset between commit and erase may conservatively over-count by one.
 - Journal v2 is not in-place compatible with v1; existing media require factory re-provisioning. This is acceptable only for the unassembled prototype, not a deployed product upgrade.
 
@@ -92,7 +92,7 @@ Do not claim new ECC, silicon repair, independent triplication or zero data loss
 
 ### 10. Feasibility gates and next milestone
 - Current: software and CAD prototype evidence.
-- Pending: rerun ARM target/factory builds and stack analysis after journal v2; complete exact device-profile sign-off, physical assembly, power/current measurements, SPI waveform, watchdog timing, physical power-cut HIL and runtime stack watermark.
+- Pending: rerun ARM target/factory builds and stack analysis after journal v3; complete exact device-profile sign-off, physical assembly, power/current measurements, SPI waveform, watchdog timing, physical power-cut HIL and runtime stack watermark.
 - Next milestone: close the cold-boot/power-cut matrix and complete a controlled physical prototype bring-up.
 - Product qualification and safety certification are outside current evidence.
 

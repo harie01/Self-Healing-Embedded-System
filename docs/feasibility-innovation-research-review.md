@@ -271,7 +271,7 @@ The repository contains valuable engineering evidence, but several documents are
 |---|---|---|
 | Current README identifies Rev B2-J, W25Q16RVCNJM, MB85RS64T and TPS3828-33 | `README.md`, `hardware/kicad/aegismem-nucleo-carrier-rev-b2j/README.md` | Treat these as the current design references |
 | `docs/system-architecture.md` now names W25Q16RVCNJM, MB85RS64T, TPS3828-33 and Rev B2-J | Updated and aligned to current design | Preserve exact-MPN terminology in future edits |
-| `docs/presentation-brief.md` now describes Rev B2-J, journal v2 and current evidence boundaries | Updated; still provisional until organiser PPT template is applied | Do not treat it as the official submission deck |
+| `docs/presentation-brief.md` now describes Rev B2-J, journal v3 and current evidence boundaries | Updated; still provisional until organiser PPT template is applied | Do not treat it as the official submission deck |
 | `docs/target-timing-budget.md` now uses W25Q16RV Rev J timing limits; hardware measurements remain outstanding | Datasheet assumptions corrected; not physically measured | Re-run target timing measurements on assembled board |
 | README reports 32/32 C tests and 28/28 virtual SPI checks; verification matrix and validation plan now point to CI run #100 | Latest run #100 is authoritative for software tests; older ARM/CAD records remain separately dated | Keep test counts tied to the exact successful commit and refresh target stack evidence after journal v2 |
 | README says ARM target build was a prior recorded pass and not rerun in the latest audit; verification matrix reports ARM builds passed in a different checkpoint | Current files | State exact commit/date/toolchain for each build; rerun before submission if possible |
@@ -453,13 +453,13 @@ The first target-backend audit found that the allocator's optional `get_erase_co
 
 This has now been changed in the C engine:
 
-- `aegis_fault_map_t` carries 16 saturating 16-bit per-block erase-intent counters.
-- Journal wire format is now version 2, 160 bytes per slot. The six FRAM slots consume 960 bytes of the 8-KiB device (11.72%).
+- `aegis_fault_map_t` carries 16 saturating 32-bit per-block erase-intent counters.
+- Journal wire format is now version 3, 192 bytes per slot. The six FRAM slots consume 1,152 bytes of the 8-KiB device (14.06%).
 - The allocator reads the persisted counters from the fault map on both simulator and physical backends.
 - Factory provisioning counts the initial erase of each provisioned block in the map before the first journal commit.
 - Before each runtime relocation erase, the engine increments the candidate's counter and requires a successful journal quorum before issuing the NOR erase.
 - If power fails after the counter commit but before erase starts, the count may be one higher than the number of completed erase operations. This conservative over-count is intentional. It prevents a possibly-started erase from being lost from persistent wear history.
-- Counters saturate at 65,535; after saturation, candidates at the ceiling tie. This is a bounded balancing heuristic, not a remaining-life estimator or proof of physical wear state.
+- Counters saturate at 4,294,967,295. The allocator excludes free candidates at or above the selected W25Q16RV minimum 100,000 P/E-cycle limit. This is a conservative policy threshold, not a remaining-life estimator or proof of physical wear state.
 
 **Compatibility:** journal v2 is not backward-compatible with v1 records. Because the carrier has not been assembled or field-provisioned, the current prototype can require fresh factory provisioning. A future deployed product must add a transactional v1→v2 migration or a documented service re-provisioning flow before upgrades are permitted.
 
@@ -472,10 +472,10 @@ The first CI run on the v2 change compiled the strict C99 core, passed the Pytho
 The relocation power-cut test was also updated to cut after three quarantine-replica writes and three erase-intent-replica writes, at the NOR erase operation itself. This preserves coverage of a genuinely torn erase under the new transaction order.
 
 
-The follow-up CI run after updating the fixed commit-marker offset reached the C core suite and reported 31 passed / 1 failed. The single failure was a stale assertion in the cold-boot power-cut test: the injected stuck-at mask had been strengthened from 0xFF to all 64 bits, but the persistence assertion still expected the old 0xFF mask. The regression is being aligned to the injected fault value. The new persistent-wear selection test and the reclaimed-block pre-shed-commit test both passed in that run. Do not treat the journal-v2 integration as closed until the next full workflow succeeds.
+The follow-up CI run after updating the fixed commit-marker offset reached the C core suite and reported 31 passed / 1 failed. The single failure was a stale assertion in the cold-boot power-cut test: the injected stuck-at mask had been strengthened from 0xFF to all 64 bits, but the persistence assertion still expected the old 0xFF mask. The regression is being aligned to the injected fault value. The new persistent-wear selection test and the reclaimed-block pre-shed-commit test both passed in that run. Do not treat the journal-v3 integration as closed until the next full workflow succeeds.
 
 
-## 20. Journal v2 and final software verification record
+## 20. Journal v3 and final software verification record
 
 The journal-v2 changes were validated by GitHub Actions run #100 at commit `d1b99550e6807f9a25bbc6f7ad0c7efd431f65bdb8887da9b18d859ffcd36a44`:
 
@@ -500,7 +500,7 @@ The profile now names the current BOM part and uses W25Q16RV Rev J limits: 2 ms 
 
 **Important identity limitation:** JEDEC ID is a device-family identifier, not a complete orderable-part/lot/grade certificate. The profile's matching ID cannot independently prove the package suffix, temperature grade, automotive status or manufacturing lot. The exact MPN must remain controlled by the BOM, procurement records and receiving inspection. Winbond's exact product page lists W25Q16RVCNJM at 2.7–3.6 V, -40°C to +105°C, SOP-8 150 mil, with no built-in ECC, no automotive grade/status and no longevity date. Do not describe the part as automotive-qualified.
 
-The timing budget has also been recalculated for journal v2. A 160-byte FRAM journal record is written and read back; the lower-bound SPI transfer estimate is about 2.616 ms per replica at 1 MHz, or 7.848 ms for a three-replica commit. A normal relocation requires at least quarantine, erase-intent and mapping commits. Combined with the NOR sector-erase and page-program datasheet maxima, this creates a useful analytical budget, but not a measured watchdog-margin result. The complete health/recovery cycle still requires physical timing capture.
+The timing budget has also been recalculated for journal v2. A 192-byte FRAM journal record is written and read back; the lower-bound SPI transfer estimate is about 2.616 ms per replica at 1 MHz, or 7.848 ms for a three-replica commit. A normal relocation requires at least quarantine, erase-intent and mapping commits. Combined with the NOR sector-erase and page-program datasheet maxima, this creates a useful analytical budget, but not a measured watchdog-margin result. The complete health/recovery cycle still requires physical timing capture.
 
 
 ## 22. Follow-up audit: wear-accounting and evidence consistency
@@ -546,3 +546,24 @@ The W25Q16RV datasheet states minimum 100k P/E cycles; this is a component speci
 - IPC-A-610J contents: assembly acceptability is distinct from PCB fabrication and process requirements: https://www.ipc.org/TOC/IPC-A-610J_TOC.pdf
 - Government of India PIB, ECMS progress: https://www.pib.gov.in/FactsheetDetails.aspx?ModuleId=16&NoteId=151016&id=151016&lang=1&reg=5
 - Government of India PIB, Semicon 2.0: https://www.pib.gov.in/PressReleasePage.aspx?PRID=2284796&lang=1&reg=3
+
+
+## 23. Journal v3: align wear accounting with the NOR endurance specification
+
+The interim v2 counter saturated at 65,535, below the selected W25Q16RV datasheet's minimum 100,000 program/erase cycles. It would stop distinguishing wear before the component's specified minimum endurance boundary. The challenge branch now uses 32-bit persistent erase-intent counters and journal format v3.
+
+- Sixteen 32-bit counters are serialized in bytes 110–173.
+- Bytes 174–183 are reserved; CRC32C is at bytes 184–187; commit marker at bytes 188–191.
+- Each journal record is 192 bytes. Six FRAM slots consume 1,152 bytes (14.06%) of 8 KiB.
+- The allocator excludes any free or reclaimed candidate at or above the selected W25Q16RV minimum 100,000 P/E-cycle threshold.
+- A new regression reaches that threshold on all spare candidates and the reclaimable optional task block, injects a critical fault, and requires explicit fail-closed behaviour without another erase.
+
+These are **erase-intent counts**, not silicon telemetry. The count is durably incremented before erase, so power loss after the journal commit but before erase may conservatively over-count. It cannot measure latent retention loss, read disturb, or prove exact physical erase cycles.
+
+The v3 wire format is not backward-compatible with v1 or v2. Fresh provisioning is acceptable only for this unassembled prototype. Any deployed update requires a transactional migration and rollback plan.
+
+**Timing impact:** a 192-byte FRAM record plus readback requires 391 SPI bytes at 1 MHz (3.128 ms lower bound per replica, before GPIO/software overhead). Three replicas require at least 9.384 ms per journal commit. Three commits in a normal relocation require at least 28.152 ms of FRAM wire time, before NOR operations, ECC/CRC, polling and the main-loop delay. The 1.6-s watchdog is an analytical constraint only; physical timing is still required.
+
+**Target RAM impact:** the fault-map C structure is expected to be 176 bytes and the target engine approximately 304 bytes, based on the previous target baseline plus the larger map. Re-run the ARM target size probe, ELF/map build and stack analysis before quoting current MCU resource figures.
+
+**Sources:** Winbond W25Q16RV datasheet (minimum 100,000 P/E cycles): https://cdn.ozdisan.com/public/product/assets/W25Q16RV.pdf. RAMXEED MB85RS64T endurance/read accounting: https://www.ramxeed.com/assets/images/products/datasheet/FeRAM/s3/MB85RS64T-DS3v2-E.pdf and https://www.ramxeed.com/faq/.
