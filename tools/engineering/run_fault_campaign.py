@@ -19,6 +19,14 @@ def load():
  return lib
 def need(ok,msg):
  if not ok: raise AssertionError(msg)
+def two_set_bit_mask(lib, task_id=0):
+ for word in range(32):
+  value=lib.aegis_ffi_get_task_reference_word(task_id,word)
+  first=value & -value
+  remaining=value & (value-1)
+  second=remaining & -remaining
+  if first and second: return word, first | second
+ raise AssertionError("reference image has no word with two set bits")
 def run_campaign():
  l=load(); single={"cases":0,"passed":0,"failed":0}
  for word in range(32):
@@ -33,14 +41,12 @@ def run_campaign():
  need(l.aegis_ffi_inject_transient(src,0,3,0)==0,"double-bit inject failed"); rc=l.aegis_ffi_tick(); dst=l.aegis_ffi_get_task_active_block(0)
  need(rc==RECOVERY_PENDING and dst!=src and l.aegis_ffi_get_block_state(src)==DEAD and l.aegis_ffi_verify_task_block(0,dst)==1,"double-bit recovery failed")
  need(l.aegis_ffi_init(MODE,100000)==0,"stuck-at init failed"); src=l.aegis_ffi_get_task_active_block(0)
- ref=l.aegis_ffi_get_task_reference_word(0,0); mask=ref & -ref
- need(mask!=0,"reference vector has no set bit for stuck-at injection"); need(l.aegis_ffi_inject_stuck(src,0,mask,0)==0,"stuck-at inject failed"); rc=l.aegis_ffi_tick(); dst=l.aegis_ffi_get_task_active_block(0)
+ word,mask=two_set_bit_mask(l); need(l.aegis_ffi_inject_stuck(src,word,mask,0)==0,"stuck-at inject failed"); rc=l.aegis_ffi_tick(); dst=l.aegis_ffi_get_task_active_block(0)
  need(rc==RECOVERY_PENDING and dst!=src and l.aegis_ffi_get_block_state(src)==DEAD and l.aegis_ffi_verify_task_block(0,dst)==1,"stuck-at recovery failed")
  cuts=[]
  for n in range(7,13):
   need(l.aegis_ffi_init(MODE,100000)==0,"power-cut init failed"); src=l.aegis_ffi_get_task_active_block(0)
-  ref=l.aegis_ffi_get_task_reference_word(0,0); mask=ref & -ref
-  need(mask!=0,"reference vector has no set bit for power-cut injection"); need(l.aegis_ffi_inject_stuck(src,0,mask,0)==0,"power-cut fault injection failed"); l.aegis_ffi_arm_power_cut(n)
+  word,mask=two_set_bit_mask(l); need(l.aegis_ffi_inject_stuck(src,word,mask,0)==0,"power-cut fault injection failed"); l.aegis_ffi_arm_power_cut(n)
   first=l.aegis_ffi_tick(); boot=l.aegis_ffi_cold_boot(); tick=l.aegis_ffi_tick(); dst=l.aegis_ffi_get_task_active_block(0)
   ok=l.aegis_ffi_is_telemetry_alive()==1 and dst!=src and l.aegis_ffi_verify_task_block(0,dst)==1
   need(ok,f"power cut {n} failed first={first} boot={boot} tick={tick}")
