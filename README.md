@@ -1,4 +1,4 @@
-# AegisMem — Self-Healing Embedded Memory System
+# AegisMem
 
 **Embedded memory integrity, fault containment and recovery**
 
@@ -6,9 +6,9 @@ AegisMem is an embedded-systems prototype that detects corrupted persistent data
 
 It combines a portable C99 recovery engine, STM32L432KC firmware and storage drivers, a NUCLEO-L432KC carrier design in KiCad, reproducible fault campaigns and host-side virtual hardware tests.
 
-## Web engineering console
+## AegisMem web app
 
-A React + TypeScript + Vite project console is maintained in [web/](web/README.md). It includes a native browser STEP viewer for the current Rev B2-J assembly, project/evidence manifests, and separate hardware, simulation-evidence, validation and source views.
+The React + TypeScript + Vite web app is maintained in [web/](web/README.md). It includes a native browser STEP viewer for the current Rev B2-J assembly, project/evidence manifests, and separate hardware, simulation-evidence, validation and source views.
 
 For Vercel, connect this repository, set the production branch to `challenge`, and set **Root Directory** to `web`. Use `npm install`, `npm run build`, and `dist` as the output directory. The console has its own [GitHub Actions build](.github/workflows/web-console.yml). The browser simulator remains a feasibility harness; the console does not claim full interactive C-engine simulation or physical hardware validation.
 
