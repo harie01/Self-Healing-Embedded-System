@@ -35,6 +35,9 @@ jobs:
       - name: Install experiment dependency
         run: python -m pip install --upgrade pip matplotlib
 
+      - name: Verify AegisMem STEP connector models and board-surface placement
+        run: python hardware/kicad/aegismem-nucleo-carrier-rev-b2j/verify_step_assembly.py
+
       - name: Build strict C99 core and shared FFI library
         run: |
           ./build.sh
