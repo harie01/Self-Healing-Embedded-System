@@ -13,7 +13,7 @@ npm run build
 npm run preview
 ```
 
-The post-install script copies the browser-side OCCT STEP importer and its WebAssembly runtime into `public/vendor/occt-import-js`. The PCB viewer then parses the repository's actual Rev B2-J `assembly.step` in a browser worker and renders the resulting meshes with Three.js. The STEP file is not converted to a screenshot or replaced with a mock model.
+The post-install script copies the browser-side OCCT STEP importer and its WebAssembly runtime into `public/vendor/occt-import-js`. The PCB viewer parses the committed AegisMem carrier `assembly.step` in a browser worker and renders the actual CAD bodies with Three.js. B2-J remains revision metadata, not part of the product name. The STEP file is not converted to a screenshot or replaced with a mock model.
 
 ## Vercel configuration
 
