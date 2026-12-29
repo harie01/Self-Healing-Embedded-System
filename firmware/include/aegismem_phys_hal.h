@@ -2,16 +2,16 @@
 #define AEGIS_PHYS_HAL_H
 
 /*
- * Package A / D / E: Physical storage backend bridging W25Q16JV (SPI NOR) and
- * MB85RS64V (SPI FRAM) into the backend-neutral aegis_storage_t interface.
+ * Package A / D / E: Physical storage backend bridging W25Q16RVCNJM (W25Q16RV SPI NOR) and
+ * MB85RS64TPNF-G-AME2 (MB85RS64T SPI FRAM) into the backend-neutral aegis_storage_t interface.
  *
- * Physical layout inside W25Q16JV (2 MiB, 512 x 4 KiB sectors):
+ * Physical layout inside W25Q16RV (2 MiB, 512 x 4 KiB sectors):
  *   - Sector 0..15: 1 logical block per dedicated 4 KiB sector.
  *   - Record wire format: 292 bytes (256B data + 32B SECDED + 4B CRC32C) written
  *     across two consecutive 256-byte pages (256 B + 36 B).
  *   - Block 0 (Golden Core) is guarded against erase/program unless explicitly unlocked.
  *
- * Physical layout inside MB85RS64V (8 KiB):
+ * Physical layout inside MB85RS64T (8 KiB):
  *   - 6 alternating journal slots x 160-byte fixed-endian wire records = 960 bytes
  *     at offsets 0x0000..0x02FF (no raw C struct casts).
  */
