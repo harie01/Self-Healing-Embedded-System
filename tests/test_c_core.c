@@ -336,7 +336,7 @@ static void test_cold_boot_resumes_relocation_from_persistent_nvm(void) {
                 "cold boot must commit a replacement active block");
     ASSERT_TRUE(persistent_nvm.power_cut_countdown == -1 && persistent_nvm.power_cuts_triggered == 0U,
                 "cold boot must reset volatile HAL power-cut controls");
-    ASSERT_TRUE(persistent_nvm.blocks[failed_active].stuck0_data_mask[0] == 0xFFULL,
+    ASSERT_TRUE(persistent_nvm.blocks[failed_active].stuck0_data_mask[0] == 0xFFFFFFFFFFFFFFFFULL,
                 "persistent hardware fault state must survive cold boot");
     ASSERT_TRUE(second_boot.map.block_state[failed_active] == BLOCK_DEAD,
                 "failed active block must remain quarantined");

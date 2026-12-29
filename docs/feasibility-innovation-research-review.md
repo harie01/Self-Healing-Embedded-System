@@ -470,3 +470,6 @@ This has now been changed in the C engine:
 The first CI run on the v2 change compiled the strict C99 core, passed the Python regression suite, and passed the new C core tests. It then exposed a stale fixed-offset assertion in the firmware-driver test: the test still flipped byte 127 as the commit marker, although v2 moved the marker to bytes 156–159. The test has been updated to corrupt byte 159. A subsequent full CI run is required before this integration is marked closed.
 
 The relocation power-cut test was also updated to cut after three quarantine-replica writes and three erase-intent-replica writes, at the NOR erase operation itself. This preserves coverage of a genuinely torn erase under the new transaction order.
+
+
+The follow-up CI run after updating the fixed commit-marker offset reached the C core suite and reported 31 passed / 1 failed. The single failure was a stale assertion in the cold-boot power-cut test: the injected stuck-at mask had been strengthened from 0xFF to all 64 bits, but the persistence assertion still expected the old 0xFF mask. The regression is being aligned to the injected fault value. The new persistent-wear selection test and the reclaimed-block pre-shed-commit test both passed in that run. Do not treat the journal-v2 integration as closed until the next full workflow succeeds.

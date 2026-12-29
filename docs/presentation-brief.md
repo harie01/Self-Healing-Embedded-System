@@ -46,9 +46,10 @@ Use the actual order and explain the safety condition at each step:
 
 ### 5. Transaction safety improvement
 - A code review found that the critical spare-exhaustion path could reclaim a lower-priority task's active block before persisting the task-shed decision.
-- The engine now commits the shed decision before destructive reuse.
+- The engine commits the shed decision before destructive reuse.
 - A regression test injects power loss during that journal commit and checks that the old active data is not erased.
-- **Do not call this test passed until a non-cancelled CI run confirms it.**
+- A separate test checks that a least-worn spare is selected from persistent counters and that the count survives a fresh controller reconstruction.
+- The most recent CI run still exposed one stale simulator assertion after changing the injected stuck-at mask; the next full run must close it before export.
 
 ### 6. Hardware feasibility and exact constraints
 - NOR: W25Q16RV, 256-byte page, 4-KiB sector, tPP 0.25 ms typical / 2 ms max, tSE 30 ms typical / 240 ms max (datasheet Rev J).
@@ -56,6 +57,9 @@ Use the actual order and explain the safety condition at each step:
 - Supervisor: TPS3828-33DBVR, nominal 1.6-s watchdog, -40°C to +85°C.
 - Component temperature intersection: -40°C to +85°C. This is not a board-level qualification.
 - Firmware timeouts: 20 ms page program and 600 ms sector erase. These are software timeout ceilings, not measured timings.
+- Journal v2: six 160-byte slots (960 bytes / 11.72% of FRAM) store the map plus 16 saturating 16-bit erase-intent counters.
+- The allocator uses those persisted counters on the physical backend; it commits each runtime erase intent before issuing NOR erase. A reset between commit and erase may conservatively over-count by one.
+- Journal v2 is not in-place compatible with v1; existing media require factory re-provisioning. This is acceptable only for the unassembled prototype, not a deployed product upgrade.
 
 ### 7. Verification evidence
 Report the latest non-cancelled CI workflow and its exact commit. Keep evidence classes separate:
