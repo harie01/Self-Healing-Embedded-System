@@ -23,3 +23,15 @@
 *.map binary
 *.su binary
 *.o binary
+*.step binary
+.gitignore text eol=lf
+.gitattributes text eol=lf
+*.ps1 text eol=lf
+*.txt text eol=lf
+*.rpt text eol=lf
+*.drl text eol=lf
+*.gbr text eol=lf
+*.gbrjob text eol=lf
+*.d356 text eol=lf
+*.net text eol=lf
+*.js text eol=lf

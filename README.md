@@ -116,6 +116,7 @@ NOR and FRAM share SPI signals and use separate chip-select signals. Rev A, Rev 
 | tests/ | C and Python regression tests |
 | challenge_model/ | Host-side challenge model |
 | simulator/ | Teaching and experiment simulator |
+| simulation/wasm-feasibility/ | Experimental WebAssembly build of the real C core with native parity and browser smoke tests; not a full dashboard or MCU emulator |
 | tools/hil/ | HIL procedure, mock runner and virtual SPI-board harness |
 | experiments/ | Reproducible benchmark and campaign drivers |
 | hardware/kicad/ | KiCad projects, schematics, PCB layouts, renders and exports |
@@ -131,8 +132,9 @@ Recorded local results, not physical board qualification:
 |---|---:|---|
 | Strict C99 core tests | 30/30 passed | Core logic regression |
 | Model-driven virtual SPI HIL | 28/28 passed | Actual drivers/adapter exercised against stateful software device models |
-| ARM firmware build | Passed | STM32L432KC / Cortex-M4 cross-compilation |
+| ARM firmware build | Prior recorded pass; not rerun in this audit | Existing STM32L432KC / Cortex-M4 artifact; ARM GNU compiler unavailable in this environment |
 | Rev B2-J ERC | 0 errors, 0 warnings | Schematic rule check |
+| Rev B2-J NUCLEO connector map | 16/16 assignments passed | KiCad `pcbnew` check against ST UM1956 Rev 6 |
 | Rev B2-J DRC | 0 violations, 0 unconnected pads, 0 footprint errors | PCB rule check under recorded configuration |
 | M3 sequential campaign | 4,800 trials / 48 groups | Seeded software campaign, not physical reliability testing |
 | M3 summary/CSV reconciliation | 0 mismatches | Reporting consistency |
@@ -187,9 +189,18 @@ Prerequisites: Python 3.10+ and a C compiler such as GCC.
 python scripts\run_all_tests.py --json-out results\data\local-verification.json
 ~~~
 
-The runner builds temporary test executables and executes C/Python and virtual HIL checks. The ARM CMake project targets STM32L432KC; use the ARM GNU toolchain and Ninja setup documented under firmware/. A successful cross-build proves compilation/linking, not target behaviour.
+The runner builds temporary test executables and executes C/Python and virtual HIL checks. Add `--with-kicad` to run ERC, DRC and schematic/PCB parity checks against the current Rev B2-J carrier. The Rev B2-J release manifest is checked on every normal test run. The ARM CMake project targets STM32L432KC; use the ARM GNU toolchain and Ninja setup documented under firmware/. A successful cross-build proves compilation/linking, not target behaviour.
 
-Open the Rev B2-J project using its `.kicad_pro` file. Its release directory contains the current ERC/DRC reports and manufacturing exports. Re-run checks after any schematic, footprint, net, track, zone or board-outline change. The runner's optional KiCad switch historically targets the legacy Rev A project; use the Rev B2-J project-specific workflow for the current carrier.
+The experimental WebAssembly harness can be rebuilt and checked in Windows PowerShell:
+
+~~~powershell
+powershell -ExecutionPolicy Bypass -File simulation\wasm-feasibility\build_and_verify.ps1
+powershell -ExecutionPolicy Bypass -File simulation\wasm-feasibility\verify_browser.ps1
+~~~
+
+This compiles the existing portable C engine to WASM, compares its deterministic output with a native build, and runs a browser smoke test. It is a feasibility harness, not yet the interactive 16-block memory dashboard, a full MCU emulator or physical hardware validation.
+
+Open the Rev B2-J project using its `.kicad_pro` file. Its release directory contains the current ERC/DRC reports and manufacturing exports. Re-run checks after any schematic, footprint, net, track, zone or board-outline change. The optional `--with-kicad` switch runs ERC, DRC, schematic/PCB parity and the Rev B2-J NUCLEO connector pin-map check when the KiCad Python module is available. If KiCad CLI is unavailable, the runner records the CAD checks as skipped rather than passed. To regenerate the Rev B2-J manufacturing exports and checksum manifest, run `powershell -ExecutionPolicy Bypass -File hardware/kicad/aegismem-nucleo-carrier-rev-b2j/export_rev_b2j.ps1` from the repository root.
 
 ## Engineering documents
 
@@ -209,6 +220,7 @@ Open the Rev B2-J project using its `.kicad_pro` file. Its release directory con
 - [Threat model](docs/threat-model.md)
 - [12-slide presentation outline](docs/presentation/aegismem-12-slide-deck.md)
 - [Repository file index](docs/PROJECT_FILE_INDEX.md)
+- [Challenge branch verification report (2026-12-29)](docs/audit/challenge-branch-audit-2026-12-29.md)
 
 ## Remaining physical validation gates
 

@@ -1,0 +1,11 @@
+init rc=0
+fault  1 block  1 inj=0 tick=0 sys=0 task0_mode=1 task0_active=9 alive=1
+fault  2 block  9 inj=0 tick=0 sys=0 task0_mode=1 task0_active=10 alive=1
+fault  3 block 10 inj=0 tick=0 sys=0 task0_mode=1 task0_active=11 alive=1
+fault  4 block 11 inj=0 tick=0 sys=0 task0_mode=1 task0_active=12 alive=1
+fault  5 block 12 inj=0 tick=0 sys=0 task0_mode=1 task0_active=13 alive=1
+fault  6 block 13 inj=0 tick=0 sys=0 task0_mode=1 task0_active=14 alive=1
+fault  7 block 14 inj=0 tick=0 sys=0 task0_mode=1 task0_active=15 alive=1
+fault  8 block 15 inj=0 tick=0 sys=4 task0_mode=1 task0_active=4 alive=1
+fault  9 block  4 inj=0 tick=0 sys=4 task0_mode=1 task0_active=3 alive=1
+fault 10 block  3 inj=0 tick=-6 sys=7 task0_mode=5 task0_active=3 alive=1

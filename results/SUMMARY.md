@@ -1,4 +1,4 @@
-# AegisMem — Experimental Results Summary (Simulated)
+# AegisMem â€” Experimental Results Summary (Simulated)
 
 > **Auto-generated from the compiled C99 reference engine** (libaegismem.dll) via experiments/run_experiments.py on 2026-12-28 04:16 UTC.
 > **Evidence boundary:** These are host-model simulations and model-derived storage sizes. They are not MCU timing, physical power, measured endurance or hardware reliability results. The watchdog and dual-bank curves are simplified software baselines, not measurements of commercial products.
@@ -44,11 +44,11 @@
 
 | Stress Test | Trials | Integrity / Survival Rate | Brick / Unrecoverable Rate | Mean Blocks Isolated (wear test) |
 | :--- | :---: | :---: | :---: | :---: |
-| Power-Loss Torn Write (ops 1..15) | 300 | **100.0%** | 0.0% | — |
-| TMR FRAM Replica Corruption (0/3 replicas) | 100 | **100.0%** | 0.0% | — |
-| TMR FRAM Replica Corruption (1/3 replicas) | 100 | **100.0%** | 0.0% | — |
-| TMR FRAM Replica Corruption (2/3 replicas) | 100 | **0.0%** | 100.0% | — |
-| TMR FRAM Replica Corruption (3/3 replicas) | 100 | **0.0%** | 100.0% | — |
+| Power-Loss Torn Write (ops 1..15) | 300 | **100.0%** | 0.0% | â€” |
+| TMR FRAM Replica Corruption (0/3 replicas) | 100 | **100.0%** | 0.0% | â€” |
+| TMR FRAM Replica Corruption (1/3 replicas) | 100 | **100.0%** | 0.0% | â€” |
+| TMR FRAM Replica Corruption (2/3 replicas) | 100 | **0.0%** | 100.0% | â€” |
+| TMR FRAM Replica Corruption (3/3 replicas) | 100 | **0.0%** | 100.0% | â€” |
 | NOR Wear-Out Stress (8-cycle limit) | 50 | **100.0%** | 0.0% | 10.00 |
 
 ![Power Loss Integrity](plots/power_loss_integrity.png)

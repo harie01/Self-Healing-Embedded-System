@@ -2,12 +2,12 @@
 #define AEGIS_W25Q16JV_H
 
 /*
- * Package C: W25Q16JV-compatible 16-Mbit / 2-MiB SPI NOR command driver.
+ * 16-Mbit / 2-MiB Winbond SPI NOR command driver (W25Q16JV/RV compatible subset).
  *
  * NOTE: Watchdog servicing is deliberately NOT performed inside driver polling loops.
  * Only the top-level health supervisor may toggle WDI after a complete healthy cycle.
  *
- * DEVICE COMPATIBILITY: Rev B2-I selects Winbond W25Q16RVCNJM (RV family). The implemented command subset is shared with the approved EF 40 15 identity. Verify
+ * DEVICE COMPATIBILITY: Rev B2-J selects Winbond W25Q16RVCNJM (RV family). The implemented standard-SPI command subset and JEDEC identity are documented for W25Q16RV. Verify
  * purchased top-marking, exact datasheet revision and electrical limits before use:
  *   expected JEDEC ID: 0xEF 0x40 0x15 (EF 40 15)
  *
@@ -32,7 +32,7 @@
 #define W25Q16_SR1_WEL_MASK       0x02U
 
 #define W25Q16_JEDEC_MFG          0xEFU
-#define W25Q16_JEDEC_MEMTYPE      0x40U /* W25Q16JV-IQ/-JQ */
+#define W25Q16_JEDEC_MEMTYPE      0x40U /* W25Q16JV and W25Q16RV 16-Mbit profile */
 #define W25Q16_JEDEC_CAP          0x15U
 
 typedef struct {

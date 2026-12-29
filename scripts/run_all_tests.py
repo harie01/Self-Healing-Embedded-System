@@ -6,12 +6,13 @@ Runs:
   1. Pin-map consistency checker (H-03) incl. firmware board_pins.h cross-check
   2. Strict C99 core unit & integration tests (c_core/)
   3. Physical memory geometry & power-cut tests (E-02 / S-03)
-  4. STM32L432 Rev A firmware driver host mock tests (F-01..F-07)
+  4. STM32L432 default-profile firmware driver host tests (F-01..F-07)
   5. NUCLEO-L432KC board-profile and VCP pin-map host tests
   6. Python unit tests (challenge_model + teaching simulator)
   7. HIL runner mock self-test (S-06 / S-07)
   8. Model-driven virtual SPI board HIL (actual firmware drivers against stateful device models)
-  9. Optional KiCad ERC/DRC check (--with-kicad)
+  9. Rev B2-J release manifest integrity (SHA-256 and file-set check)
+ 10. Optional KiCad ERC/DRC check (--with-kicad)
 
 Never modifies source files; writes temporary executables to a build temp directory.
 """
@@ -103,7 +104,7 @@ def find_kicad_cli() -> Optional[Path]:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Run all AegisMem automated checks.")
-    parser.add_argument("--with-kicad", action="store_true", help="Also run KiCad ERC and DRC on the current Rev B2-I carrier")
+    parser.add_argument("--with-kicad", action="store_true", help="Also run KiCad ERC and DRC on the current Rev B2-J carrier")
     parser.add_argument("--json-out", type=Path, default=None, help="Optional path to write JSON summary")
     args = parser.parse_args()
 
@@ -173,7 +174,7 @@ def main() -> int:
         )
         results.append(r_fw)
         if r_fw["status"] == "PASS":
-            results.append(run_step("Run STM32L432 Rev A firmware driver host tests", [str(fw_bin)]))
+            results.append(run_step("Run STM32L432 default-profile firmware driver host tests", [str(fw_bin)]))
 
         # 5. NUCLEO-L432KC board-profile and VCP routing tests
         fw_nucleo_bin = tmp_path / f"test_firmware_drivers_nucleo{ext}"
@@ -220,22 +221,30 @@ def main() -> int:
             )
         )
 
-        # 9. Optional KiCad ERC/DRC
+        # 9. Rev B2-J manufacturing-release integrity (file set, byte sizes and SHA-256)
+        results.append(
+            run_step(
+                "Rev B2-J release manifest integrity",
+                [sys.executable, "hardware/kicad/aegismem-nucleo-carrier-rev-b2j/verify_release_manifest.py"],
+            )
+        )
+
+        # 10. Optional KiCad ERC/DRC
         if args.with_kicad:
             cli = find_kicad_cli()
             if cli:
-                hw_dir = REPO_ROOT / "hardware" / "kicad" / "aegismem-nucleo-carrier-rev-b2i"
-                erc_out = tmp_path / "erc-rev-b2i.rpt"
-                drc_out = tmp_path / "drc-rev-b2i.rpt"
+                hw_dir = REPO_ROOT / "hardware" / "kicad" / "aegismem-nucleo-carrier-rev-b2j"
+                erc_out = tmp_path / "erc-rev-b2j.rpt"
+                drc_out = tmp_path / "drc-rev-b2j.rpt"
                 results.append(
                     run_step(
-                        "KiCad ERC (Rev B2-I)",
-                        [str(cli), "sch", "erc", "--output", str(erc_out), "--severity-all", str(hw_dir / "aegismem-nucleo-carrier.kicad_sch")],
+                        "KiCad ERC (Rev B2-J)",
+                        [str(cli), "sch", "erc", "--output", str(erc_out), "--severity-all", "--exit-code-violations", str(hw_dir / "aegismem-nucleo-carrier.kicad_sch")],
                     )
                 )
                 results.append(
                     run_step(
-                        "KiCad DRC (Rev B2-I)",
+                        "KiCad DRC + schematic parity (Rev B2-J)",
                         [
                             str(cli),
                             "pcb",
@@ -246,23 +255,52 @@ def main() -> int:
                             "--units",
                             "mm",
                             "--all-track-errors",
+                            "--schematic-parity",
+                            "--exit-code-violations",
                             str(hw_dir / "aegismem-nucleo-carrier.kicad_pcb"),
                         ],
                     )
                 )
+                # Use KiCad's bundled Python on Windows so pcbnew matches the installed KiCad ABI.
+                kicad_python = cli.parent / ("python.exe" if os.name == "nt" else "python3")
+                if not kicad_python.is_file():
+                    kicad_python = Path(sys.executable)
+                probe = subprocess.run(
+                    [str(kicad_python), "-c", "import pcbnew"],
+                    capture_output=True,
+                    text=True,
+                    timeout=30,
+                )
+                if probe.returncode == 0:
+                    results.append(
+                        run_step(
+                            "Rev B2-J NUCLEO connector pin-map verification",
+                            [str(kicad_python), "hardware/kicad/aegismem-nucleo-carrier-rev-b2j/verify_carrier_pin_map.py"],
+                        )
+                    )
+                else:
+                    results.append({
+                        "name": "Rev B2-J NUCLEO connector pin-map verification",
+                        "status": "SKIP",
+                        "reason": "KiCad pcbnew Python module is unavailable for the selected interpreter.",
+                    })
+                    print("[SKIP] Rev B2-J pin-map script: pcbnew Python module unavailable.")
             else:
-                print("[SKIP] KiCad CLI not found.")
+                results.append({"name": "KiCad ERC/DRC (Rev B2-J)", "status": "SKIP", "reason": "KiCad CLI not found; CAD checks were not run."})
+                print("[SKIP] KiCad CLI not found; Rev B2-J ERC/DRC were not run.")
 
     passed = sum(1 for r in results if r["status"] == "PASS")
     failed = sum(1 for r in results if r["status"] == "FAIL")
+    skipped = sum(1 for r in results if r["status"] == "SKIP")
     summary = {
         "evidence_class": "host-compiled and simulated (NOT physical hardware)",
         "total_steps": len(results),
         "passed": passed,
         "failed": failed,
+        "skipped": skipped,
         "results": results,
     }
-    print(f"\n=== Summary: {passed}/{len(results)} passed, {failed} failed ===")
+    print(f"\n=== Summary: {passed} passed, {failed} failed, {skipped} skipped ({len(results)} steps) ===")
     if args.json_out:
         args.json_out.parent.mkdir(parents=True, exist_ok=True)
         args.json_out.write_text(json.dumps(summary, indent=2), encoding="utf-8")

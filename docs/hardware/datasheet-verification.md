@@ -118,3 +118,26 @@ No hardware fabrication approval is granted.
 Use **TPS3828-33DBVR** for the Nucleo prototype. TI specifies an active-low open-drain RESET output, 3.3-V variant, 200-ms reset delay and 1.6-s watchdog timeout. The open-drain output can share the Nucleo NRST line with its on-board reset button, provided the reset line has a valid pull-up. The 5-pin SOT-23 pinout is RESET=1, GND=2, MR=3, WDI=4, VDD=5. TI Rev O section 7.3.4 states that WDI high-impedance generates internal pulses to prevent watchdog reset; add 1 kOhm from WDI to GND when timeout monitoring must remain active through MCU reset/boot. The first firmware service edge must be falling. TI permits MR to be left unconnected or tied to VDD when unused. The open-drain RESET output requires a pull-up; the Nucleo prototype guide specifies a 10 kOhm starting value subject to physical reset-rise and sink-current verification. See [TI TPS3828-33DBVR](https://www.ti.com/product/TPS3828/part-details/TPS3828-33DBVR) and the [TPS382x datasheet](https://www.ti.com/lit/ds/symlink/tps3828.pdf).
 
 Do **not** substitute TPS3823-33DBVR on the Nucleo shared NRST line: TI specifies its RESET output as active-low push-pull, which is not suitable for directly sharing a line that the Nucleo reset button also drives low. The optional custom Rev A schematic currently uses TPS3823-33DBVR differently: its SW1 button drives the supervisor's MR input, while the supervisor RESET output alone drives MCU NRST. That Rev A arrangement is separate from the Nucleo wiring and still requires its own design review.
+
+
+## U2 ? W25Q16RV (current Rev B2-J)
+
+The Rev B2-J BOM selects **Winbond W25Q16RVCNJM**. Winbond's product page identifies this exact orderable part as a 16-Mbit W25Q-RV device, 2.7?3.6 V, ?40 ?C to +105 ?C, SOP-8, 150-mil. The 150-mil package is consistent with the B2-J `SOIC-8_3.9x4.9mm_P1.27mm` footprint; the earlier concern that this exact MPN might require a 208-mil footprint is not supported by the manufacturer's part page.
+
+The W25Q16RV datasheet Revision J (published 2026-04-01) specifies 2 MiB capacity, 256-byte page programming, 4-KiB sector erase and standard SPI commands used by the driver. Its JEDEC-ID table specifies device ID `0x4015` for the `9Fh` JEDEC-ID command, with Winbond manufacturer ID `0xEF`; this matches the firmware driver's expected three-byte response `EF 40 15`. The driver module retains the historical `w25q16jv` filename, but the implemented command subset is compatible with the selected RV part and the header now documents that scope.
+
+Verified from manufacturer documentation:
+- Exact MPN and package: `W25Q16RVCNJM`, SOP-8, 150 mil.
+- Supply and temperature: 2.7?3.6 V; ?40 ?C to +105 ?C.
+- Capacity and geometry: 16 Mbit / 2 MiB; 256-byte pages; 4-KiB sectors.
+- Standard-SPI JEDEC ID: `EF 40 15` using opcode `9Fh`.
+- Driver command subset: JEDEC ID (`9Fh`), read status (`05h`), write enable (`06h`), read (`03h`), page program (`02h`) and sector erase (`20h`).
+
+Still open:
+- Read the actual device marking and JEDEC ID on the assembled board; this has not been done because no physical target is available.
+- Confirm the exact purchased lot/datasheet revision and review status-register protection, power-up sequencing and timing limits against the purchased part before fabrication sign-off.
+- Verify program/erase behaviour and timeout margins on the physical device; host-side SPI models are not electrical validation.
+
+Manufacturer references:
+- [Winbond W25Q16RVCNJM product specification](https://winbond.com/hq/product/code-storage-flash/qspi-nor/w25q-rv/?__locale=en&partNo=W25Q16RVCNJM)
+- [W25Q16RV datasheet, Revision J, 2026-04-01](https://mm.digikey.com/Volume0/opasdata/d220001/medias/docus/8919/W25Q16RV.pdf)

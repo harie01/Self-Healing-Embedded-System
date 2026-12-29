@@ -510,7 +510,7 @@ def write_summary_md(exp1_rows, exp2_rows, exp34_rows, footprint):
         "- results/logs/experiment_run.log",
     ]
 
-    with open(SUMMARY_PATH, "w") as f:
+    with open(SUMMARY_PATH, "w", encoding="utf-8") as f:
         f.write("\n".join(lines) + "\n")
     log.info("Auto-generated %s", SUMMARY_PATH)
 

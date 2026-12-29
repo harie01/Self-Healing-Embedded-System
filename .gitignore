@@ -44,11 +44,11 @@ docs/audit/antigravity-implementation-spec.md
 tools/freerouting-2.6.0/bin/
 tools/freerouting-2.6.0/freerouting-cli.zip
 tools/freerouting-2.6.0/user-data/
-# Superseded local PCB drafts; Rev B2-I is the sole current carrier deliverable
+# Superseded local PCB drafts; Rev B2-I is the historical baseline and Rev B2-J is current
 hardware/kicad/aegismem-nucleo-carrier-rev-b2/
 hardware/kicad/aegismem-nucleo-carrier/
 hardware/kicad/aegismem-rev-a/output/
-# One-off local CAD construction and patch scripts (final generator is in the B2-I project)
+# One-off local CAD construction and patch scripts; the maintained B2-J export script is in its project folder
 tools/configure_b2i_project_and_courtyards.py
 tools/create_b2i_mechanical_library.py
 tools/create_rev_b2.py

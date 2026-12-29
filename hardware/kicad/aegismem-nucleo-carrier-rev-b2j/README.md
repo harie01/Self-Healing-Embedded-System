@@ -26,6 +26,7 @@ These are CAD checks only. They do not prove electrical performance or manufactu
 - `AegisMem_Mechanical.pretty/` — project mechanical footprint library.
 - `bom.csv` — component list.
 - `verify_carrier_pin_map.py` — NUCLEO connector-pad mapping check.
+- `verify_release_manifest.py` ? validates release file coverage, byte sizes and SHA-256 hashes.
 - `apply_rev_b2j.py` — reproducible, idempotent C1 placement correction for a B2-I source copy.
 - `rev-b2j-erc.rpt`, `rev-b2j-drc.rpt` — current verification reports.
 - `release/` — manufacturing and review exports.

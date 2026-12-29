@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>AegisMem WASM browser smoke test</title>
+</head>
+<body data-status="RUNNING">
+  <h1>AegisMem WebAssembly browser smoke test</h1>
+  <pre id="result">Running real C engine in browser WebAssembly...</pre>
+  <script>
+    (async function () {
+      const result = document.getElementById("result");
+      try {
+        const response = await fetch("./build/aegismem.wasm");
+        if (!response.ok) throw new Error("WASM fetch failed: HTTP " + response.status);
+        const bytes = await response.arrayBuffer();
+        const loaded = await WebAssembly.instantiate(bytes, {});
+        const e = loaded.instance.exports;
+        const required = ["api_init", "api_tick", "api_inject_stuck", "api_sys_state", "api_task_mode", "api_task_active", "api_telemetry_alive"];
+        required.forEach(function (name) {
+          if (typeof e[name] !== "function") throw new Error("Missing WASM export: " + name);
+        });
+        const lines = [];
+        const init = e.api_init(2);
+        if (init !== 0) throw new Error("Engine init failed: " + init);
+        lines.push("init rc=" + init);
+        for (let k = 1; k <= 10; k++) {
+          const block = e.api_task_active(0);
+          if (block < 0 || block >= 16) throw new Error("Invalid active block: " + block);
+          const injected = e.api_inject_stuck(block, 0, 0xFFFFn, 0n);
+          if (injected !== 0) throw new Error("Fault injection failed: " + injected);
+          const tick = e.api_tick();
+          lines.push(
+            "fault " + String(k).padStart(2) +
+            " block " + String(block).padStart(2) +
+            " inj=" + injected +
+            " tick=" + tick +
+            " sys=" + e.api_sys_state() +
+            " task0_mode=" + e.api_task_mode(0) +
+            " task0_active=" + e.api_task_active(0) +
+            " alive=" + e.api_telemetry_alive()
+          );
+        }
+        const actual = lines.join("\n");
+        const expectedResponse = await fetch("./native_output.txt");
+        if (!expectedResponse.ok) throw new Error("Native reference fetch failed: HTTP " + expectedResponse.status);
+        const expected = (await expectedResponse.text()).trim();
+        if (actual !== expected) throw new Error("Browser WASM output differs from native reference.\nACTUAL:\n" + actual + "\nEXPECTED:\n" + expected);
+        document.body.dataset.status = "PASS";
+        result.textContent = "BROWSER_WASM_PASS\nNative reference and browser WASM output are identical.\n\n" + actual;
+      } catch (error) {
+        document.body.dataset.status = "FAIL";
+        result.textContent = "BROWSER_WASM_FAIL\n" + (error && error.stack ? error.stack : String(error));
+      }
+    })();
+  </script>
+</body>
+</html>
