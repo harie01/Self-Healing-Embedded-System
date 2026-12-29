@@ -8,7 +8,8 @@ bool aegis_health_cycle_may_service_watchdog(aegis_err_t tick_rc, aegis_sys_stat
         return state == SYS_FAIL_CLOSED;
     }
     if (tick_rc == AEGIS_ERR_RECOVERY_PENDING) {
-        return state == SYS_RELOCATING || state == SYS_DEGRADED;
+        return state == SYS_RELOCATING || state == SYS_DEGRADED ||
+               state == SYS_FAIL_CLOSED;
     }
     return false;
 }
