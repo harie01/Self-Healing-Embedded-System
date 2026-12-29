@@ -22,7 +22,18 @@ int aegis_ffi_boot_recover(void) {
 }
 
 int aegis_ffi_cold_boot(void) {
-    return (int)aegis_engine_cold_boot(&g_engine, g_engine.mode, &g_persistent_nvm);
+    /* The reference image is test-oracle state, not volatile controller state.
+     * Preserve it across engine reconstruction so post-boot checks still compare
+     * recovered media against the original factory image. */
+    uint64_t saved_ref_images[AEGIS_MAX_TASKS][AEGIS_BLOCK_WORDS];
+    uint32_t saved_ref_crc[AEGIS_MAX_TASKS];
+    aegis_engine_mode_t saved_mode = g_engine.mode;
+    memcpy(saved_ref_images, g_engine.task_ref_images, sizeof(saved_ref_images));
+    memcpy(saved_ref_crc, g_engine.task_ref_crc, sizeof(saved_ref_crc));
+    aegis_err_t result = aegis_engine_cold_boot(&g_engine, saved_mode, &g_persistent_nvm);
+    memcpy(g_engine.task_ref_images, saved_ref_images, sizeof(saved_ref_images));
+    memcpy(g_engine.task_ref_crc, saved_ref_crc, sizeof(saved_ref_crc));
+    return (int)result;
 }
 
 int aegis_ffi_tick(void) {

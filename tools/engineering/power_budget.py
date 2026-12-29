@@ -37,7 +37,7 @@ def estimate(m):
   if known_modes: avg+=ca; peak+=cp; known+=1
   rows.append({"name":name,"complete":complete,"known_average_current_mA":round(ca,6),"known_peak_current_mA":round(cp,6),"known_modes":known_modes})
  complete=not missing; avg_w=v*avg/1000 if isinstance(v,(int,float)) and v>0 else None; peak_w=v*peak/1000 if isinstance(v,(int,float)) and v>0 else None
- status=("PASS" if avg_w is not None and avg_w<=limit else "FAIL") if complete else "INCOMPLETE"
+ status=("PASS" if avg_w is not None and peak_w is not None and avg_w<=limit and peak_w<=limit else "FAIL") if complete else "INCOMPLETE"
  return {"profile":m.get("profile","unnamed"),"status":status,"evidence_class":"datasheet-bounded model, not physical measurement",
  "supply_voltage_v":v,"power_limit_w":limit,"known_component_count":known,"known_average_current_lower_bound_mA":round(avg,6),
  "known_average_power_lower_bound_w":round(avg_w,9) if avg_w is not None else None,
