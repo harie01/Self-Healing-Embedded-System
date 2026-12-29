@@ -27,6 +27,17 @@ static int g_failed = 0;
     } \
 } while (0)
 
+static aegis_err_t tick_until_quiescent(aegis_engine_t *eng, aegis_telemetry_pkt_t *pkt) {
+    aegis_err_t rc = AEGIS_OK;
+    for (uint8_t cycle = 0U; cycle < (AEGIS_NUM_BLOCKS + AEGIS_MAX_TASKS + 1U); ++cycle) {
+        rc = aegis_engine_tick(eng, pkt);
+        if (rc != AEGIS_ERR_RECOVERY_PENDING) {
+            return rc;
+        }
+    }
+    return AEGIS_ERR_RECOVERY_PENDING;
+}
+
 static void test_crc32c_known_vector(void) {
     /* Standard RFC 3720 / Castagnoli CRC32C check value for "123456789" is 0xE3069283 */
     const uint8_t msg[9] = {'1','2','3','4','5','6','7','8','9'};
@@ -153,7 +164,7 @@ static void test_fault_recovery_uses_verified_persistent_backup(void) {
 
     /* A single-bit correction is detected, but recovery is from verified NVM. */
     ASSERT_TRUE(aegis_hal_inject_transient_flip(&eng.hal, orig_blk, 5U, (1ULL << 19U), 0U) == AEGIS_OK, "single-bit flip");
-    ASSERT_TRUE(aegis_engine_tick(&eng, &pkt) == AEGIS_OK, "single-bit recovery");
+    ASSERT_TRUE(tick_until_quiescent(&eng, &pkt) == AEGIS_OK, "single-bit recovery");
     ASSERT_TRUE(eng.metrics.secded_single_corrections >= 1U, "expected SECDED detection");
     ASSERT_TRUE(eng.map.tasks[0].active_block != orig_blk, "suspect block must be quarantined and relocated");
     ASSERT_TRUE(eng.map.block_state[orig_blk] == BLOCK_DEAD, "suspect block must be isolated");
@@ -197,7 +208,7 @@ static void test_permanent_stuck_at_isolate_and_relocate(void) {
 
     uint8_t orig_blk = eng.map.tasks[0].active_block;
     ASSERT_TRUE(aegis_hal_inject_stuck_at(&eng.hal, orig_blk, 0U, 0xFFULL, 0ULL) == AEGIS_OK, "stuck0");
-    ASSERT_TRUE(aegis_engine_tick(&eng, &pkt) == AEGIS_OK, "tick");
+    ASSERT_TRUE(tick_until_quiescent(&eng, &pkt) == AEGIS_OK, "tick");
 
     ASSERT_TRUE(eng.map.block_state[orig_blk] == BLOCK_DEAD, "orig block must be DEAD");
     ASSERT_TRUE(eng.map.tasks[0].active_block != orig_blk, "task 0 must relocate");
@@ -292,7 +303,7 @@ static void test_power_cut_anti_bricking_at_every_step(void) {
         /* Simulate power restoration & reboot */
         ASSERT_TRUE(aegis_engine_boot_recover(&eng) == AEGIS_OK, "boot recover after power cut must succeed");
         /* Next tick completes recovery cleanly */
-        ASSERT_TRUE(aegis_engine_tick(&eng, &pkt) == AEGIS_OK, "post-recovery tick must succeed");
+        ASSERT_TRUE(tick_until_quiescent(&eng, &pkt) == AEGIS_OK, "post-recovery tick must succeed");
         ASSERT_TRUE(eng.metrics.brick_events == 0U, "zero brick events allowed");
         ASSERT_TRUE(aegis_is_telemetry_alive(&eng), "telemetry must survive power cut");
         if (!cut_occurred) {
@@ -330,10 +341,12 @@ static void test_cold_boot_resumes_relocation_from_persistent_nvm(void) {
     ASSERT_TRUE(persistent_nvm.power_cuts_triggered > 0U, "power cut must be recorded before reboot");
     persistent_nvm.power_cut_countdown = 17;
     ASSERT_TRUE(aegis_engine_cold_boot(&second_boot, AEGIS_MODE_AEGISMEM,
-                                       &persistent_nvm) == AEGIS_OK,
+                                       &persistent_nvm) == AEGIS_ERR_RECOVERY_PENDING,
                 "cold boot must resume the interrupted relocation");
     ASSERT_TRUE(second_boot.map.tasks[0].active_block != failed_active,
                 "cold boot must commit a replacement active block");
+    ASSERT_TRUE(tick_until_quiescent(&second_boot, &pkt) == AEGIS_OK,
+                "main-loop health cycle must complete after bounded cold-boot recovery");
     ASSERT_TRUE(persistent_nvm.power_cut_countdown == -1 && persistent_nvm.power_cuts_triggered == 0U,
                 "cold boot must reset volatile HAL power-cut controls");
     ASSERT_TRUE(persistent_nvm.blocks[failed_active].stuck0_data_mask[0] == 0xFFFFFFFFFFFFFFFFULL,
@@ -357,7 +370,7 @@ static void enter_golden_core_safe_mode(aegis_engine_t *eng, aegis_telemetry_pkt
 
     /* First critical task consumes the shed optional task's active block. */
     (void)aegis_hal_inject_stuck_at(&eng->hal, eng->map.tasks[0].active_block, 0U, 0xFFFFULL, 0ULL);
-    (void)aegis_engine_tick(eng, pkt);
+    (void)tick_until_quiescent(eng, pkt);
 
     /* Second critical task consumes the shed important task's active block. */
     (void)aegis_hal_inject_stuck_at(&eng->hal, eng->map.tasks[1].active_block, 0U, 0xFFFFULL, 0ULL);
@@ -571,7 +584,7 @@ static aegis_err_t exhaust_spares_and_fault_critical(aegis_engine_t *eng, aegis_
     (void)aegis_hal_inject_stuck_at(hal, eng->map.tasks[1].active_block, 0U, 0xFFFFULL, 0ULL);
     (void)aegis_engine_tick(eng, pkt);
     (void)aegis_hal_inject_stuck_at(hal, eng->map.tasks[0].active_block, 0U, 0xFFFFULL, 0ULL);
-    return aegis_engine_tick(eng, pkt);
+    return tick_until_quiescent(eng, pkt);
 }
 
 static void test_reclaimed_block_is_not_erased_before_shed_commit(void) {
@@ -643,7 +656,7 @@ static void test_persistent_erase_counts_drive_spare_selection(void) {
     ASSERT_TRUE(aegis_hal_inject_stuck_at(&eng.hal, failed_active, 0U,
                                           0xFFFFFFFFFFFFFFFFULL, 0ULL) == AEGIS_OK,
                 "inject permanent active-block fault");
-    ASSERT_TRUE(aegis_engine_tick(&eng, &pkt) == AEGIS_OK,
+    ASSERT_TRUE(tick_until_quiescent(&eng, &pkt) == AEGIS_OK,
                 "relocation should succeed using least-worn spare");
     ASSERT_TRUE(eng.map.tasks[0].active_block == 11U,
                 "allocator must choose the lowest persistent erase count");
@@ -719,11 +732,11 @@ static void test_normal_recovery_relocates_without_fail_closed(void) {
     ASSERT_TRUE(aegis_engine_init(&eng, AEGIS_MODE_AEGISMEM, 100000U) == AEGIS_OK, "init");
     uint8_t before = eng.map.tasks[0].active_block;
     ASSERT_TRUE(aegis_hal_inject_stuck_at(&eng.hal, before, 0U, 0xFFFFULL, 0ULL) == AEGIS_OK, "kill active");
-    ASSERT_TRUE(aegis_engine_tick(&eng, &pkt) == AEGIS_OK, "a single fault with spares available must recover");
+    ASSERT_TRUE(tick_until_quiescent(&eng, &pkt) == AEGIS_OK, "a single fault with spares available must recover");
     ASSERT_TRUE(eng.map.tasks[0].mode == TASK_RELOCATED, "critical task must relocate to a spare");
     ASSERT_TRUE(eng.map.tasks[0].active_block != before && eng.map.tasks[0].active_block != AEGIS_GOLDEN_BLOCK_ID,
                 "new active block must be a spare, not Golden Core");
-    ASSERT_TRUE(eng.map.sys_state == SYS_NORMAL, "normal recovery must not change the system state");
+    ASSERT_TRUE(eng.map.sys_state == SYS_DEGRADED, "quarantined source block must be reflected as degraded capacity");
 }
 
 static void test_critical_exhaustion_returns_explicit_status(void) {
@@ -772,7 +785,7 @@ static void test_non_critical_exhaustion_sheds_without_failing_critical(void) {
     }
     ASSERT_TRUE(aegis_hal_inject_stuck_at(&eng.hal, eng.map.tasks[3].active_block, 0U, 0xFFFFULL, 0ULL) == AEGIS_OK,
                 "kill optional task block");
-    ASSERT_TRUE(aegis_engine_tick(&eng, &pkt) == AEGIS_OK, "optional loss must not raise a critical failure");
+    ASSERT_TRUE(tick_until_quiescent(&eng, &pkt) == AEGIS_OK, "optional loss must not raise a critical failure");
     ASSERT_TRUE(eng.map.tasks[3].mode == TASK_SHED, "optional task must be shed");
     ASSERT_TRUE(eng.map.tasks[0].mode == TASK_NORMAL, "critical data must keep serving");
     ASSERT_TRUE(eng.map.sys_state == SYS_DEGRADED, "system must be degraded, not fail-closed");
