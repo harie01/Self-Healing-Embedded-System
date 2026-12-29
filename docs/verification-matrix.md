@@ -1,63 +1,78 @@
 # Verification matrix
 
-A test is marked passed only when it was executed on the local challenge worktree and its output was observed. Host tests, simulations, target builds and physical measurements are separate evidence classes.
+**Latest authoritative software run:** GitHub Actions run #91, commit `eeed7d37d696e6b465626442ecf9ae4d0d3c5109c54f60de43d82f4647f78cd7` (2026-12-29).  
+**Result:** workflow success. [Open run #91](https://github.com/harie01/Self-Healing-Embedded-System/actions/runs/52421989973).
 
-## Current local verification
+A test is marked passed only when it executed and its result was observed. Host tests, software models, target-integration host builds, cross-compiled MCU builds, CAD static checks and physical measurements are separate evidence classes.
 
-| ID | Property | Method | Current result | Evidence class |
+## Latest software verification
+
+| ID | Property | Method | Latest result | Evidence class |
 |---|---|---|---|---|
 | V-01 | Pin map matches KiCad XML and firmware pin header | Automated CSV/XML/header checker | Passed; 69 pins, 0 warnings/errors | Host tool |
-| V-02 | C99 recovery engine behavior | Strict C build and unit tests | 21/21 passed in latest combined run | Host test |
-| V-03 | NOR page/sector geometry model | C physical-layout tests | 4/4 passed | Host test |
-| V-04 | STM32 Rev A driver integration and physical-backend mock | SPI/FRAM/watchdog/UART mocks | 6/6 passed | Host test |
-| V-04a | NUCLEO-L432KC board profile | VCP USART2 PA2/PA15 and retained SPI1/chip-select pin assertions | 7/7 passed | Host test (profile + 6 driver tests) |
-| V-05 | Python reference model and differential tests | pytest | 46/46 passed in latest combined run | Host test / simulation |
-| V-06 | HIL runner interface | Mock self-test | Passed | Host mock |
-| V-07 | Runtime ARM target build | xPack GNU Arm Embedded GCC 15.2.1 + Ninja | Rev A and Nucleo profiles linked successfully | Target build |
-| V-08 | Factory-provision ARM target build | AEGIS_FACTORY_PROVISION=ON | Rev A and Nucleo profiles linked successfully | Target build |
-| V-09 | ELF/vector/section/heap/stack verification | check_elf.py | All four profile/image combinations pass | Static analysis |
-| V-10 | Stack frame coverage | GCC -fstack-usage and reviewed call paths | 84 records; max reviewed path 3,524 B against 8,192 B reservation | Static analysis |
-| V-11 | Golden block integrity on cold boot | Positive and negative CRC test | Correct CRC accepted; mismatch rejected | Host integration test |
-| V-12 | KiCad ERC | KiCad CLI | 0 errors, 0 warnings in latest saved run | CAD static check |
-| V-13 | KiCad DRC/connectivity | KiCad CLI | 0 violations and 0 unconnected items in latest saved run | CAD static check |
-| V-14 | Physical NOR/FRAM communication | Assembled board, logic analyzer and UART | Not started | Physical measurement |
-| V-15 | Runtime stack high-water mark | SRAM watermark on target | Not started | Physical measurement |
-| V-16 | Watchdog timing and reset behavior | Scope/logic analyzer on assembled board | Not started | Physical measurement |
-| V-17 | Power-cut and fault-injection HIL | Real NOR/FRAM with controlled power interruption | Mock runner passes; physical HIL not started | Physical measurement |
-| V-18 | Supply current and power | USB power meter for whole board; 3.3-V rail measurement for external modules; optional INA219 once integrated | Not started | Physical measurement |
-| V-19 | Exact component MPN sign-off | Manufacturer datasheets and orderable part records | Open | Design review |
-| V-20 | Optional Rev A fabrication sign-off | KiCad MCP Pro DFM plus fabricator capability confirmation | Blocked: 0.12-mm trace width below JLCPCB-standard 0.127-mm profile minimum | Design review |
+| V-02 | C99 recovery engine behavior | Strict C build and unit suite | 32/32 passed | Host test |
+| V-03 | Python model, differential and experiment regression | Python 3.12 unittest discovery | 51 tests run; 0 failures; 1 skipped because archived M2 dataset was unavailable | Host test / simulation |
+| V-04 | C physical-layout geometry | C physical-layout tests | Passed | Host test |
+| V-05 | STM32L432 target-integration build | `AEGIS_TARGET_NO_SIM` host compile | Passed | Target-integration host build; not ARM cross-compilation |
+| V-06 | Default firmware driver profile | SPI/FRAM/watchdog/UART mock tests | Passed | Host test |
+| V-07 | NUCLEO-L432KC profile | VCP/pin profile plus driver tests | Passed | Host test |
+| V-08 | Model-driven virtual SPI board | NOR/FRAM/physical HAL/fault injection harness | Passed; 28/28 checks | Virtual HIL |
+| V-09 | HIL runner interface | Mock self-test | Passed | Host mock |
+| V-10 | Rev B2-J release artifacts | Manifest/hash verification | Passed | Reproducible artifact check |
+| V-11 | Comparative M2 ABI smoke test | Two-trial FFI harness | Passed | Host ABI smoke test only |
+| V-12 | M3 sequential fault campaign | Reproducible experiment regeneration | Artifacts regenerated successfully | Software simulation, not physical reliability testing |
+
+### New transaction and wear-accounting regressions
+
+The 32/32 C suite includes:
+- `test_reclaimed_block_is_not_erased_before_shed_commit`: power interruption during task-shed journal commit must leave the reclaimed task's old NOR data untouched and the old journal quorum bootable.
+- `test_persistent_erase_counts_drive_spare_selection`: the least-worn free block is selected using persisted counters, the erase-intent counter is committed before erase, and the count is recovered by a fresh engine object.
+
+Journal v2 uses six 160-byte FRAM slots (960 bytes total). Runtime erase-intent counters are persisted before the physical NOR erase. A cut between the journal commit and erase may over-count one operation; this conservative bias is intentional.
+
+## Previously recorded hardware-design and target evidence
+
+These results are historical evidence from the earlier Rev B2-J audit and were not rerun by CI run #91:
+
+| ID | Property | Recorded result | Qualification |
+|---|---|---|---|
+| V-13 | Rev B2-J ERC | 0 errors, 0 warnings | KiCad CLI static check at earlier audited commit |
+| V-14 | Rev B2-J DRC/connectivity | 0 violations, 0 unconnected pads, 0 footprint errors | KiCad CLI static check at earlier audited commit |
+| V-15 | Rev B2-J connector map | 16/16 assignments passed against ST UM1956 Rev 6 | KiCad `pcbnew` check |
+| V-16 | Runtime ARM firmware build | Prior recorded pass for STM32L432KC profiles | Must be rerun after journal v2 structure/ABI change |
+| V-17 | Factory-provision ARM image | Prior recorded pass | Must be rerun after journal v2 structure/ABI change |
+| V-18 | ELF/vector/section/heap/stack analysis | Prior recorded pass | Existing 84 stack-usage records and 3,524-B reviewed path are stale until regenerated against v2 |
+
+## Physical validation — not completed
+
+| ID | Required evidence | Status |
+|---|---|---|
+| P-01 | Physical NOR/FRAM communication with assembled board and logic analyser | Not started |
+| P-02 | Power-cut HIL during real NOR program/erase and FRAM journal writes | Not started |
+| P-03 | Measured watchdog timeout, reset behaviour and complete recovery-cycle margin | Not started |
+| P-04 | Supply current, rail ripple, brownout and transient behaviour | Not started |
+| P-05 | Runtime stack high-water mark on STM32L432KC | Not started |
+| P-06 | Thermal/environmental/EMI/ESD testing | Not started |
+| P-07 | Exact MPN procurement/lifecycle and second-source sign-off | Open |
+| P-08 | Rev B2-J independent DFM and assembly review | Open |
 
 ## Reproduction commands
 
-Host and integration suite:
-
 ~~~powershell
 python scripts/run_all_tests.py --json-out results/data/run_all_local.json
-~~~
-
-Include KiCad checks:
-
-~~~powershell
 python scripts/run_all_tests.py --with-kicad --json-out results/data/run_all_with_kicad.json
 ~~~
 
-Runtime and factory ARM builds, ELF checks and stack reports are documented in docs/first-boot-provisioning.md and docs/audit/stack-safety-analysis.md.
+Runtime and factory ARM builds, ELF checks and stack reports are documented in `docs/first-boot-provisioning.md` and `docs/audit/stack-safety-analysis.md`. They must be regenerated after journal v2 before making current target-memory or stack-budget claims.
 
-## Evidence labels for reports
+## Evidence labels
 
 - **Host test:** desktop-compiled code or mock peripheral execution.
 - **Simulation:** model-generated fault schedules, recovery outcomes or timing estimates.
+- **Virtual HIL:** actual firmware drivers/adapter exercised against stateful software peripheral models.
+- **Target-integration host build:** target-specific code compiled with `AEGIS_TARGET_NO_SIM` on the host.
 - **Target build:** cross-compiled MCU ELF and linker verification.
 - **Static analysis:** source, ELF, linker and stack-frame inspection.
 - **Physical measurement:** data captured from the assembled board using instruments.
 
-Do not promote a simulation or target build into a physical measurement claim.
-
-## Final local run record
-
-- 2026-12-28: python scripts/run_all_tests.py --with-kicad ? **13/13 passed** after adding the NUCLEO-L432KC profile host build and pin-routing test (11 prior checks + 2 Nucleo profile checks).
-- 2026-12-28: runtime ARM ELF checker ? **PASS**.
-- 2026-12-28: factory ARM ELF checker ? **PASS**.
-- 2026-12-28: target ABI size probe ? engine context **240 B**, fault map **112 B**, both within configured budgets.
-- The 13/13 final run includes the Nucleo VCP/pin-profile build and execution; no physical hardware test was run because no Nucleo/ST-LINK device was detected on the connected PC.
+Do not promote simulation, virtual HIL, a target-integration host build or a target ELF into a physical measurement claim.
