@@ -2,89 +2,190 @@ import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 
-type MeshPayload = { name?: string; color?: number[]; attributes: { position: { array: number[] }; normal?: { array: number[] } }; index?: { array: number[] } };
+type MeshPayload = {
+  name?: string;
+  color?: number[];
+  attributes: { position: { array: number[] }; normal?: { array: number[] } };
+  index?: { array: number[] };
+};
 type ImportPayload = { success: boolean; meshes?: MeshPayload[]; error?: { message?: string } };
+
+const CAD_HOME_DIRECTION = new THREE.Vector3(1.35, 1.05, 1.55).normalize();
 
 export default function PcbViewer({ stepUrl }: { stepUrl: string }) {
   const host = useRef<HTMLDivElement>(null);
-  const [status, setStatus] = useState("Loading native STEP assembly…");
+  const [status, setStatus] = useState("Preparing CAD viewer…");
   const [meshCount, setMeshCount] = useState(0);
-  const [selectedPart, setSelectedPart] = useState("Select a component in the model");
+  const [selectedPart, setSelectedPart] = useState("Hover over a component to inspect it");
 
   useEffect(() => {
     const node = host.current;
     if (!node) return;
     let disposed = false;
-    let fitDistance = 130;
+    let raf = 0;
     let selectedMesh: THREE.Mesh | null = null;
     let hoveredMesh: THREE.Mesh | null = null;
+    let modelCenter = new THREE.Vector3();
+    let modelSize = new THREE.Vector3(100, 5, 75);
+    let modelRadius = 65;
+    let homePosition = new THREE.Vector3();
+    let homeTarget = new THREE.Vector3();
+    const originalMaterials = new Map<THREE.Mesh, THREE.MeshStandardMaterial>();
+
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color("#171a1d");
-    const camera = new THREE.PerspectiveCamera(42, node.clientWidth / Math.max(1, node.clientHeight), 0.1, 100000);
-    camera.position.set(95, 80, 110);
-    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    scene.background = new THREE.Color("#171b1e");
+    const camera = new THREE.PerspectiveCamera(34, Math.max(1, node.clientWidth) / Math.max(1, node.clientHeight), 0.1, 10000);
+    camera.position.set(145, 112, 166);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: "high-performance" });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.setSize(node.clientWidth, node.clientHeight);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.12;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.setClearColor("#171b1e", 1);
     node.appendChild(renderer.domElement);
+    renderer.domElement.style.display = "block";
+    renderer.domElement.style.width = "100%";
+    renderer.domElement.style.height = "100%";
     renderer.domElement.style.cursor = "grab";
-    scene.add(new THREE.HemisphereLight(0xe4e8ed, 0x333941, 2.1));
-    const key = new THREE.DirectionalLight(0xffffff, 2.3); key.position.set(90, 130, 100); scene.add(key);
-    const fill = new THREE.DirectionalLight(0x8da7c5, 1.1); fill.position.set(-100, 30, -80); scene.add(fill);
+
+    scene.add(new THREE.HemisphereLight(0xeaf1f5, 0x34413d, 2.0));
+    const key = new THREE.DirectionalLight(0xfff4df, 3.0);
+    key.position.set(100, 180, 120);
+    key.castShadow = true;
+    key.shadow.mapSize.set(2048, 2048);
+    key.shadow.camera.left = -180; key.shadow.camera.right = 180;
+    key.shadow.camera.top = 180; key.shadow.camera.bottom = -180;
+    key.shadow.bias = -0.00018;
+    key.shadow.normalBias = 0.025;
+    scene.add(key);
+    const fill = new THREE.DirectionalLight(0xd7e5f2, 1.45);
+    fill.position.set(-130, 75, -90);
+    scene.add(fill);
+    const rim = new THREE.DirectionalLight(0xffffff, 0.85);
+    rim.position.set(20, 80, -150);
+    scene.add(rim);
+
     const controls = new OrbitControls(camera, renderer.domElement);
-    controls.enableDamping = true; controls.dampingFactor = 0.07;
-    controls.minDistance = 10; controls.maxDistance = 900;
-    const group = new THREE.Group(); scene.add(group);
-    const grid = new THREE.GridHelper(150, 30, 0x394149, 0x252c32); grid.position.y = -1; scene.add(grid);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.065;
+    controls.rotateSpeed = 0.72;
+    controls.zoomSpeed = 0.85;
+    controls.panSpeed = 0.8;
+    controls.screenSpacePanning = true;
+    controls.minDistance = 8;
+    controls.maxDistance = 1800;
+
+    const model = new THREE.Group();
+    model.name = "AegisMem Rev B2-J STEP assembly";
+    scene.add(model);
+
+    const ground = new THREE.Mesh(
+      new THREE.PlaneGeometry(2000, 2000),
+      new THREE.ShadowMaterial({ color: 0x080b0d, opacity: 0.28 })
+    );
+    ground.rotation.x = -Math.PI / 2;
+    ground.position.y = -1;
+    ground.receiveShadow = true;
+    scene.add(ground);
+
+    const grid = new THREE.GridHelper(600, 60, 0x344047, 0x252d32);
+    const gridMaterials = Array.isArray(grid.material) ? grid.material : [grid.material];
+    gridMaterials.forEach(material => {
+      if (material instanceof THREE.Material) {
+        material.transparent = true;
+        material.opacity = 0.24;
+      }
+    });
+    grid.position.y = -0.98;
+    scene.add(grid);
+
     const raycaster = new THREE.Raycaster();
     const pointer = new THREE.Vector2();
-    const home = new THREE.Vector3();
-    let raf = 0;
-    const updateHighlight = () => {
-      group.traverse(object => {
-        if (!(object instanceof THREE.Mesh) || !(object.material instanceof THREE.MeshStandardMaterial)) return;
+
+    const applyHighlight = () => {
+      model.traverse(object => {
+        if (!(object instanceof THREE.Mesh)) return;
+        const material = originalMaterials.get(object);
+        if (!material) return;
         if (object === selectedMesh) {
-          object.material.emissive.set("#b58c48"); object.material.emissiveIntensity = 0.5;
+          material.emissive.set("#a77d38");
+          material.emissiveIntensity = 0.28;
         } else if (object === hoveredMesh) {
-          object.material.emissive.set("#587d91"); object.material.emissiveIntensity = 0.34;
+          material.emissive.set("#557f91");
+          material.emissiveIntensity = 0.2;
         } else {
-          object.material.emissive.set("#000000"); object.material.emissiveIntensity = 0;
+          material.emissive.set("#000000");
+          material.emissiveIntensity = 0;
         }
       });
     };
-    const fitHome = () => { camera.position.copy(home); controls.target.set(0, 0, 0); controls.update(); };
+
+    const frameModel = (direction = CAD_HOME_DIRECTION) => {
+      const distance = modelRadius / Math.tan(THREE.MathUtils.degToRad(camera.fov * 0.5)) * 1.5;
+      camera.position.copy(modelCenter).addScaledVector(direction.clone().normalize(), distance);
+      camera.near = Math.max(0.05, modelRadius / 1200);
+      camera.far = Math.max(5000, distance * 12);
+      camera.updateProjectionMatrix();
+      controls.target.copy(modelCenter);
+      controls.minDistance = Math.max(4, modelRadius * 0.18);
+      controls.maxDistance = Math.max(600, modelRadius * 12);
+      controls.update();
+    };
+
+    const home = () => {
+      camera.position.copy(homePosition);
+      controls.target.copy(homeTarget);
+      controls.update();
+    };
     const changeView = (event: Event) => {
       const view = (event as CustomEvent<string>).detail;
-      if (view === "top") camera.position.set(0, fitDistance * 1.8, 0.001);
-      else if (view === "front") camera.position.set(0, fitDistance * 0.55, fitDistance * 1.65);
-      else if (view === "side") camera.position.set(fitDistance * 1.65, fitDistance * 0.55, 0);
-      else { fitHome(); return; }
-      controls.target.set(0, 0, 0); controls.update();
+      if (view === "top") frameModel(new THREE.Vector3(0, 1, 0.001));
+      else if (view === "front") frameModel(new THREE.Vector3(0, 0.32, 1));
+      else if (view === "side") frameModel(new THREE.Vector3(1, 0.32, 0));
+      else home();
     };
+
     const onPointerMove = (event: PointerEvent) => {
       const rect = renderer.domElement.getBoundingClientRect();
-      pointer.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
-      pointer.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
+      pointer.set(((event.clientX - rect.left) / rect.width) * 2 - 1, -((event.clientY - rect.top) / rect.height) * 2 + 1);
       raycaster.setFromCamera(pointer, camera);
-      const hit = raycaster.intersectObjects(group.children, true).find(item => item.object instanceof THREE.Mesh);
+      const hit = raycaster.intersectObjects(model.children, true).find(item => item.object instanceof THREE.Mesh);
       const next = hit?.object instanceof THREE.Mesh ? hit.object : null;
       if (next !== hoveredMesh) {
-        hoveredMesh = next; updateHighlight();
-        setSelectedPart(selectedMesh ? `Selected: ${selectedMesh.name}` : hoveredMesh ? `Hover: ${hoveredMesh.name}` : "Select a component in the model");
+        hoveredMesh = next;
+        applyHighlight();
+        setSelectedPart(selectedMesh ? `Selected: ${selectedMesh.name}` : hoveredMesh ? `Hover: ${hoveredMesh.name}` : "Hover over a component to inspect it");
       }
       renderer.domElement.style.cursor = hoveredMesh ? "pointer" : "grab";
     };
     const onPointerDown = () => {
       if (!hoveredMesh) return;
       selectedMesh = hoveredMesh;
-      updateHighlight();
+      applyHighlight();
       setSelectedPart(`Selected: ${selectedMesh.name}`);
     };
-    window.addEventListener("aegis-cad-home", fitHome);
+    const onPointerLeave = () => {
+      hoveredMesh = null;
+      applyHighlight();
+      renderer.domElement.style.cursor = "grab";
+      if (!selectedMesh) setSelectedPart("Hover over a component to inspect it");
+    };
+
+    window.addEventListener("aegis-cad-home", home);
     window.addEventListener("aegis-cad-view", changeView);
     renderer.domElement.addEventListener("pointermove", onPointerMove);
     renderer.domElement.addEventListener("pointerdown", onPointerDown);
-    const animate = () => { raf = requestAnimationFrame(animate); controls.update(); renderer.render(scene, camera); };
+    renderer.domElement.addEventListener("pointerleave", onPointerLeave);
+
+    const animate = () => {
+      raf = requestAnimationFrame(animate);
+      controls.update();
+      renderer.render(scene, camera);
+    };
     animate();
 
     const worker = new Worker("/vendor/occt-import-js/occt-import-js-worker.js");
@@ -92,56 +193,115 @@ export default function PcbViewer({ stepUrl }: { stepUrl: string }) {
       if (disposed) return;
       const payload = event.data;
       if (!payload.success || !payload.meshes?.length) {
-        setStatus(payload.error?.message || "STEP import failed. The source file remains available to download.");
+        setStatus(payload.error?.message || "STEP import failed. The committed CAD source remains available.");
         return;
       }
+
       for (const item of payload.meshes) {
         const geometry = new THREE.BufferGeometry();
         geometry.setAttribute("position", new THREE.Float32BufferAttribute(item.attributes.position.array, 3));
-        if (item.attributes.normal?.array) geometry.setAttribute("normal", new THREE.Float32BufferAttribute(item.attributes.normal.array, 3));
-        if (item.index?.array) geometry.setIndex(item.index.array);
-        else geometry.computeVertexNormals();
+        if (item.attributes.normal?.array?.length) {
+          geometry.setAttribute("normal", new THREE.Float32BufferAttribute(item.attributes.normal.array, 3));
+        } else {
+          geometry.computeVertexNormals();
+        }
+        if (item.index?.array?.length) geometry.setIndex(item.index.array);
+        geometry.computeBoundingSphere();
+
         const rgb = item.color && item.color.length >= 3 ? item.color : [0.68, 0.72, 0.77];
-        const material = new THREE.MeshStandardMaterial({ color: new THREE.Color(rgb[0], rgb[1], rgb[2]), metalness: 0.28, roughness: 0.52, side: THREE.DoubleSide });
+        const color = new THREE.Color().setRGB(
+          THREE.MathUtils.clamp(rgb[0], 0, 1),
+          THREE.MathUtils.clamp(rgb[1], 0, 1),
+          THREE.MathUtils.clamp(rgb[2], 0, 1),
+          THREE.SRGBColorSpace
+        );
+        const material = new THREE.MeshStandardMaterial({
+          color,
+          metalness: 0.12,
+          roughness: 0.68,
+          side: THREE.DoubleSide
+        });
         const mesh = new THREE.Mesh(geometry, material);
-        mesh.name = item.name || `CAD part ${group.children.length + 1}`;
-        group.add(mesh);
+        mesh.name = item.name?.trim() || `CAD part ${model.children.length + 1}`;
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+        mesh.frustumCulled = true;
+        originalMaterials.set(mesh, material);
+        model.add(mesh);
       }
-      const bounds = new THREE.Box3().setFromObject(group);
-      const center = bounds.getCenter(new THREE.Vector3());
-      group.position.sub(center);
-      const size = bounds.getSize(new THREE.Vector3());
-      const maxDim = Math.max(size.x, size.y, size.z);
-      fitDistance = maxDim;
-      camera.position.set(maxDim * 1.15, maxDim * 0.9, maxDim * 1.35);
-      camera.near = Math.max(0.1, maxDim / 1000); camera.far = maxDim * 30; camera.updateProjectionMatrix();
-      controls.target.set(0, 0, 0); controls.update(); home.copy(camera.position);
+
+      const bounds = new THREE.Box3().setFromObject(model);
+      bounds.getCenter(modelCenter);
+      bounds.getSize(modelSize);
+      const maxDimension = Math.max(modelSize.x, modelSize.y, modelSize.z);
+      modelRadius = Math.max(1, bounds.getBoundingSphere(new THREE.Sphere()).radius);
+      model.position.sub(modelCenter);
+      modelCenter.set(0, 0, 0);
+
+      const floorY = -modelSize.y * 0.5 - Math.max(0.6, maxDimension * 0.008);
+      ground.position.y = floorY;
+      grid.position.y = floorY + 0.01;
+      const groundScale = Math.max(500, maxDimension * 8);
+      ground.scale.set(groundScale / 2000, 1, groundScale / 2000);
+      grid.scale.setScalar(Math.max(1, maxDimension / 150));
+
+      frameModel();
+      homePosition.copy(camera.position);
+      homeTarget.copy(controls.target);
       setMeshCount(payload.meshes.length);
-      setStatus(`Loaded source STEP assembly · ${payload.meshes.length} tessellated parts`);
+      setStatus(`Loaded committed Rev B2-J STEP assembly · ${payload.meshes.length} CAD bodies · millimetres`);
     };
-    worker.onerror = () => setStatus("CAD worker failed to initialize. Use the source STEP download link.");
-    fetch(stepUrl).then(async response => {
-      if (!response.ok) throw new Error(`STEP request failed: HTTP ${response.status}`);
-      const buffer = await response.arrayBuffer();
-      if (disposed) return;
-      const bytes = new Uint8Array(buffer);
-      worker.postMessage({ format: "step", buffer: bytes, params: { linearUnit: "millimeter", linearDeflectionType: "absolute_value", linearDeflection: 0.12, angularDeflection: 0.45 } }, [bytes.buffer]);
-      setStatus("Parsing the committed Rev B2-J STEP file locally in your browser…");
-    }).catch(error => setStatus(error instanceof Error ? error.message : String(error)));
+
+    worker.onerror = () => setStatus("CAD import worker failed to initialise. Use the source STEP download.");
+    fetch(stepUrl)
+      .then(async response => {
+        if (!response.ok) throw new Error(`STEP request failed: HTTP ${response.status}`);
+        const buffer = await response.arrayBuffer();
+        if (disposed) return;
+        const bytes = new Uint8Array(buffer);
+        worker.postMessage({
+          format: "step",
+          buffer: bytes,
+          params: { linearUnit: "millimeter", linearDeflectionType: "absolute_value", linearDeflection: 0.08, angularDeflection: 0.3 }
+        }, [bytes.buffer]);
+        setStatus("Parsing the committed Rev B2-J STEP assembly locally…");
+      })
+      .catch(error => setStatus(error instanceof Error ? error.message : String(error)));
 
     const resize = () => {
-      camera.aspect = node.clientWidth / Math.max(1, node.clientHeight);
-      camera.updateProjectionMatrix(); renderer.setSize(node.clientWidth, node.clientHeight);
+      const width = Math.max(1, node.clientWidth);
+      const height = Math.max(1, node.clientHeight);
+      camera.aspect = width / height;
+      camera.updateProjectionMatrix();
+      renderer.setSize(width, height);
     };
-    const observer = new ResizeObserver(resize); observer.observe(node);
+    const observer = new ResizeObserver(resize);
+    observer.observe(node);
+
     return () => {
-      disposed = true; cancelAnimationFrame(raf); observer.disconnect(); worker.terminate(); controls.dispose();
-      window.removeEventListener("aegis-cad-home", fitHome);
+      disposed = true;
+      cancelAnimationFrame(raf);
+      observer.disconnect();
+      worker.terminate();
+      controls.dispose();
+      window.removeEventListener("aegis-cad-home", home);
       window.removeEventListener("aegis-cad-view", changeView);
       renderer.domElement.removeEventListener("pointermove", onPointerMove);
       renderer.domElement.removeEventListener("pointerdown", onPointerDown);
-      group.traverse(object => { if (object instanceof THREE.Mesh) { object.geometry.dispose(); const mats = Array.isArray(object.material) ? object.material : [object.material]; mats.forEach(mat => mat.dispose()); } });
-      renderer.dispose(); renderer.domElement.remove();
+      renderer.domElement.removeEventListener("pointerleave", onPointerLeave);
+      model.traverse(object => {
+        if (object instanceof THREE.Mesh) {
+          object.geometry.dispose();
+          const materials = Array.isArray(object.material) ? object.material : [object.material];
+          materials.forEach(material => material.dispose());
+        }
+      });
+      ground.geometry.dispose();
+      (ground.material as THREE.Material).dispose();
+      grid.geometry.dispose();
+      gridMaterials.forEach(material => material.dispose());
+      renderer.dispose();
+      renderer.domElement.remove();
     };
   }, [stepUrl]);
 
@@ -149,7 +309,13 @@ export default function PcbViewer({ stepUrl }: { stepUrl: string }) {
   return <div className="cad-shell">
     <div className="cad-canvas" ref={host} />
     <div className="cad-overlay"><span className="live-dot" /> {status}</div>
-    <div className="cad-tools"><button onClick={() => view("top")}>Top</button><button onClick={() => view("front")}>Front</button><button onClick={() => view("side")}>Side</button><button onClick={() => view("home")}>Fit</button><span>{meshCount ? `${meshCount} parts` : "STEP / OCCT"}</span></div>
+    <div className="cad-tools">
+      <button onClick={() => view("top")}>Top</button>
+      <button onClick={() => view("front")}>Front</button>
+      <button onClick={() => view("side")}>Side</button>
+      <button onClick={() => view("home")}>Fit</button>
+      <span>{meshCount ? `${meshCount} CAD bodies` : "STEP / OCCT"}</span>
+    </div>
     <div className="cad-caption">{selectedPart} · hover to highlight · click to select · drag to orbit · scroll to zoom</div>
   </div>;
 }
