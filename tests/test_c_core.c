@@ -574,6 +574,55 @@ static aegis_err_t exhaust_spares_and_fault_critical(aegis_engine_t *eng, aegis_
     return aegis_engine_tick(eng, pkt);
 }
 
+static void test_reclaimed_block_is_not_erased_before_shed_commit(void) {
+    aegis_sim_hal_t nvm;
+    aegis_engine_t eng;
+    aegis_telemetry_pkt_t pkt;
+
+    ASSERT_TRUE(aegis_engine_factory_init_with_hal(&eng, AEGIS_MODE_AEGISMEM,
+                                                   &nvm, 100000U) == AEGIS_OK,
+                "factory provision persistent NVM");
+
+    /* Exhaust every unassigned spare so the critical recovery path must shed a task. */
+    for (uint8_t b = 9U; b < AEGIS_NUM_BLOCKS; ++b) {
+        ASSERT_TRUE(aegis_hal_inject_stuck_at(&nvm, b, 0U, 0xFFFFULL, 0ULL) == AEGIS_OK,
+                    "mark free spare unusable");
+    }
+
+    const uint8_t victim_task = 3U; /* lowest-priority diagnostics task */
+    const uint8_t victim_block = eng.map.tasks[victim_task].active_block;
+    const uint64_t victim_word0 = nvm.blocks[victim_block].words[0].data;
+    const uint32_t victim_crc = nvm.blocks[victim_block].stored_crc32c;
+    const uint32_t victim_erase_count = nvm.blocks[victim_block].erase_count;
+
+    ASSERT_TRUE(aegis_hal_inject_stuck_at(&nvm, eng.map.tasks[0].active_block,
+                                          0U, 0xFFFFULL, 0ULL) == AEGIS_OK,
+                "inject critical active-block fault");
+
+    /*
+     * Operations 1..3 persist the critical block quarantine. Operation 4 interrupts
+     * the first replica write of the task-shed decision. The reclaimed task's NOR
+     * block must not be touched until that decision has a durable journal quorum.
+     */
+    aegis_hal_arm_power_cut(&nvm, 4);
+    ASSERT_TRUE(aegis_engine_tick(&eng, &pkt) == AEGIS_ERR_POWER_CUT,
+                "power cut must interrupt durable shed-decision commit");
+    ASSERT_TRUE(nvm.power_cuts_triggered == 1U, "exactly one power cut expected");
+
+    ASSERT_TRUE(nvm.blocks[victim_block].words[0].data == victim_word0 &&
+                nvm.blocks[victim_block].stored_crc32c == victim_crc &&
+                nvm.blocks[victim_block].erase_count == victim_erase_count,
+                "reclaimed task data must remain untouched before shed quorum");
+
+    ASSERT_TRUE(aegis_engine_boot_recover(&eng) == AEGIS_OK,
+                "old journal quorum must remain bootable after torn shed record");
+    ASSERT_TRUE(eng.map.tasks[victim_task].mode == TASK_NORMAL &&
+                eng.map.tasks[victim_task].active_block == victim_block,
+                "without shed quorum the old task mapping must remain authoritative");
+    ASSERT_TRUE(nvm.blocks[victim_block].words[0].data == victim_word0,
+                "old authoritative mapping must still reference intact data");
+}
+
 static void test_normal_recovery_relocates_without_fail_closed(void) {
     aegis_engine_t eng;
     aegis_telemetry_pkt_t pkt;
