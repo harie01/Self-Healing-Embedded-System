@@ -56,6 +56,9 @@ static void ledger_append(aegis_engine_t *eng, uint8_t task_id, uint8_t block_id
 }
 
 static void ledger_set_latest_outcome(aegis_engine_t *eng, uint8_t outcome, uint8_t evidence) {
+#if defined(AEGIS_TARGET_NO_SIM)
+    (void)eng;
+#endif
     if (LEDGER_COUNT(eng) == 0U) return;
     uint8_t index = (uint8_t)((LEDGER_HEAD(eng) + AEGIS_FAULT_LEDGER_CAPACITY - 1U) % AEGIS_FAULT_LEDGER_CAPACITY);
     LEDGER_EVENTS(eng)[index].outcome = outcome;
