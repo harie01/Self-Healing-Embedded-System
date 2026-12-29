@@ -24,17 +24,17 @@ The pre-erased spare fast path was applied between the previous current-source b
 
 These are deterministic host-model timings, not measured MCU wall-clock latency. The M3 test injects sequential permanent stuck-at faults into the currently active block for task 0. It is not a random multi-task fault distribution or a physical reliability test.
 
-### Current-source M2 campaign after the fast path
+### Latest current-source M2 campaign after both optimisations
 
-CI run [52480442959](https://github.com/harie01/Self-Healing-Embedded-System/actions/runs/52480442959) also ran 1,800 complete-health-cycle M2 trials (100 per scenario/architecture). All six scenarios completed across AegisMem, dual-bank and watchdog-only modes; the campaign recorded zero silent corruption and no exhausted recovery-pending cycles.
+CI run [52481230857](https://github.com/harie01/Self-Healing-Embedded-System/actions/runs/52481230857) also ran 1,800 complete-health-cycle M2 trials (100 per scenario/architecture). All six scenarios completed across AegisMem, dual-bank and watchdog-only modes; the campaign recorded zero silent corruption and no exhausted recovery-pending cycles.
 
-| AegisMem scenario | p95 before | p95 after | Mean erase delta after | Mean journal commits after |
+| AegisMem scenario | Original 1 MHz p95 | Final 2 MHz p95 | Mean erase delta final | Mean journal commits final |
 |---|---:|---:|---:|---:|
-| Single-bit transient | 140.051 ms | 84.347 ms | 0 | 4 |
-| Double-bit transient | 140.020 ms | 84.318 ms | 0 | 4 |
-| Permanent stuck-at | 140.051 ms | 84.347 ms | 0 | 4 |
-| Bad first spare | 230.169 ms | 176.865 ms | 1 | 6 |
-| Two critical blocks | 272.635 ms | 161.227 ms | 0 | 7 |
+| Single-bit transient | 140.051 ms | 42.581 ms | 0 | 4 |
+| Double-bit transient | 140.020 ms | 42.552 ms | 0 | 4 |
+| Permanent stuck-at | 140.051 ms | 42.581 ms | 0 | 4 |
+| Bad first spare | 230.169 ms | 104.025 ms | 1 | 6 |
+| Two critical blocks | 272.635 ms | 81.295 ms | 0 | 7 |
 
 The active-and-backup-corrupt scenario remains an explicit unrecoverable outcome; it is not counted as successful recovery. The campaign is software simulation, not physical timing.
 
@@ -78,11 +78,11 @@ Current-source M2/M3 simulation shows the effect of the 2 MHz model:
 - M3 one-fault p95: 79.191 ms -> 39.825 ms.
 - M3 nine-fault p95: 847.215 ms -> 455.673 ms.
 
-These are model outputs calculated from the SPI wire time and component timing assumptions. They are not measured board latencies. The first hardware test must capture SCK, CS, MISO/MOSI and WDI while exercising both NVM devices, then measure current and temperature. A later 4–8 MHz profile would require a higher MSI/system-clock configuration and a fresh review of voltage scaling, flash wait states, UART baud, power and signal integrity. NOR erase/program internal times are not reduced by SPI clock changes.
+These are model outputs calculated from the SPI wire time and component timing assumptions. They are not measured board latencies. The first hardware test must capture SCK, CS, MISO/MOSI and WDI while exercising both NVM devices, then measure current and temperature. The 2 MHz setting is datasheet-bounded, not yet measured on the PCB. A later 4–8 MHz profile would require a higher MSI/system-clock configuration and a fresh review of voltage scaling, flash wait states, UART baud, power and signal integrity. NOR erase/program internal times are not reduced by SPI clock changes.
 
 ### P3 — Reduce journal commit amplification without weakening crash consistency
 
-The current-source M3 baseline averages five journal commits for one relocation and 39 for nine. Review each commit against the recovery transaction state machine. Batching is allowed only when the following order remains invariant:
+The final 2 MHz current-source M3 baseline averages four journal commits for one relocation and 32 for nine. The pre-erased spare path removes the erase-intent commit when no erase is needed. Review every remaining commit against the recovery transaction state machine. Batching is allowed only when the following order remains invariant:
 
 - verified source before recovery;
 - durable quorum intent before any destructive erase;
