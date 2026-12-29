@@ -1,5 +1,7 @@
 DO NOT FABRICATE OR ASSEMBLE WITHOUT ENGINEERING SIGN-OFF.
 
+IMPORTANT RELEASE INVALIDATION: The native PCB/schematic sources now use the shortened AegisMem product name. Existing Gerbers and board-layer PDF predate this silkscreen-only branding edit. Regenerate all release outputs from the current native sources, rerun ERC/DRC and schematic/PCB parity, and replace the release manifest/checksums before any fabrication review. The current release exports must not be treated as matching the latest PCB source.
+
 Rev B2-J has passed KiCad ERC/DRC and schematic/PCB parity checks. These checks do not validate physical fit, assembly, power integrity, SPI timing, watchdog behaviour, fault injection, or safety.
 
 Required before sending to a PCB/assembly house:
