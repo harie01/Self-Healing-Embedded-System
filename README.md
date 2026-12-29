@@ -128,7 +128,7 @@ NOR and FRAM share SPI signals and use separate chip-select signals. Rev A, Rev 
 
 ## Verification status
 
-Latest software CI: [run #91](https://github.com/harie01/Self-Healing-Embedded-System/actions/runs/52421989973), commit `eeed7d37d696e6b465626442ecf9ae4d0d3c5109c54f60de43d82f4647f78cd7`. Recorded software/CAD results only; not physical board qualification:
+Latest software CI: [run #100](https://github.com/harie01/Self-Healing-Embedded-System/actions/runs/52422606313), commit `d1b99550e6807f9a25bbc6f7ad0c7efd431f65bdb8887da9b18d859ffcd36a44`. Recorded software/CAD results only; not physical board qualification:
 
 | Evidence | Result | Interpretation |
 |---|---:|---|

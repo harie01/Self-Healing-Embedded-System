@@ -49,7 +49,7 @@ Use the actual order and explain the safety condition at each step:
 - The engine commits the shed decision before destructive reuse.
 - Regression tests inject power loss during the shed-decision commit and verify that the old active data is not erased.
 - A separate test checks least-worn spare selection from persistent counters and verifies that the count survives fresh controller reconstruction.
-- Both tests pass in the latest 32/32 C suite (CI run #91).
+- Both tests pass in the latest 32/32 C suite (CI run #100).
 
 ### 6. Hardware feasibility and exact constraints
 - NOR: W25Q16RV, 256-byte page, 4-KiB sector, tPP 0.25 ms typical / 2 ms max, tSE 30 ms typical / 240 ms max (datasheet Rev J).

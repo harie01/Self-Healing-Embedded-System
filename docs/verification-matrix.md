@@ -1,7 +1,7 @@
 # Verification matrix
 
-**Latest authoritative software run:** GitHub Actions run #91, commit `eeed7d37d696e6b465626442ecf9ae4d0d3c5109c54f60de43d82f4647f78cd7` (2026-12-29).  
-**Result:** workflow success. [Open run #91](https://github.com/harie01/Self-Healing-Embedded-System/actions/runs/52421989973).
+**Latest authoritative software run:** GitHub Actions run #100, commit `d1b99550e6807f9a25bbc6f7ad0c7efd431f65bdb8887da9b18d859ffcd36a44` (2026-12-29).  
+**Result:** workflow success. [Open run #100](https://github.com/harie01/Self-Healing-Embedded-System/actions/runs/52422606313).
 
 A test is marked passed only when it executed and its result was observed. Host tests, software models, target-integration host builds, cross-compiled MCU builds, CAD static checks and physical measurements are separate evidence classes.
 
@@ -32,7 +32,7 @@ Journal v2 uses six 160-byte FRAM slots (960 bytes total). Runtime erase-intent 
 
 ## Previously recorded hardware-design and target evidence
 
-These results are historical evidence from the earlier Rev B2-J audit and were not rerun by CI run #91:
+These results are historical evidence from the earlier Rev B2-J audit and were not rerun by CI run #100:
 
 | ID | Property | Recorded result | Qualification |
 |---|---|---|---|

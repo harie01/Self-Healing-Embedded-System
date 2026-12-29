@@ -1,7 +1,7 @@
 # AegisMem Engineering Validation Plan
 
-**Baseline:** challenge branch, journal format v2, commit `eeed7d37d696e6b465626442ecf9ae4d0d3c5109c54f60de43d82f4647f78cd7`.  
-**Latest software verification:** [GitHub Actions run #91 — success](https://github.com/harie01/Self-Healing-Embedded-System/actions/runs/52421989973).
+**Baseline:** challenge branch, journal format v2, commit `d1b99550e6807f9a25bbc6f7ad0c7efd431f65bdb8887da9b18d859ffcd36a44`.  
+**Latest software verification:** [GitHub Actions run #100 — success](https://github.com/harie01/Self-Healing-Embedded-System/actions/runs/52422606313).
 
 ## Scope and evidence rules
 

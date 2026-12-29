@@ -273,7 +273,7 @@ The repository contains valuable engineering evidence, but several documents are
 | `docs/system-architecture.md` now names W25Q16RVCNJM, MB85RS64T, TPS3828-33 and Rev B2-J | Updated and aligned to current design | Preserve exact-MPN terminology in future edits |
 | `docs/presentation-brief.md` now describes Rev B2-J, journal v2 and current evidence boundaries | Updated; still provisional until organiser PPT template is applied | Do not treat it as the official submission deck |
 | `docs/target-timing-budget.md` now uses W25Q16RV Rev J timing limits; hardware measurements remain outstanding | Datasheet assumptions corrected; not physically measured | Re-run target timing measurements on assembled board |
-| README reports 32/32 C tests and 28/28 virtual SPI checks; verification matrix and validation plan now point to CI run #91 | Latest run #91 is authoritative for software tests; older ARM/CAD records remain separately dated | Keep test counts tied to the exact successful commit and refresh target stack evidence after journal v2 |
+| README reports 32/32 C tests and 28/28 virtual SPI checks; verification matrix and validation plan now point to CI run #100 | Latest run #100 is authoritative for software tests; older ARM/CAD records remain separately dated | Keep test counts tied to the exact successful commit and refresh target stack evidence after journal v2 |
 | README says ARM target build was a prior recorded pass and not rerun in the latest audit; verification matrix reports ARM builds passed in a different checkpoint | Current files | State exact commit/date/toolchain for each build; rerun before submission if possible |
 | No physical board assembly, current measurement, SPI waveform, watchdog timing, brownout test or runtime stack watermark | README and B2-J hardware README | Keep these as open physical validation gates |
 | No exact MPN procurement/qualification sign-off | B2-J README | Verify manufacturer suffix, package, temperature grade, stock/PCN/longevity and approved alternate |
@@ -477,7 +477,7 @@ The follow-up CI run after updating the fixed commit-marker offset reached the C
 
 ## 20. Journal v2 and final software verification record
 
-The journal-v2 changes were validated by GitHub Actions run #91 at commit `eeed7d37d696e6b465626442ecf9ae4d0d3c5109c54f60de43d82f4647f78cd7`:
+The journal-v2 changes were validated by GitHub Actions run #100 at commit `d1b99550e6807f9a25bbc6f7ad0c7efd431f65bdb8887da9b18d859ffcd36a44`:
 
 - C99 core tests: **32 passed, 0 failed**.
 - Python unittest discovery: **51 tests run, 0 failures, 1 skipped** because the archived M2 dataset was unavailable.
