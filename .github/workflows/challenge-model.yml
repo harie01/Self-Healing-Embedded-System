@@ -52,6 +52,12 @@ jobs:
       - name: Exercise comparative M2 FFI harness (ABI smoke test)
         run: python experiments/run_m2_comparative.py --trials 2 --out "$RUNNER_TEMP/m2-abi-smoke"
 
+      - name: Verify archived M2 source-benchmark provenance
+        run: python experiments/verify_m2_current_source.py
+
+      - name: Exercise complete-health-cycle M2 FFI harness
+        run: python experiments/run_m2_comparative.py --complete-health-cycle --trials 2 --out "$RUNNER_TEMP/m2-complete-cycle-smoke"
+
       - name: Run systematic C-engine fault campaign (SECDED, permanent faults, power cuts)
         run: python tools/engineering/run_fault_campaign.py --out "$RUNNER_TEMP/aegismem-fault-campaign.json"
 
