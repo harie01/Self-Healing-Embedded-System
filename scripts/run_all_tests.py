@@ -120,13 +120,26 @@ def main() -> int:
     with tempfile.TemporaryDirectory(prefix="aegismem_test_") as tmp:
         tmp_path = Path(tmp)
 
-        # 1. Pin-map checker (H-03)
-        results.append(
-            run_step(
-                "H-03 Pin-map consistency (CSV vs XML vs board_pins.h)",
-                [sys.executable, "hardware/tools/check_pin_map.py"],
-            )
+        # 1. Pin-map checker (H-03). The legacy Rev A checker can return
+        # exit code 0 after checking only firmware package-pin constants when
+        # the KiCad XML netlist is absent. Do not report that partial result as
+        # a full CSV-to-netlist pin-map PASS.
+        r_pin = run_step(
+            "H-03 Pin-map consistency (CSV vs XML vs board_pins.h)",
+            [sys.executable, "hardware/tools/check_pin_map.py"],
         )
+        if "RESULT: PARTIAL PASS" in str(r_pin.get("stdout_tail", "")):
+            r_pin["status"] = "SKIP"
+            r_pin["reason"] = (
+                "Firmware package-pin constants were checked, but the KiCad "
+                "net-to-pad comparison was unavailable because the legacy "
+                "Rev A XML netlist is not committed. This is not a full H-03 pass."
+            )
+            print(
+                "[SKIP] H-03 full net-to-pad validation unavailable; "
+                "partial firmware-pin evidence retained in JSON."
+            )
+        results.append(r_pin)
 
         # 2. C99 core unit & integration tests
         c_core_bin = tmp_path / f"test_c_core{ext}"
