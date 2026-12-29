@@ -14,7 +14,7 @@ set(FW_INCLUDES
 )
 
 set(FW_DRIVERS
-    src/w25q16jv.c
+    src/w25q16rv.c
     src/mb85rs64v.c
     src/watchdog.c
     src/uart_diag.c

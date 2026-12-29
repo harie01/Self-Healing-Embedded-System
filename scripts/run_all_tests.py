@@ -39,7 +39,7 @@ CORE_SRCS = [
     "c_core/src/aegismem_engine.c",
 ]
 FW_DRIVER_SRCS = [
-    "firmware/src/w25q16jv.c",
+    "firmware/src/w25q16rv.c",
     "firmware/src/mb85rs64v.c",
     "firmware/src/watchdog.c",
     "firmware/src/health_policy.c",

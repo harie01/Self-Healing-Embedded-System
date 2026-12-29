@@ -2,7 +2,7 @@
 #include <string.h>
 
 #include "board_pins.h"
-#include "w25q16jv.h"
+#include "w25q16rv.h"
 #include "mb85rs64v.h"
 #include "aegismem_phys_hal.h"
 #include "aegismem_engine.h"
@@ -299,6 +299,7 @@ static void test_w25q16_wel_and_timeout(void) {
     mock_reset(&m);
     hw = make_mock_ops(&m);
     TEST_CHECK(w25q16_init(&nor, &hw, BOARD_PIN_NOR_CS_PORT, BOARD_PIN_NOR_CS_BIT) == HW_OK, "init");
+    TEST_CHECK(m.tick_ms >= W25Q16_TPUW_MIN_MS, "W25Q16 power-up write inhibit must elapse");
     TEST_CHECK(w25q16_read_jedec_id(&nor, id) == HW_OK, "read jedec");
     TEST_CHECK(w25q16_is_approved_jedec_id(id), "approved EF 40 15");
     TEST_CHECK(!w25q16_is_approved_jedec_id(unapproved), "reject unapproved EF 70 15");

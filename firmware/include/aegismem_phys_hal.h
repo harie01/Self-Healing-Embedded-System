@@ -13,10 +13,10 @@
  *
  * Physical layout inside MB85RS64T (8 KiB):
  *   - 6 alternating journal slots x 192-byte fixed-endian wire records = 1,152 bytes
- *     at offsets 0x0000..0x02FF (no raw C struct casts).
+ *     at offsets 0x0000..0x047F (no raw C struct casts).
  */
 
-#include "w25q16jv.h"
+#include "w25q16rv.h"
 #include "mb85rs64v.h"
 #include "aegismem_types.h"
 #include "aegismem_storage.h"

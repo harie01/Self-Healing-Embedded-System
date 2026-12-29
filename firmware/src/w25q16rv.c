@@ -1,4 +1,4 @@
-#include "w25q16jv.h"
+#include "w25q16rv.h"
 
 static void cs_low(const w25q16_t *dev) {
     dev->hw->gpio_write(dev->hw->ctx, dev->cs_port, dev->cs_bit, false);
@@ -9,7 +9,8 @@ static void cs_high(const w25q16_t *dev) {
 }
 
 hw_status_t w25q16_init(w25q16_t *dev, const aegis_hw_ops_t *hw, uint8_t cs_port, uint8_t cs_bit) {
-    if (!dev || !hw || !hw->spi_transfer || !hw->gpio_write || !hw->get_tick_ms) {
+    if (!dev || !hw || !hw->spi_transfer || !hw->gpio_write ||
+        !hw->get_tick_ms || !hw->delay_ms) {
         return HW_ERR_INVALID;
     }
     dev->hw = hw;
@@ -18,7 +19,14 @@ hw_status_t w25q16_init(w25q16_t *dev, const aegis_hw_ops_t *hw, uint8_t cs_port
     dev->page_prog_timeout_ms = 20U;      /* W25Q16RV tPP max = 2 ms; conservative timeout */
     dev->sector_erase_timeout_ms = 600U;  /* W25Q16RV tSE max = 240 ms; conservative timeout */
     cs_high(dev);
-    return HW_OK;
+
+    /* W25Q16RV specifies a 5 ms post-power-up write inhibit. The MCU may also
+     * reset while a NOR erase/program operation continues independently.
+     * Wait for BUSY to clear before cold-boot reads; the prototype only issues
+     * 4 KiB erase/page-program operations, so 240 ms is the relevant maximum.
+     * A device still busy after that limit is rejected, not read speculatively. */
+    hw->delay_ms(hw->ctx, W25Q16_TPUW_MIN_MS);
+    return w25q16_wait_ready(dev, W25Q16_BOOT_BUSY_TIMEOUT_MS);
 }
 
 bool w25q16_is_approved_jedec_id(const uint8_t id[3]) {

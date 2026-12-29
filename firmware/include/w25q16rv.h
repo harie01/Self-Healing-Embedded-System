@@ -1,5 +1,5 @@
-#ifndef AEGIS_W25Q16JV_H
-#define AEGIS_W25Q16JV_H
+#ifndef AEGIS_W25Q16RV_H
+#define AEGIS_W25Q16RV_H
 
 /*
  * 16-Mbit / 2-MiB Winbond SPI NOR command driver (W25Q16JV/RV compatible subset).
@@ -34,6 +34,11 @@
 #define W25Q16_JEDEC_MFG          0xEFU
 #define W25Q16_JEDEC_MEMTYPE      0x40U /* W25Q16JV and W25Q16RV 16-Mbit profile */
 #define W25Q16_JEDEC_CAP          0x15U
+
+/* Selected MPN: W25Q16RVCNJM (RV DTR variant). This driver deliberately
+ * uses standard 1-1-1 SPI instructions only; DTR/dual/quad modes are disabled. */
+#define W25Q16_TPUW_MIN_MS          5U
+#define W25Q16_BOOT_BUSY_TIMEOUT_MS 240U
 
 typedef struct {
     const aegis_hw_ops_t *hw;
