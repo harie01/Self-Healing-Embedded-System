@@ -1,20 +1,20 @@
 # STM32L432 target memory footprint
 
-**Status: previous target measurement superseded by journal-v2 change.**
+**Status: previous target measurement superseded by journal-v3 change.**
 
-The checked-in ELF/map/stack measurements below were generated before the fault-map expansion from 112 bytes to 144 bytes. They are historical evidence only and must not be quoted as the current firmware footprint.
+The checked-in ELF/map/stack measurements below were generated before the fault-map expansion from 112 bytes to 176 bytes. They are historical evidence only and must not be quoted as the current firmware footprint.
 
-## Historical pre-journal-v2 measurement (not current)
+## Historical pre-journal-v3 measurement (not current)
 
 | Item | Previous size | Status |
 |---|---:|---|
-| `aegis_engine_t`, `AEGIS_TARGET_NO_SIM` | 240 B | Pre-v2; rebuild required |
+| `aegis_engine_t`, `AEGIS_TARGET_NO_SIM` | 240 B | Pre-v3; rebuild required |
 | `aegis_fault_map_t` | 112 B | Pre-v2; rebuild required |
 | `.text` | 11,472 B | Pre-v2; rebuild required |
 | Reserved MSP stack | 8,192 B | Linker configuration; recheck with current image |
 | Worst reviewed static call chain plus FPU exception frame | 3,524 B | Pre-v2; rebuild required |
 
-## Current journal-v2 sizes
+## Current journal-v3 sizes
 
 The current `aegis_fault_map_t` includes 16 saturating 32-bit erase-intent counters. Its expected C ABI size is 176 bytes (verify with the ARM target compiler before release). The target engine contains this map, so the prior 240-byte engine measurement is no longer valid; the expected size rises by at least 64 bytes, to approximately 304 bytes, subject to target ABI alignment and other source changes.
 
