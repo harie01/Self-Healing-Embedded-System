@@ -53,4 +53,12 @@ Strict C99 flags: -std=c99 -O2 -Wall -Wextra -Werror -pedantic -Wshadow -Wconver
 - No physical brownout/power-cut test was performed on the STM32L432KC, W25Q16RV or MB85RS64T.
 - The campaign validates the simulator persistent-operation model; it does not prove real-device
   brownout behaviour, SPI bus recovery, MCU reset timing, or hardware watchdog interactions.
-- A target ARM cross-build and post-push CI result remain separate verification gates.
+- ARM target CI (run 52473076238) passes: NUCLEO-L432KC ELF linked; target structures are 304/320 B and 176/192 B; .text is 15,340 B, .bss 164 B, and .golden_core 80 B. Static stack-chain analysis reports 3,828 B worst-case against an 8,192 B reserved stack (4,364 B margin). This is static analysis only; runtime stack-watermark measurement remains a hardware task.
+
+
+## Post-push target and workflow verification
+
+- Challenge validation run: 52473076238 — success.
+- ARM target build and static stack-chain check: success. The explicit noinline annotation keeps read_replica visible to the compiler's .su stack-usage output; the checker now accounts for it.
+- Local Lab workflow run: 52473076277 — success after replacing actions/checkout@v4 with the repository's SHA-256 object-format checkout sequence.
+- Static target analysis is not a substitute for a runtime stack-watermark measurement, physical power interruption, or peripheral bring-up on the NUCLEO-L432KC carrier.
