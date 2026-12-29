@@ -1,7 +1,7 @@
 # AegisMem Feasibility and Innovation Research Review
 
 **Review date:** 2026-12-29
-**Baseline:** `challenge` at `95398f8cd6ae58d1d94cf8134bf5b12b149525c97e5126edca411a402a27f650`
+**Validated software baseline:** `challenge` at `95398f8cd6ae58d1d94cf8134bf5b12b149525c97e5126edca411a402a27f650`
 **Purpose:** Strengthen the Round 1 feasibility and innovation case using manufacturer documentation, established memory-reliability methods, current research, system-level failure analysis, manufacturing constraints and India deployment realities.
 
 > **Evidence rule:** This is a design/research review, not a qualification report. It does not certify the PCB, prove physical recovery, establish a safety integrity level, or turn simulated outcomes into field reliability data. Features marked **proposed** are not claimed as implemented.
@@ -636,13 +636,13 @@ The current M2 source-built results show equal 100% recovery success for AegisMe
 
 ## 27. Authoritative verification snapshot — 2026-12-29
 
-This section supersedes historical CI counts and target-resource caveats in sections 19–25. It is the current evidence snapshot for the remote `challenge` branch. It does not establish physical hardware readiness.
+This section supersedes historical CI counts and target-resource caveats in sections 19–25. Its test and target figures are from the validated software baseline below; two follow-up commits after that baseline only refreshed documentation and the M2 harness module docstring. The latest branch's own CI run must finish before calling the newest HEAD green. This does not establish physical hardware readiness.
 
-**Repository state**
-- Branch: `challenge`
-- HEAD: `95398f8cd6ae58d1d94cf8134bf5b12b149525c97e5126edca411a402a27f650`
-- Commit: `ci: clarify current-source M2 provenance step`
-- GitHub Actions run: [52476721993](https://github.com/harie01/Self-Healing-Embedded-System/actions/runs/52476721993) — completed successfully.
+**Repository / validation state**
+- Branch: `challenge`.
+- Validated software commit: `95398f8cd6ae58d1d94cf8134bf5b12b149525c97e5126edca411a402a27f650` (`ci: clarify current-source M2 provenance step`).
+- Validation run: [52476721993](https://github.com/harie01/Self-Healing-Embedded-System/actions/runs/52476721993) — completed successfully, including both host validation and ARM target-build jobs.
+- Follow-up commits refreshed this feasibility snapshot and clarified the M2 harness docstring; they did not change executable code. Their new branch CI runs were queued when this section was refreshed.
 
 **Current automated evidence**
 - Strict C99 core suite: 40 passed, 0 failed.
