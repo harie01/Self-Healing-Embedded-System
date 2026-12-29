@@ -96,7 +96,7 @@ CALL_CHAINS: Dict[str, List[str]] = {
         "aegis_engine_tick",
         "relocate_task_aegismem",
         "aegis_journal_commit_storage",
-        "aegis_journal_load_storage.part.0",
+        "aegis_journal_load_storage",
         "read_replica",
         "mb85rs64v_read",
         "hw_spi_transfer",
@@ -142,12 +142,12 @@ CALL_CHAINS: Dict[str, List[str]] = {
     ],
     "tick_relocate_journal_compare": [
         "Reset_Handler", "main", "aegis_engine_tick", "relocate_task_aegismem",
-        "aegis_journal_commit_storage", "aegis_journal_load_storage.part.0",
+        "aegis_journal_commit_storage", "aegis_journal_load_storage",
         "read_replica", "maps_equal",
     ],
     "tick_relocate_journal_copy": [
         "Reset_Handler", "main", "aegis_engine_tick", "relocate_task_aegismem",
-        "aegis_journal_commit_storage", "aegis_journal_load_storage.part.0",
+        "aegis_journal_commit_storage", "aegis_journal_load_storage",
         "read_replica",
     ],
     "tick_relocate_journal_write_verify_spi": [
