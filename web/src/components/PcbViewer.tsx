@@ -28,8 +28,10 @@ export default function PcbViewer({ stepUrl }: { stepUrl: string }) {
     let modelCenter = new THREE.Vector3();
     let modelSize = new THREE.Vector3(100, 5, 75);
     let modelRadius = 65;
+    let boardBottomZ = -0.2;
     let homePosition = new THREE.Vector3();
     let homeTarget = new THREE.Vector3();
+    const homeUp = new THREE.Vector3(0, 0, 1);
     const originalMaterials = new Map<THREE.Mesh, THREE.MeshStandardMaterial>();
 
     const scene = new THREE.Scene();
@@ -141,6 +143,7 @@ export default function PcbViewer({ stepUrl }: { stepUrl: string }) {
     };
 
     const home = () => {
+      camera.up.copy(homeUp);
       camera.position.copy(homePosition);
       controls.target.copy(homeTarget);
       controls.update();
@@ -237,14 +240,16 @@ export default function PcbViewer({ stepUrl }: { stepUrl: string }) {
       const bounds = new THREE.Box3().setFromObject(model);
       bounds.getCenter(modelCenter);
       bounds.getSize(modelSize);
+      // KiCad STEP board bottom is at source Z=0; connector tails extend below it.
+      // Use the PCB underside as the shadow datum, not the lowest pin tip.
+      boardBottomZ = -modelCenter.z - 0.18;
       const maxDimension = Math.max(modelSize.x, modelSize.y, modelSize.z);
       modelRadius = Math.max(1, bounds.getBoundingSphere(new THREE.Sphere()).radius);
       model.position.sub(modelCenter);
       modelCenter.set(0, 0, 0);
 
-      const floorZ = -modelSize.z * 0.5 - Math.max(0.6, maxDimension * 0.008);
-      ground.position.z = floorZ;
-      grid.position.z = floorZ + 0.01;
+      ground.position.z = boardBottomZ;
+      grid.position.z = boardBottomZ - 0.02;
       const groundScale = Math.max(500, maxDimension * 8);
       ground.scale.set(groundScale / 2000, 1, groundScale / 2000);
       grid.scale.setScalar(Math.max(1, maxDimension / 150));
@@ -252,6 +257,7 @@ export default function PcbViewer({ stepUrl }: { stepUrl: string }) {
       frameModel();
       homePosition.copy(camera.position);
       homeTarget.copy(controls.target);
+      homeUp.copy(camera.up);
       setMeshCount(payload.meshes.length);
       setStatus(`Loaded AegisMem carrier STEP · ${payload.meshes.length} CAD bodies · native Z-up · millimetres`);
     };
