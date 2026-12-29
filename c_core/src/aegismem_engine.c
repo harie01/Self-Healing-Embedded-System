@@ -899,8 +899,9 @@ aegis_err_t aegis_engine_tick(aegis_engine_t *eng, aegis_telemetry_pkt_t *out_pk
         bool active_dead = false;
         bool any_shed = false;
         for (uint8_t b = 0U; b < AEGIS_NUM_BLOCKS; ++b) {
-            if (eng->map.block_state[b] == BLOCK_DEAD) {
-                any_dead = true;
+            if (eng->map.block_state[b] == BLOCK_DEAD ||
+                eng->map.block_state[b] == BLOCK_SUSPECT) {
+                any_dead = true; /* SUSPECT is isolated from allocation and means degraded service. */
             }
         }
         for (uint8_t t = 0U; t < AEGIS_MAX_TASKS; ++t) {
