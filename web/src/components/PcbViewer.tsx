@@ -9,11 +9,15 @@ export default function PcbViewer({ stepUrl }: { stepUrl: string }) {
   const host = useRef<HTMLDivElement>(null);
   const [status, setStatus] = useState("Loading native STEP assembly…");
   const [meshCount, setMeshCount] = useState(0);
+  const [selectedPart, setSelectedPart] = useState("Select a component in the model");
 
   useEffect(() => {
     const node = host.current;
     if (!node) return;
     let disposed = false;
+    let fitDistance = 130;
+    let selectedMesh: THREE.Mesh | null = null;
+    let hoveredMesh: THREE.Mesh | null = null;
     const scene = new THREE.Scene();
     scene.background = new THREE.Color("#171a1d");
     const camera = new THREE.PerspectiveCamera(42, node.clientWidth / Math.max(1, node.clientHeight), 0.1, 100000);
@@ -23,6 +27,7 @@ export default function PcbViewer({ stepUrl }: { stepUrl: string }) {
     renderer.setSize(node.clientWidth, node.clientHeight);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     node.appendChild(renderer.domElement);
+    renderer.domElement.style.cursor = "grab";
     scene.add(new THREE.HemisphereLight(0xe4e8ed, 0x333941, 2.1));
     const key = new THREE.DirectionalLight(0xffffff, 2.3); key.position.set(90, 130, 100); scene.add(key);
     const fill = new THREE.DirectionalLight(0x8da7c5, 1.1); fill.position.set(-100, 30, -80); scene.add(fill);
@@ -31,10 +36,54 @@ export default function PcbViewer({ stepUrl }: { stepUrl: string }) {
     controls.minDistance = 10; controls.maxDistance = 900;
     const group = new THREE.Group(); scene.add(group);
     const grid = new THREE.GridHelper(150, 30, 0x394149, 0x252c32); grid.position.y = -1; scene.add(grid);
+    const raycaster = new THREE.Raycaster();
+    const pointer = new THREE.Vector2();
     const home = new THREE.Vector3();
     let raf = 0;
+    const updateHighlight = () => {
+      group.traverse(object => {
+        if (!(object instanceof THREE.Mesh) || !(object.material instanceof THREE.MeshStandardMaterial)) return;
+        if (object === selectedMesh) {
+          object.material.emissive.set("#b58c48"); object.material.emissiveIntensity = 0.5;
+        } else if (object === hoveredMesh) {
+          object.material.emissive.set("#587d91"); object.material.emissiveIntensity = 0.34;
+        } else {
+          object.material.emissive.set("#000000"); object.material.emissiveIntensity = 0;
+        }
+      });
+    };
     const fitHome = () => { camera.position.copy(home); controls.target.set(0, 0, 0); controls.update(); };
+    const changeView = (event: Event) => {
+      const view = (event as CustomEvent<string>).detail;
+      if (view === "top") camera.position.set(0, fitDistance * 1.8, 0.001);
+      else if (view === "front") camera.position.set(0, fitDistance * 0.55, fitDistance * 1.65);
+      else if (view === "side") camera.position.set(fitDistance * 1.65, fitDistance * 0.55, 0);
+      else { fitHome(); return; }
+      controls.target.set(0, 0, 0); controls.update();
+    };
+    const onPointerMove = (event: PointerEvent) => {
+      const rect = renderer.domElement.getBoundingClientRect();
+      pointer.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
+      pointer.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
+      raycaster.setFromCamera(pointer, camera);
+      const hit = raycaster.intersectObjects(group.children, true).find(item => item.object instanceof THREE.Mesh);
+      const next = hit?.object instanceof THREE.Mesh ? hit.object : null;
+      if (next !== hoveredMesh) {
+        hoveredMesh = next; updateHighlight();
+        setSelectedPart(selectedMesh ? `Selected: ${selectedMesh.name}` : hoveredMesh ? `Hover: ${hoveredMesh.name}` : "Select a component in the model");
+      }
+      renderer.domElement.style.cursor = hoveredMesh ? "pointer" : "grab";
+    };
+    const onPointerDown = () => {
+      if (!hoveredMesh) return;
+      selectedMesh = hoveredMesh;
+      updateHighlight();
+      setSelectedPart(`Selected: ${selectedMesh.name}`);
+    };
     window.addEventListener("aegis-cad-home", fitHome);
+    window.addEventListener("aegis-cad-view", changeView);
+    renderer.domElement.addEventListener("pointermove", onPointerMove);
+    renderer.domElement.addEventListener("pointerdown", onPointerDown);
     const animate = () => { raf = requestAnimationFrame(animate); controls.update(); renderer.render(scene, camera); };
     animate();
 
@@ -63,6 +112,7 @@ export default function PcbViewer({ stepUrl }: { stepUrl: string }) {
       group.position.sub(center);
       const size = bounds.getSize(new THREE.Vector3());
       const maxDim = Math.max(size.x, size.y, size.z);
+      fitDistance = maxDim;
       camera.position.set(maxDim * 1.15, maxDim * 0.9, maxDim * 1.35);
       camera.near = Math.max(0.1, maxDim / 1000); camera.far = maxDim * 30; camera.updateProjectionMatrix();
       controls.target.set(0, 0, 0); controls.update(); home.copy(camera.position);
@@ -87,15 +137,19 @@ export default function PcbViewer({ stepUrl }: { stepUrl: string }) {
     return () => {
       disposed = true; cancelAnimationFrame(raf); observer.disconnect(); worker.terminate(); controls.dispose();
       window.removeEventListener("aegis-cad-home", fitHome);
+      window.removeEventListener("aegis-cad-view", changeView);
+      renderer.domElement.removeEventListener("pointermove", onPointerMove);
+      renderer.domElement.removeEventListener("pointerdown", onPointerDown);
       group.traverse(object => { if (object instanceof THREE.Mesh) { object.geometry.dispose(); const mats = Array.isArray(object.material) ? object.material : [object.material]; mats.forEach(mat => mat.dispose()); } });
       renderer.dispose(); renderer.domElement.remove();
     };
   }, [stepUrl]);
 
+  const view = (name: string) => window.dispatchEvent(new CustomEvent("aegis-cad-view", { detail: name }));
   return <div className="cad-shell">
     <div className="cad-canvas" ref={host} />
     <div className="cad-overlay"><span className="live-dot" /> {status}</div>
-    <div className="cad-tools"><button onClick={() => window.dispatchEvent(new Event("aegis-cad-home"))}>Fit model</button><span>{meshCount ? `${meshCount} parts` : "STEP / OCCT"}</span></div>
-    <div className="cad-caption">Native STEP geometry · browser-side OCCT tessellation · no rendered mockup</div>
+    <div className="cad-tools"><button onClick={() => view("top")}>Top</button><button onClick={() => view("front")}>Front</button><button onClick={() => view("side")}>Side</button><button onClick={() => view("home")}>Fit</button><span>{meshCount ? `${meshCount} parts` : "STEP / OCCT"}</span></div>
+    <div className="cad-caption">{selectedPart} · hover to highlight · click to select · drag to orbit · scroll to zoom</div>
   </div>;
 }
