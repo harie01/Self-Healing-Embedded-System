@@ -1,0 +1,74 @@
+name: AegisMem KiCad CAD validation
+
+on:
+  push:
+    branches: [challenge]
+    paths:
+      - 'hardware/kicad/aegismem-nucleo-carrier-rev-b2j/**'
+      - 'hardware/kicad/aegismem-nucleo-carrier-rev-b2k/**'
+      - '.github/workflows/cad-validation.yml'
+  pull_request:
+    branches: [challenge]
+    paths:
+      - 'hardware/kicad/aegismem-nucleo-carrier-rev-b2j/**'
+      - 'hardware/kicad/aegismem-nucleo-carrier-rev-b2k/**'
+      - '.github/workflows/cad-validation.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: aegismem-cad-${{ github.ref }}-${{ github.sha }}
+  cancel-in-progress: false
+
+jobs:
+  cad-validation:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - name: Checkout SHA-256 repository
+        shell: bash
+        run: |
+          git init --object-format=sha256
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          git -c protocol.version=2 fetch --no-tags --depth=1 origin "$GITHUB_REF"
+          git checkout --detach FETCH_HEAD
+
+      - name: Install KiCad 10 stable CLI and Python bindings
+        shell: bash
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y software-properties-common
+          sudo add-apt-repository --yes ppa:kicad/kicad-10.0-releases
+          sudo apt-get update
+          sudo apt-get install -y kicad python3-pcbnew
+          kicad-cli version | grep -E '^10\.0\.'
+          python3 -c 'import pcbnew; print("pcbnew Python binding: PASS")'
+
+      - name: Run ERC, DRC and schematic parity on B2-J and B2-K
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/kicad-reports"
+          for revision in b2j b2k; do
+            dir="hardware/kicad/aegismem-nucleo-carrier-rev-${revision}"
+            kicad-cli sch erc --output "$RUNNER_TEMP/kicad-reports/erc-${revision}.rpt" \
+              --severity-all --exit-code-violations "$dir/aegismem-nucleo-carrier.kicad_sch"
+            kicad-cli pcb drc --output "$RUNNER_TEMP/kicad-reports/drc-${revision}.rpt" \
+              --severity-all --units mm --refill-zones --all-track-errors \
+              --schematic-parity --exit-code-violations "$dir/aegismem-nucleo-carrier.kicad_pcb"
+          done
+
+      - name: Verify B2-J connector map, STEP structure and release manifest
+        run: |
+          python3 hardware/kicad/aegismem-nucleo-carrier-rev-b2j/verify_carrier_pin_map.py
+          python3 hardware/kicad/aegismem-nucleo-carrier-rev-b2j/verify_step_assembly.py
+          python3 hardware/kicad/aegismem-nucleo-carrier-rev-b2j/verify_release_manifest.py
+
+      - name: Upload KiCad reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: aegismem-kicad-erc-drc
+          path: ${{ runner.temp }}/kicad-reports/
+          if-no-files-found: error

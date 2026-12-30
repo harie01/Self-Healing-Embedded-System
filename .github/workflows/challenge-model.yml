@@ -69,6 +69,10 @@ jobs:
           python experiments/run_m3_sequential.py --trials 100 --max-faults 16 --seed 20261229 --out "$RUNNER_TEMP/m3-current-source"
           python experiments/verify_m3_current_source.py --dir "$RUNNER_TEMP/m3-current-source"
 
+      - name: Run paired randomized cross-task M4 fault-topology campaign (100 trials per depth)
+        run: |
+          python experiments/run_m4_cross_task.py --trials 100 --max-faults 8 --seed 20261230 --out "$RUNNER_TEMP/m4-cross-task"
+          python experiments/verify_m4_cross_task.py --dir "$RUNNER_TEMP/m4-cross-task"
       - name: Run systematic C-engine fault campaign (SECDED, permanent faults, power cuts)
         run: python tools/engineering/run_fault_campaign.py --out "$RUNNER_TEMP/aegismem-fault-campaign.json"
 
@@ -111,6 +115,8 @@ jobs:
             ${{ runner.temp }}/m2-current-source/build_manifest.json
             ${{ runner.temp }}/m3-current-source/raw_trials.csv
             ${{ runner.temp }}/m3-current-source/summary.json
+            ${{ runner.temp }}/m4-cross-task/raw_trials.csv
+            ${{ runner.temp }}/m4-cross-task/summary.json
           if-no-files-found: ignore
 
   target-build:
@@ -124,11 +130,19 @@ jobs:
           git -c protocol.version=2 fetch --no-tags --depth=1 origin "${GITHUB_REF}"
           git checkout --detach FETCH_HEAD
 
-      - name: Install ARM GNU toolchain and CMake
+      - name: Install pinned Arm GNU Toolchain 15.2.Rel1 and CMake
+        shell: bash
         run: |
           sudo apt-get update
-          sudo apt-get install -y gcc-arm-none-eabi binutils-arm-none-eabi libnewlib-arm-none-eabi cmake make
-
+          sudo apt-get install -y cmake make curl xz-utils
+          archive=arm-gnu-toolchain-15.2.rel1-x86_64-arm-none-eabi.tar.xz
+          url="https://developer.arm.com/-/media/Files/downloads/gnu/15.2.rel1/binrel/$archive"
+          curl --fail --location --retry 3 --output "$RUNNER_TEMP/$archive" "$url"
+          echo "597893282ac8c6ab1a4073977f2362990184599643b4c5ee34870a8215783a16  $RUNNER_TEMP/$archive" | sha256sum --check --status
+          tar -xJf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP"
+          toolchain="$RUNNER_TEMP/arm-gnu-toolchain-15.2.rel1-x86_64-arm-none-eabi/bin"
+          echo "$toolchain" >> "$GITHUB_PATH"
+          "$toolchain/arm-none-eabi-gcc" --version | head -n 1 | grep -F '15.2.1'
       - name: Build NUCLEO-L432KC carrier firmware ELF
         run: |
           cmake -S "$GITHUB_WORKSPACE/firmware" -B "$GITHUB_WORKSPACE/build/target" -G "Unix Makefiles" \

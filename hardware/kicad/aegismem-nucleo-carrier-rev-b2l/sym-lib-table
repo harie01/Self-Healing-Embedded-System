@@ -1,0 +1,3 @@
+(sym_lib_table
+    (lib (name "AegisMem") (type "KiCad") (uri "${KIPRJMOD}/AegisMem.kicad_sym") (options "") (descr "AegisMem 150-mil memory symbols"))
+)

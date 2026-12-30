@@ -10,7 +10,7 @@
 
 ## Current verification evidence
 
-- New innovation method: Temporal–Replica Corroboration (TRC) re-reads an integrity-failing active or backup block twice and requires exact raw codeword/CRC stability before media quarantine or backup repair. A changing sample returns RECOVERY_PENDING, records READ_INSTABILITY and does not alter the map, rewrite a backup or consume a spare. Regression covers active reads, backup verification, background scrub and cold boot.
+- New innovation method: Temporal-Replica Corroboration (TRC) re-reads an integrity-failing active or backup block twice and requires exact raw codeword/CRC stability before media quarantine or backup repair. A changing sample returns RECOVERY_PENDING, records READ_INSTABILITY and does not alter the map, rewrite a backup or consume a spare. Regression covers active reads, backup verification, background scrub and cold boot.
 
 - Final post-TRC integrated regression: 18/18 steps pass, 0 skipped; C core 54/54, E-02 layout 5/5, STM32 default-profile firmware 14/14, NUCLEO profile 15/15, UART lab profile 16/16, Python 83 tests (one historical M2 reproduction test skipped inside the suite), HIL mock, virtual SPI HIL 51/51, Rev B2-J ERC/DRC/pin map, and SPICE 17/17. Evidence: results/validation/innovation-trc-final.json. Host/simulation evidence only, not physical hardware.
 - Python suite: 83 tests pass; one historical M2 reproduction test skipped because its archived DLL/CSV pair is not restored.
@@ -80,3 +80,9 @@
 **Do not order/fabricate Rev B2-K yet.** Remaining open hardware design work: bulk capacitor/SPI test access/MISO bias (P3-3), J7 ESD/series/I2C protection (P3-4), and routing/assembly simplification (P3-5). P2-12 is only CAD-verified; P0-5, P0-3, P1-10/P1-11 and P3-8 still require physical fit/timing/stack measurements before hardware readiness can be claimed.
 
 After the final BOM and metadata refresh, rerun the release-manifest verifier and all regression gates. Commit/push only after the report, source snapshots and manifest are mutually consistent.
+
+## 2026-12-30 research addendum: M4 cross-task methodology
+
+M4 is implemented in `experiments/run_m4_cross_task.py`, verified by `experiments/verify_m4_cross_task.py`, and included in `.github/workflows/challenge-model.yml`. The current 2,400-trial campaign passed provenance, schedule-pairing, architecture-coverage, complete-AegisMem-injection and summary-recomputation checks. Results and methodological limitations are documented in `docs/research/m4-cross-task-methodology.md`.
+
+The 47-finding count remains **28 closed, 16 partial, 3 open**. P2-14 remains partial because equal-storage N-copy+ECC has not been implemented. P2-15 remains partial because the original 25-mutant set is not available for an auditable rerun. P3-1 and P3-11 remain partial because the full repository metric pipeline and KiCad/toolchain CI gates are not complete. No physical hardware gate is closed by M4.

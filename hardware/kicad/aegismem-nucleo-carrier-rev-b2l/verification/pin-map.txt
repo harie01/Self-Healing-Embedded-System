@@ -1,0 +1,1 @@
+NOT RUN for B2-L. The existing verifier requires the KiCad pcbnew Python module, which was not available in the active system Python during this audit. The previously inherited B2-K result is not valid evidence for B2-L. Do not infer connector-map correctness from this file.

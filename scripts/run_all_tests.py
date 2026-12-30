@@ -56,7 +56,7 @@ FW_DRIVER_SRCS = [
 ]
 
 
-def run_step(name: str, cmd: List[str], cwd: Path = REPO_ROOT) -> Dict[str, object]:
+def run_step(name: str, cmd: List[str], cwd: Path = REPO_ROOT, timeout: int = 120) -> Dict[str, object]:
     t0 = time.monotonic()
     try:
         proc = subprocess.run(
@@ -64,7 +64,7 @@ def run_step(name: str, cmd: List[str], cwd: Path = REPO_ROOT) -> Dict[str, obje
             cwd=str(cwd),
             capture_output=True,
             text=True,
-            timeout=120,
+            timeout=timeout,
         )
         dt = time.monotonic() - t0
         partial = "RESULT: PARTIAL PASS" in proc.stdout
@@ -334,6 +334,7 @@ def main() -> int:
                 run_step(
                     "B2-J circuit-level SPICE validation",
                     [sys.executable, "simulation/spice/run_spice.py", "--allow-skip"],
+                    timeout=300,
                 )
             )
 

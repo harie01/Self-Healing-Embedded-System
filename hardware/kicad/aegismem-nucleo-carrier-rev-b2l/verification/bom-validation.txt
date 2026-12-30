@@ -1,0 +1,1 @@
+B2-L BOM reference coverage: 46/46 PCB footprint references represented after expanding grouped reference ranges. This is reference coverage only. Manufacturer part numbers for C4, C5, R12-R17 remain TBD where noted; R15/R16 are DNP. Test pads TP1-TP9 are bare copper features, not purchased parts. No sourcing or fabrication approval is implied.

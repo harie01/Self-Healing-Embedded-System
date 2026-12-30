@@ -44,7 +44,7 @@ The current hardware reference is the **Rev B2-J NUCLEO-L432KC carrier**. The ST
 ## Recovery method
 
 1. Detect integrity faults using ECC and CRC checks.
-2. If an ECC/CRC observation fails, apply Temporal–Replica Corroboration (TRC): compare two further complete reads with the first raw codeword and CRC; defer destructive action if samples disagree.
+2. If an ECC/CRC observation fails, apply Temporal-Replica Corroboration (TRC): compare two further complete reads with the first raw codeword and CRC; defer destructive action if samples disagree.
 3. Validate the recovery source before using it.
 4. Persist recovery intent and state in FRAM.
 5. Quarantine the affected logical block.
@@ -55,7 +55,7 @@ The three logical journal replicas share one physical FRAM device. They are not 
 
 ## Innovation and trade-offs
 
-The differentiator is the recovery protocol around the memory: persistent intent, verify-before-restore, quarantine, readback validation and explicit fail-closed states. The new Temporal–Replica Corroboration (TRC) gate requires a failing raw read to be reproduced by two subsequent full reads before the engine can quarantine the region; inconsistent samples are logged and deferred without consuming a spare. TRC is implemented and host-tested (54/54 C core tests), but not yet validated against physical SPI noise. In the tested model AegisMem contains deeper sequential faults than the dual-bank baseline, but costs more recovery time and write/erase work. It is a fault-containment design, not a latency-optimised memory driver.
+The differentiator is the recovery protocol around the memory: persistent intent, verify-before-restore, quarantine, readback validation and explicit fail-closed states. The new Temporal-Replica Corroboration (TRC) gate requires a failing raw read to be reproduced by two subsequent full reads before the engine can quarantine the region; inconsistent samples are logged and deferred without consuming a spare. TRC is implemented and host-tested (54/54 C core tests), but not yet validated against physical SPI noise. In the tested model AegisMem contains deeper sequential faults than the dual-bank baseline, but costs more recovery time and write/erase work. It is a fault-containment design, not a latency-optimised memory driver.
 
 ## Methodology and evidence
 
@@ -71,6 +71,7 @@ The engineering workflow separates software, target-build, CAD and circuit-model
 | Evidence | Result | Interpretation |
 |---|---:|---|
 | M3 current-source sequential-fault campaign | 2,700 paired trials; 100 per fault depth k=1..9 across three architectures | Compiled host C-engine simulation; source/library/raw CSV hashes verified |
+| M4 cross-task fault-topology campaign | 2,400 paired trials; 100 per fault depth k=1..8 across three architectures; all four task roles exercised | Deterministic paired random schedules; source/library/harness/raw CSV hashes verified; simulation only |
 | AegisMem application API availability | 100% in tested k=1..9 workload | One task-0 sequential-fault schedule, not a hardware guarantee |
 | Mean relocations at k=9 | 3.0 | Three-correctable-event per-block threshold; nine injected events do not mean nine relocations |
 | Silent corruption | 0 observed in the 2,700-trial M3 campaign | Limited to tested model, task and schedules |
@@ -80,7 +81,7 @@ The engineering workflow separates software, target-build, CAD and circuit-model
 | Circuit simulation | 17/17 cases passed | Behavioural models with stated parasitic assumptions |
 | Full local validation | 18/18 steps passed; zero skipped | Clang host tests, virtual HIL, KiCad ERC/DRC, connector map and SPICE |
 
-The comparison is deliberately not framed as a speed win: dual-bank was faster at k=1 in the same model, while its verified task-0 recovery fell to 0% from k>=2. At k>=10, the earlier campaign reports explicit fail-closed rather than continued service; those historical results are not mixed into the current k=1..9 campaign. See [the current M3 benchmark](docs/final-benchmark-summary.md), [the M3 audit history](docs/audit/m3-sequential-fault-campaign-2026-12-29.md) and [the M2 benchmark audit](docs/audit/m2-current-source-benchmark-2026-12-29.md).
+The comparison is deliberately not framed as a speed win: dual-bank was faster at k=1 in the same model, while its verified task-0 recovery fell to 0% from k>=2. At k>=10, the earlier campaign reports explicit fail-closed rather than continued service; those historical results are not mixed into the current k=1..9 campaign. See [the M4 cross-task methodology and results](docs/research/m4-cross-task-methodology.md), [the current M3 benchmark](docs/final-benchmark-summary.md), [the M3 audit history](docs/audit/m3-sequential-fault-campaign-2026-12-29.md) and [the M2 benchmark audit](docs/audit/m2-current-source-benchmark-2026-12-29.md).
 
 ### Grok 47-finding audit
 

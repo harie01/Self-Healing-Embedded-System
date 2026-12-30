@@ -81,3 +81,30 @@ Temporal–Replica Corroboration (TRC) is implemented in the portable C engine. 
 ## Release decision
 
 **Rev B2-K is not fabrication-ready.** The present software and CAD evidence supports an engineering candidate, not a physically qualified board. Do not describe the 47 findings as fully closed until the open hardware items and physical gates above are completed.
+
+## 2026-12-30 research addendum: M4 cross-task fault topology
+
+- New reproducible campaign: `experiments/run_m4_cross_task.py`; verifier: `experiments/verify_m4_cross_task.py`.
+- 2,400 paired host-simulation trials: 100 trials at each fault depth k=1..8 across watchdog-only, dual-bank and AegisMem.
+- Fault schedules distribute persistent stuck-at events across tasks 0..3 (critical telemetry, critical thermal control, important sensor fusion, optional diagnostics). Each architecture receives the same task/word/bit schedule for each paired seed.
+- Full campaign verification passes: paired schedule consistency, all three architectures present per seed, all scheduled AegisMem faults applied, zero AegisMem silent corruption, and source/library/harness/raw CSV hashes and recomputed summary match.
+- AegisMem preserved all targeted application data in 100% of trials at each tested fault depth in this deterministic campaign. This is model-only evidence, not physical reliability or a universal guarantee.
+- M4 expands task-placement coverage but does not close P2-14: equal-storage N-copy+ECC baseline and duty-cycle-weighted fault placement remain outstanding.
+- Challenge CI now runs M4 and uploads raw trials plus provenance summary. P2-15 remains partial; the historical 25-mutant set was not reproduced.
+
+## 2026-12-30 CI hardening addendum
+
+- Challenge target-build now downloads Arm GNU Toolchain 15.2.Rel1, verifies the pinned archive SHA-256, and asserts the GCC 15.2.1 version before building runtime/factory images.
+- Web console dependency installation now uses the committed `web/package-lock.json` with `npm ci`; local clean-install production build passes.
+- New `.github/workflows/cad-validation.yml` installs the official KiCad 10.0 stable PPA and runs ERC/DRC/schematic parity for both B2-J and B2-K, plus connector-map, STEP and release-manifest checks for B2-J.
+- Local B2-K KiCad 10.0.6 verification: ERC 0 violations; DRC 0 violations; unconnected 0; schematic parity 0.
+- The hosted CI workflow has not yet run from this unpushed working tree. P3-11 remains PARTIAL until GitHub reports a passing run; this avoids treating authored CI YAML as execution evidence.
+
+
+## 2026-12-30 B2-L exploratory PCB candidate
+
+- B2-L is a separate experimental branch of the carrier design, not a fabrication revision and not a replacement for B2-K.
+- Current KiCad 10.0.6 evidence on the B2-L files: ERC 0 errors / 0 warnings; DRC 71 violations, 3 unconnected pads and 17 footprint errors. The current report is `hardware/kicad/aegismem-nucleo-carrier-rev-b2l/verification/drc.rpt`.
+- BOM reference coverage is 46/46 after adding the missing B2-L footprint references. Several passive MPNs remain TBD; coverage does not mean the BOM is purchase-ready.
+- B2-L connector-map verification was not run because `pcbnew` was unavailable in the active Python environment. The inherited B2-K pin-map result was replaced with an explicit NOT RUN status.
+- P3-3/P3-4/P3-5 remain open. No physical fit, electrical, signal-integrity, watchdog, power-cut or DFM sign-off exists. Do not fabricate B2-L.
