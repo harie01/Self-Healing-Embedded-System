@@ -1,7 +1,7 @@
 # AegisMem Feasibility and Innovation Research Review
 
-**Review date:** 2026-12-29
-**Prior software-evidence baseline:** `challenge` at `95398f8cd6ae58d1d94cf8134bf5b12b149525c97e5126edca411a402a27f650`
+**Review date:** 2026-12-30
+**Software implementation baseline:** `challenge` at `a050dbd8142376046704d92c513e0c05ee9f4c3364947f8433152ce5cfb7f072` before the temporal-corroboration change. The current working tree contains the additional implementation and test described in Section 5.4.
 **Purpose:** Strengthen the Round 1 feasibility and innovation case using manufacturer documentation, established memory-reliability methods, current research, system-level failure analysis, manufacturing constraints and India deployment realities.
 
 > **Evidence rule:** This is a design/research review, not a qualification report. It does not certify the PCB, prove physical recovery, establish a safety integrity level, or turn simulated outcomes into field reliability data. Features marked **proposed** are not claimed as implemented.
@@ -37,6 +37,24 @@ These are established engineering building blocks. The innovation is the **bound
 | RAID-like replication / quorum | Tolerates some replica-level corruption or loss | Replicas on the same chip, bus, power rail and firmware are not independent against common-mode failure |
 
 A 2026 paper on synchronous SRAM BIST–BISR already combines March tests, fault injection, spare-row remapping and post-repair testing. ST's AN4894 Rev 12 (July 2026) already describes EEPROM emulation with page swapping, wear levelling and robustness to asynchronous resets/power failure. Therefore the novelty claim must be narrower and more precise than “we invented self-healing memory”.
+
+## 2.1 Research landscape and what AegisMem should learn from it
+
+A review of relevant research and established practice shows several distinct families of self-healing systems. They solve different failure domains; none should be treated as a direct drop-in replacement for this project.
+
+| Research / engineering family | Representative work | Main technique | What transfers to AegisMem | What does not transfer directly |
+|---|---|---|---|---|
+| Memory-array BIST/BISR | Flash NOR/NAND BISR research; synchronous-SRAM BIST–BISR framework | March tests, redundancy analysis, spare-row/column remapping, post-repair test | Test a free spare before allocating it; verify the repaired destination after remap | These methods are commonly implemented inside a memory macro or FPGA fabric. Firmware cannot repair the internal NOR cell array or address decoder. |
+| ECC + scrubbing + logic redundancy | 2024 FPGA RISC-V hardening study | TMR/replication combined with configuration-memory ECC scrubbing | Combine correction with periodic scrubbing and test the combined effect, not ECC in isolation | TMR hardware voters and FPGA configuration scrubbing are not available on the selected STM32L432/NOR carrier. |
+| Software/component recovery | SuperGlue (DSN 2016) | Interface-driven micro-reboot and recovery dependencies | Keep recovery boundaries explicit and make service restoration bounded | It targets component-based OS services, not persistent NOR relocation transactions. |
+| Peripheral rollback | Phoenix (USENIX ATC 2015) | Lightweight checkpointing of software and peripheral state | Include peripheral transaction state in the recovery model; do not assume RAM state is enough | Its checkpointing model is not a NOR bad-region allocator or a FRAM quorum journal. |
+| Autonomous system FDIR | NASA ACORN and NASA fault-protection practices | State-machine monitors, symptoms/alarms, guarded responses, isolation and safe-mode priorities | Formalize symptom-to-response mapping, fault containment, multiple response levels and false-alarm tolerance | Spacecraft fault management operates at broader subsystem/mission scale and has independent sensor/actuator failure analysis unavailable here. |
+| Count/threshold diagnosis | Online diagnosis and recovery research | Distinguish transient, intermittent and permanent faults through persistence evidence | Avoid retiring a block after one ambiguous sample; maintain bounded event history and thresholds | A count alone is not a diagnosis and cannot distinguish a shared SPI fault from a media defect without corroborating observations. |
+| NAND/FTL and embedded filesystems | littlefs, Zephyr NVS and commercial flash translation layers | Copy-on-write, metadata CRC, sector rotation, wear levelling and bad-block handling | Compare against mature storage primitives and state clearly why the scope differs | AegisMem should not claim to outperform a filesystem or full FTL without equal-capacity, equal-workload experiments. |
+
+The research lesson is that self-healing is a closed-loop process: detect, diagnose, contain, recover, verify, and learn from the event. The early embedded self-repair literature identifies redundant capacity and reconfiguration as prerequisites. SuperGlue and Phoenix demonstrate software-level recovery boundaries. NASA FDIR guidance emphasizes guarded responses, containment, safe states and false-alarm tolerance. Memory BISR research emphasizes post-repair verification. These strands support a design that does not jump directly from one bad read to permanent retirement.
+
+**Research boundary:** this is a targeted review of representative research families and standards/practice, not a claim to have exhaustively enumerated every self-healing embedded system or every paper worldwide. Novelty must be stated relative to this surveyed prior art and not as a universal first.
 
 ## 3. Manufacturer facts that constrain the present design
 
@@ -201,6 +219,37 @@ The system should expose the reasoning behind each transition. That is stronger 
 ### 5.3 Novelty statement suitable for judges
 
 “AegisMem does not attempt to redesign memory silicon. It explores a firmware-level resilience layer for external embedded storage: it converts integrity events into an auditable recovery transaction, validates the source before relocation, persists the mapping decision so it can be reconstructed after reset, and preserves higher-priority services when spare capacity is limited. Its focus is the gap between detecting a memory error and making a safe, explainable system-level recovery decision.”
+
+### 5.4 New project method: Temporal–Replica Corroboration (TRC)
+
+**Status:** Implemented in the portable C engine and host simulator; 54/54 C core tests and the final 18/18-step integrated regression passed on 2026-12-30. This is not yet physical-HIL validated.
+
+**Problem addressed:** A single SPI read that fails SECDED or the task-level CRC is evidence of an integrity anomaly, but it is not always sufficient evidence that the physical NOR region is permanently defective. A transient sampling disturbance, marginal signal edge or one-off transport-side corruption can make valid media look bad. Immediate retirement can waste a spare and unnecessarily degrade service.
+
+**TRC decision sequence**
+
+1. **Initial observation:** read the full raw codeword array and stored block CRC. Decode SECDED into local variables so the original raw observation remains available for comparison.
+2. **Temporal corroboration:** only if SECDED reports an uncorrectable word or the task-level CRC fails, perform two additional complete reads of that same block.
+3. **Observation disagreement:** if either confirmation read differs in any data word, ECC byte or stored block CRC, classify the result as READ_INSTABILITY. Record it in the fault ledger, return RECOVERY_PENDING, preserve the existing mapping, and perform no journal quarantine, spare allocation, erase or relocation during that cycle.
+4. **Stable integrity failure:** if both additional reads exactly reproduce the first raw observation and the integrity check still fails, retain the original integrity error and continue through the existing verified-backup and transactional-relocation path.
+5. **Transport error:** a timeout or bus error during confirmation remains a transport error. It is never re-labelled as a bad NOR block.
+6. **Recovery-source corroboration:** the existing independent logical backup validation and journal-CRC check still gate relocation. TRC does not weaken those checks.
+
+**Why this is a useful innovation:** TRC combines temporal consistency with replica-level recovery evidence. It separates “the read path did not give a stable observation” from “the same invalid media contents were reproduced repeatedly”. It applies the count/threshold and false-alarm-tolerance lessons of FDIR research to external NOR recovery, while retaining BISR's insistence on post-repair verification. It is an AegisMem-specific method contribution, not a claim to have invented repeated reads, ECC, FDIR or redundancy.
+
+**Bounded cost:** the two extra full-block reads occur only after an integrity failure, not on every healthy access. With the current model's 1,200 µs full-block read estimate, the added nominal read work is about 2.4 ms on this exceptional path. This is a model estimate, not a measured STM32 time. The target ELF/stack checker was rerun after this change.
+
+**Safety properties and limitations**
+- An unstable sample cannot by itself mark a block DEAD or SUSPECT, increment erase counts, consume a spare, or change a logical mapping.
+- A stable repeated integrity failure still cannot trigger destructive recovery until the backup has been validated and the journal transaction ordering is satisfied.
+- Two matching reads are temporal corroboration, not two independent physical failure domains. A deterministic SPI wiring fault, controller fault or common-mode corruption could reproduce the same bad sample. A second die/bus/power domain or a separately validated bus diagnostic is still needed to address those common-mode cases.
+- Persistent read instability can keep the task in a pending state. The health-gated watchdog must not be serviced indefinitely without progress; the target policy and bounded retry/reset behaviour remain part of timing and physical validation.
+
+**Acceptance evidence**
+- One-shot two-bit corruption of a returned read sample: engine defers recovery, preserves the healthy mapping and erase count, records READ_INSTABILITY, then returns to normal on a clean next cycle.
+- Persistent two-bit media corruption: existing recovery tests still quarantine and relocate only after stable repeated observations and verified-backup checks.
+- Persistent transport timeout/bus errors: remain transport failures and do not retire media.
+- Regression: 54/54 C core tests and 18/18 integrated steps pass. No physical NOR/SPI claim is made.
 
 ## 6. Feasibility from different stakeholder perspectives
 
@@ -770,3 +819,136 @@ References:
 - USB-IF USB 2.0 VBUS maximum-voltage ECN: https://www.usb.org/sites/default/files/USB20_32_BC12_Drop_Droop_1_4_1.pdf
 
 Physical validation still requires a calibrated power analyzer at CN1 and captures for idle, nominal, recovery and worst-case modes, including uncertainty and peak-current bandwidth. Until those readings exist, pass_claim_permitted remains false.
+
+## 30. Implementation delta and research references — 2026-12-30
+
+### What is implemented versus still proposed
+
+| Research-review item | Current status | Evidence / limit |
+|---|---|---|
+| Application record read/write API | Implemented | Portable engine API and transactional update regression. |
+| Fault taxonomy and bounded confidence ledger | Implemented in software | Correctable ECC, integrity faults, backup-invalid and read-instability events; ledger is bounded RAM history, not persistent lifetime history. |
+| Cold-boot recovery and journal quorum | Implemented in model/firmware path | Host power-cut and cold-boot campaigns; real NOR/FeRAM interruption testing is still absent. |
+| Exact-MPN device profiles | Implemented for selected NOR/FRAM/supervisor IDs | Boot rejects unsupported IDs/geometry; SFDP-driven arbitrary part support is not claimed. |
+| Wear-aware spare allocation | Implemented | Chooses the least-erased eligible free spare and enforces the configured endurance guard; counters are not a remaining-life predictor. |
+| Recovery-budget/watchdog governor | Partially implemented | Health-gated checkpoints and DWT reporting exist; physical worst-case timing is unmeasured. |
+| Service diagnostic events | Partially implemented | UART event output and compact telemetry exist; persistent lifetime counters and authenticated remote commands are incomplete. |
+| Priority-aware degraded operation | Implemented in the engine | Critical-task fail-closed and lower-priority task shedding have host regressions; product safety analysis is not done. |
+| Independent NOR/FRAM failure domains | Not implemented | Replicas share device, SPI bus, MCU and supply. |
+| Backend conformance on a second physical MCU | Not implemented | Host, virtual SPI and STM32 target builds exist; second physical target is not validated. |
+| Temporal–Replica Corroboration (TRC) | Implemented in portable C and simulator | Active, backup, background scrub and cold-boot instability regressions pass; no physical SPI sampling validation yet. |
+| Physical B2-K improvements | Partially implemented | WDI R11/R2 is a separate CAD candidate. Bulk/SPI probe/MISO bias, J7 protection and routing/assembly simplification remain open. |
+
+### Current software evidence for TRC
+
+- C core: **54 passed, 0 failed**.
+- Final integrated repository runner: **18 passed, 0 failed, 0 skipped**.
+- Runner covers strict C99 builds, E-02 layout checks, STM32L432 host integration, NUCLEO profile, UART lab profile, Python tests, HIL mock, virtual SPI HIL, Rev B2-J manifest verification, KiCad ERC/DRC/pin map and SPICE.
+- These are software/model results. They do not validate physical NOR sampling margin, real board timing or watchdog waveform.
+- Runtime and factory ARM ELFs were rebuilt after the complete TRC call-site changes. GNU Arm 15.2.1 ELF/stack checks pass; worst reviewed call chain remains 3,820 B of 8,192 B, leaving 4,372 B static margin. Runtime watermark still needs hardware measurement.
+
+### Targeted research references
+
+1. Hsiao, Chen and Wu, “Built-In Self-Repair Schemes for Flash Memories,” IEEE TCAD, 2010. https://doi.org/10.1109/TCAD.2010.2049051
+2. Song, Bloom and Parmer, “SuperGlue: IDL-Based, System-Level Fault Tolerance for Embedded Systems,” DSN 2016. https://www2.seas.gwu.edu/~parmer/publications/dsn16sg.pdf
+3. Smith and Rixner, “Surviving Peripheral Failures in Embedded Systems” (Phoenix), USENIX ATC 2015. https://www.usenix.org/system/files/conference/atc15/atc15-paper-smith.pdf
+4. “Hardening a RISC-V Softcore for Embedded Aerospace Applications in SRAM-based FPGA,” IEEE SBCCI 2024. https://doi.org/10.1109/SBCCI62366.2024.10703996
+5. “Self-repair of embedded systems,” Engineering Applications of Artificial Intelligence, 2004. https://doi.org/10.1016/j.engappai.2003.11.009
+6. “Self-repairing hardware architecture for safety-critical cyber-physical-systems,” IET CPS, 2019. https://doi.org/10.1049/iet-cps.2019.0022
+7. “Enhancing transient fault tolerance in embedded systems through an OS task level redundancy approach,” FGCS, 2018. https://doi.org/10.1016/j.future.2018.04.049
+8. “Online diagnosis and recovery: On the choice and impact of tuning parameters,” IEEE TDSC, 2007. https://doi.org/10.1109/TDSC.2007.70215
+9. NASA TechPort, “Autonomous Coordinated Operations Response Network for Fault Detection, Isolation, and Response” (ACORN), updated 2026. https://techport.nasa.gov/projects/112914
+10. NASA Software Engineering Handbook, HR-37 Fault Recovery. https://swehb.nasa.gov/spaces/SWEHBVD/pages/171508207/HR-37%2B-%2BFault%2BRecovery
+11. Cai et al., “Read Disturb Errors in MLC NAND Flash Memory,” DSN research summary. https://arxiv.org/abs/1805.03283
+12. “Visual Self-healing Modelling for Reliable Internet-of-Things Systems,” 2020. https://pmc.ncbi.nlm.nih.gov/articles/PMC7302539/
+
+**Research conclusion:** surveyed literature already contains memory BISR, ECC/scrubbing, TMR, component micro-reboot, peripheral checkpoint/rollback, adaptive FDIR, count-threshold diagnosis, and flash translation/wear-management. AegisMem's defensible novelty is narrower: a constrained external-NOR recovery supervisor fusing repeated raw-read consistency, ECC/CRC integrity, backup validation, durable relocation intent and priority-aware degradation. TRC improves fault attribution but does not solve common-mode failure or create independent redundancy. A paper/patent novelty search and formal comparison are still required before claiming scientific or patent novelty.
+
+## 31. Direct audit of every recommendation in fixes.txt
+
+The table below maps the recommendation section of the supplied fixes.txt to the current repository evidence. “Implemented” means there is code or a verified CAD artifact; “partial” means only part of the recommendation exists; “deferred” means deliberately not implemented because the safety trade-off or scope is not justified yet; “not done” means there is no implementation or physical evidence.
+
+### 31.1 Architecture and features
+
+| fixes.txt recommendation | Current disposition | Evidence and engineering decision |
+|---|---|---|
+| Real application interface | **IMPLEMENTED** | aegis_engine_read_record and aegis_engine_write_record provide the fixed-size application data API; atomic spare-backed update regression passes. The task map carries generation/version state, but the record payload itself is not self-describing. |
+| Graded fault classification | **PARTIAL — strengthened by TRC** | Transport retries, correctable-ECC thresholds, backup validation and TRC distinguish unstable reads from stable integrity failure. No pattern-based rehabilitation test for an already-retired region is implemented; a dead region is not silently returned to service. |
+| Minimal safe mode in MCU flash | **PARTIAL** | The diagnostic safe loop executes from MCU flash, records fault context in retained NOLOAD state, reports over UART and services the watchdog. A separate signed recovery bootloader and persistent reset-attempt budget are not implemented. |
+| Promote backup to active, rebuild backup later | **DEFERRED** | Direct promotion would remove the second valid copy until background reconstruction completes. The current copy-to-spare path spends more time and writes but retains the old verified backup until the new active mapping is committed. Promotion needs a separately proved degraded-redundancy state machine and measured evidence that the latency benefit justifies the exposure. |
+| Reduce journal writes by merging final state into mapping commit | **DEFERRED** | Multi-phase journal commits deliberately preserve restart points around quarantine, spare preparation, copy verification and map publication. Fewer writes are not automatically safer; merge only after formal transaction-state proof and exhaustive cut-point campaign. |
+| Relocate executable code and run it from SRAM | **NOT IMPLEMENTED / OUT OF CURRENT SCOPE** | The project relocates data records, not executable firmware. Code repair needs position-independent signed images, a trusted bootloader, relocation/ABI rules, SRAM execution and a protected recovery image. The 80-byte MCU golden anchor is not a recovery firmware image. |
+| Self-describing records with task ID and generation | **PARTIAL** | Task identity and generation/version state exist in mapping/journal metadata, but the on-media application record has no independent task-ID/generation header. A lost journal cannot currently be rebuilt solely by scanning records. |
+| On-change/delta telemetry and authenticated commands | **PARTIAL** | Compact CRC-protected telemetry sends on status change with a one-second heartbeat; timestamped events and test-only UART fault injection exist. Authenticated field commands such as clear-block or upload-patch are not implemented and should not be exposed without an authentication/update threat model. |
+| Stream ECC/CRC to reduce stack and reclaim sector space | **PARTIAL** | Firmware is heap-free and static stack analysis reports a 3,820 B worst reviewed chain against an 8,192 B reservation (4,372 B margin). Some block buffers remain stack-resident; streaming is not required to meet the static bound, but runtime watermark measurement remains required. Re-derive the 4 KiB sector packing claim from the actual physical layout. |
+| Health-trend reporting | **PARTIAL** | Per-block fail counts, correction counters, scrubbing and wear-aware spare selection exist. Persistent trend history, retention/read-disturb trend model and remaining-life estimator do not. Do not label this predictive maintenance. |
+
+### 31.2 PCB and hardware recommendations
+
+| fixes.txt recommendation | Current disposition | Evidence and engineering decision |
+|---|---|---|
+| Breadboard first | **NOT DONE** | No physical board/breadboard bring-up has been evidenced. Do not imply firmware has been tested on real NOR/FRAM hardware. |
+| Correct keyed mounting and USB-end marking | **PARTIAL** | B2-J/B2-K connector geometry and pin mapping are checked in CAD and USB-right orientation is documented. A 1:1 print, real NUCLEO mating test and physical keying review remain. |
+| PB3/PB4/PB5 default-friendly SPI | **IMPLEMENTED IN CAD/FIRMWARE** | SPI1 uses PB3/PB4/PB5 and the carrier verifier confirms J1.14/J1.15/J2.15; old PA5/PA6/PA7 pads are disconnected. PB3 LD3/SB15 electrical loading still needs scope validation. |
+| Debug access: WDI isolation, SPI header and 3V3 current link | **PARTIAL** | B2-K has removable R11 0R in series with WDI and MCU-side 47 kOhm R2; ERC/DRC/parity and pad-map checks pass. SPI probe header and 3V3 current-measurement link are still absent. |
+| Bulk power and exposed-header protection | **NOT DONE** | B2-K still lacks bulk capacitor, SPI probe access, MISO bias and J7 series/ESD/pull-up protection. These remain P3-3 and P3-4. |
+| Useful fault injection and MOSFET power cut | **PARTIAL** | Software fault injection is available in the UART lab profile and simulator. A MOSFET-switched physical supply/power-cut rig is not built. |
+| Compact placement and routing | **NOT DONE** | B2-K has clean DRC but still carries long-route, dense-placement and hand-assembly concerns in P3-5. DRC-clean is not the same as optimized or DFM-approved. |
+| Separate failure domain in MCU flash | **NOT IMPLEMENTED** | The MCU golden anchor is only 80 bytes and is not a full data replica. Internal flash shares MCU silicon, reset, supply and failure environment; it is not an independent controller/die. A full second copy needs reserved space, endurance/update policy, boot integrity and common-mode analysis. |
+
+### 31.3 Compatibility and portability
+
+| fixes.txt recommendation / target | Current disposition | Evidence and engineering decision |
+|---|---|---|
+| Portable storage descriptor for geometry and write/erase semantics | **PARTIAL** | Storage interface separates engine and physical backend, but block count, block size, journal geometry and several NOR assumptions remain compile-time constants. |
+| Second physical target (G4/U5/H5, ESP32, RP2040, F4) | **NOT DONE** | STM32L432KC is the only physical target configuration. Other CPU-family builds or headers are not proof of a validated board port. |
+| No-FRAM backend using append-only NOR journal | **NOT IMPLEMENTED** | Current journal depends on FRAM overwrite semantics and replica quorum. A NOR-only backend needs append-only log, sector rotation, torn-record recovery and endurance analysis. |
+| MRAM/FRAM as main storage | **NOT IMPLEMENTED** | Current physical geometry and relocation semantics are NOR-specific. The generic interface is a starting point, not proof of backend compatibility. |
+| Arbitrary SPI NOR using SFDP | **PARTIAL** | Selected device IDs/profiles are validated for chosen parts. Generic SFDP discovery and broad part qualification matrix are not implemented. |
+
+### 31.4 Further verification recommendations
+
+| fixes.txt verification item | Current disposition | Evidence / missing evidence |
+|---|---|---|
+| QEMU/Renode real-binary boot test in CI | **PARTIAL** | A QEMU/Unicorn investigation exists; a reproducible CI boot-to-main test for the current physical backend is not a release gate. |
+| DWT cycle counting | **IMPLEMENTED IN FIRMWARE; PHYSICAL MEASUREMENT OPEN** | DWT CYCCNT metrics report engine-step and health-loop timing. No STM32 board capture has measured worst-case boot, provisioning and relocation. |
+| Logic analyser on SPI/WDI/NRST | **NOT DONE** | Requires B2-K probe access and a physical board. |
+| Catch all 25 historical mutants | **PARTIAL** | New negative tests and TRC regressions increase coverage; the exact 25-mutant campaign has not been rerun against final source. |
+| Engine through virtual SPI board | **IMPLEMENTED** | Model-driven virtual SPI HIL runs through the physical-HAL abstraction and requires valid telemetry. It remains a model, not a physical bus measurement. |
+| Randomized fault and nested power-cut fuzzing | **PARTIAL** | Power-cut boundary campaigns and M2/M3 simulations exist. Random placement across every task, burst/intermittent faults and nested random cut schedules are not complete. |
+| Equal-storage N-copy+ECC benchmark | **NOT DONE** | Existing M3 comparisons are not an equal-capacity/equal-storage baseline. No superiority claim should be made until the baseline is implemented and rerun. |
+| Independent reference model | **NOT DONE** | Several verifiers share engine assumptions or reference data. A separately implemented oracle is still needed to reduce circular validation. |
+| MOSFET power-cut rig, hundreds of cycles | **NOT DONE** | No physical power-cut measurements. |
+| Brownout sweep near supervisor threshold | **NOT DONE** | SPICE is behavioural simulation; no programmable-supply sweep exists. |
+| Whole-node power measurement | **NOT DONE** | Existing power numbers are estimates/partial sums, not calibrated whole-board measurements. |
+| 1:1 NUCLEO print and mechanical fit | **NOT DONE** | CAD geometry checks do not replace a physical fit test. |
+| Multi-day soak test | **NOT DONE** | No long-duration physical soak evidence. |
+| Datasheet-derived mock IDs | **PARTIAL** | Selected NOR/FRAM profiles and HIL mocks were corrected to the chosen part IDs. Broad vendor-independent profile tests remain. |
+
+### 31.5 Roadmap disposition
+
+- **Step 1 — bootability:** software blockers P0-1, P0-2, P0-4 and P0-6 are addressed in code/build tests. Physical boot still pending.
+- **Step 2 — timing:** ECC/CRC optimizations and DWT telemetry are implemented; the 600 ms/900 ms hardware timing acceptance criterion remains unmeasured.
+- **Step 3 — mechanical/connector layout:** CAD orientation and pin mapping checks pass; 1:1 and real mating checks remain.
+- **Step 4 — submission narrative:** research/novelty/feasibility review is expanded, but final presentation must cite only current evidence.
+- **Step 5 — recovery policy:** most core policy defects have regressions; common-mode redundancy, timing and physical fault behaviour remain.
+- **Step 6 — application API and fault injection:** implemented in portable engine and UART lab profile; the test path is not a field command interface.
+- **Step 7 — breadboard bring-up:** not started/evidenced.
+- **Step 8 — tests and CI:** expanded substantially; full historical 25-mutant closure and equal-storage baseline remain.
+- **Step 9 — PCB revision:** B2-K is a separate CAD candidate with WDI isolation and passing ERC/DRC/map checks; it is not fabrication-approved.
+- **Step 10 — physical validation:** not started/evidenced.
+- **Step 11 — documentation and second target:** documentation improved, but second physical target and one-command current-status generation remain incomplete.
+
+### 31.6 Feasibility verdict
+
+- **Software feasibility: high for the current bounded data-recovery scope.** The portable engine, transactional journal, ECC/CRC, HIL model, fault injection and TRC compile and have host regression evidence. The 8 KiB static stack reservation retains 4,372 B margin in the reviewed call-chain model.
+- **Hardware feasibility: plausible but not yet demonstrated.** Selected STM32L432KC, NOR, FRAM and TPS3828 are COTS parts; B2-K WDI isolation is CAD-verified. No fabricated board, measured SPI margin, physical watchdog waveform, brownout or power-cut evidence exists.
+- **Research/innovation feasibility: credible as a project contribution, not yet a proven scientific first.** TRC is a concrete project method with executable tests. Its contribution is a decision gate combining temporal raw-read consistency with replica/transaction evidence. It must be compared experimentally against single-read quarantine, retry-only policy and a fair N-copy+ECC baseline.
+- **Cost feasibility: incomplete.** BOM has manufacturer part numbers, but no verified current priced BOM, supplier availability check or fabrication quote.
+- **Safety/claim boundary:** AegisMem must not be described as an independent redundant computer, autonomous code-repair system, predictive-maintenance system or physically validated self-healing board. Its demonstrated scope is a software/model-backed external-memory recovery manager with a CAD candidate.
+
+### Additional primary references for implementation comparison
+
+13. littlefs project documentation — copy-on-write power-loss resilience, dynamic wear levelling and bad-block handling. https://github.com/littlefs-project/littlefs
+14. Zephyr Project NVS documentation — append-oriented sector storage, metadata CRC and sector rotation. https://docs.zephyrproject.org/latest/services/storage/nvs/nvs.html
+15. STMicroelectronics AN4894 Rev 12 (July 2026) — STM32 EEPROM-emulation page swapping, wear levelling, power-failure recovery and real-time constraints. https://www.st.com/content/st_com/en/technical-documents/an4894-how-to-use-eeprom-emulation-on-stm32-mcus-stmicroelectronics.html

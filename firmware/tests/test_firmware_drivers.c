@@ -713,6 +713,37 @@ static void test_health_policy_allows_bounded_recovery_progress(void) {
                "continue into main loop after bounded boot recovery");
 }
 
+static void test_dwt_cycle_counter_host_stub_is_safe(void) {
+    TEST_CHECK(!stm32l432_cycle_counter_init(),
+               "host backend reports that the Cortex-M DWT counter is unavailable");
+    TEST_CHECK(stm32l432_cycle_count() == 0U,
+               "host backend returns a deterministic zero cycle count");
+}
+
+static void test_telemetry_on_change_and_heartbeat(void) {
+    aegis_telemetry_policy_t policy = { { 0U }, 0U, false };
+    aegis_telemetry_pkt_t pkt = { { 0U } };
+
+    TEST_CHECK(uart_diag_telemetry_due(&policy, &pkt),
+               "first valid telemetry state is transmitted");
+    pkt.bytes[2] = 1U; /* Sequence-only change must not trigger a status frame. */
+    TEST_CHECK(!uart_diag_telemetry_due(&policy, &pkt),
+               "sequence-only change is suppressed");
+    TEST_CHECK(!uart_diag_telemetry_due(&policy, &pkt),
+               "unchanged state is suppressed at 500 ms");
+    TEST_CHECK(!uart_diag_telemetry_due(&policy, &pkt),
+               "unchanged state is suppressed at 750 ms");
+    TEST_CHECK(uart_diag_telemetry_due(&policy, &pkt),
+               "unchanged state emits a one-second heartbeat");
+
+    pkt.bytes[4] = 1U;
+    TEST_CHECK(uart_diag_telemetry_due(&policy, &pkt),
+               "meaningful state change transmits immediately");
+    TEST_CHECK(!uart_diag_telemetry_due(NULL, &pkt) &&
+               !uart_diag_telemetry_due(&policy, NULL),
+               "null policy or packet is rejected");
+}
+
 int main(void) {
     printf("=== AegisMem STM32L432 Target-Integration Host Tests (Packages A-G) ===\n");
 #if defined(AEGIS_BOARD_NUCLEO_L432KC)
@@ -733,6 +764,8 @@ int main(void) {
     RUN_TEST(test_uart_na_and_golden_core);
     RUN_TEST(test_journal_wire_rejects_bad_version_and_marker);
     RUN_TEST(test_health_policy_allows_bounded_recovery_progress);
+    RUN_TEST(test_dwt_cycle_counter_host_stub_is_safe);
+    RUN_TEST(test_telemetry_on_change_and_heartbeat);
     printf("Summary: %d passed, %d failed\n", g_passed, g_failed);
     return (g_failed == 0) ? 0 : 1;
 }

@@ -1345,6 +1345,106 @@ static void test_transport_read_errors_retry_without_quarantining_media(void) {
                 "transport errors must not increment media isolation count");
 }
 
+static void test_temporal_read_corroboration_prevents_false_quarantine(void) {
+    aegis_engine_t eng;
+    aegis_telemetry_pkt_t pkt;
+    ASSERT_TRUE(aegis_engine_init(&eng, AEGIS_MODE_AEGISMEM, 100000U) == AEGIS_OK, "init");
+    uint8_t active = eng.map.tasks[0].active_block;
+    uint32_t original_erase_count = eng.map.erase_count[active];
+
+    /* A two-bit corruption is injected into one returned SPI sample only.
+     * The physical NOR contents remain unchanged and the next reads are clean. */
+    ASSERT_TRUE(aegis_hal_inject_read_corruption(&eng.hal, active, 0U, 0x3ULL, 0U, 1U) == AEGIS_OK,
+                "inject one-shot read-path corruption");
+    ASSERT_TRUE(aegis_engine_tick(&eng, &pkt) == AEGIS_ERR_RECOVERY_PENDING,
+                "disagreeing full reads must defer destructive recovery");
+    ASSERT_TRUE(eng.map.tasks[0].active_block == active &&
+                eng.map.block_state[active] == BLOCK_HEALTHY,
+                "one unstable sample must not quarantine the source");
+    ASSERT_TRUE(eng.map.sys_state == SYS_NORMAL &&
+                eng.metrics.relocations_succeeded == 0U &&
+                eng.metrics.permanent_blocks_isolated == 0U,
+                "one unstable sample must not degrade service or consume a spare");
+    ASSERT_TRUE(eng.map.erase_count[active] == original_erase_count,
+                "one unstable sample must not consume erase endurance");
+
+    const aegis_fault_event_t *event = aegis_engine_fault_event_get(&eng, 0U);
+    ASSERT_TRUE(event != NULL && event->fault_type == AEGIS_EVENT_READ_INSTABILITY,
+                "fault ledger records the temporal inconsistency");
+    ASSERT_TRUE((event->evidence & AEGIS_EVIDENCE_READ_INSTABILITY) != 0U &&
+                event->outcome == AEGIS_FAULT_OUTCOME_PENDING,
+                "fault ledger records observed instability without claiming a media failure");
+
+    ASSERT_TRUE(aegis_engine_tick(&eng, &pkt) == AEGIS_OK,
+                "clean subsequent health cycle restores normal service");
+    ASSERT_TRUE(eng.map.tasks[0].active_block == active &&
+                eng.map.block_state[active] == BLOCK_HEALTHY &&
+                eng.metrics.relocations_succeeded == 0U,
+                "valid media remains mapped after a one-shot read-path anomaly");
+}
+
+static void test_temporal_corroboration_defers_when_backup_sample_is_unstable(void) {
+    aegis_engine_t eng;
+    aegis_telemetry_pkt_t pkt;
+    ASSERT_TRUE(aegis_engine_init(&eng, AEGIS_MODE_AEGISMEM, 100000U) == AEGIS_OK, "init");
+    uint8_t active = eng.map.tasks[0].active_block;
+    uint8_t backup = eng.map.tasks[0].backup_block;
+    uint8_t spare = 9U;
+
+    ASSERT_TRUE(aegis_hal_inject_transient_flip(&eng.hal, active, 0U, 0x3ULL, 0U) == AEGIS_OK,
+                "inject persistent two-bit active-media corruption");
+    ASSERT_TRUE(aegis_hal_inject_read_corruption(&eng.hal, backup, 0U, 0x3ULL, 0U, 1U) == AEGIS_OK,
+                "inject one-shot two-bit corruption into backup read sample");
+    ASSERT_TRUE(aegis_engine_tick(&eng, &pkt) == AEGIS_ERR_RECOVERY_PENDING,
+                "unstable backup read must defer the relocation transaction");
+    ASSERT_TRUE(eng.map.tasks[0].active_block == active &&
+                eng.map.block_state[active] == BLOCK_HEALTHY &&
+                eng.map.block_state[backup] == BLOCK_HEALTHY,
+                "neither active nor backup may be quarantined from one unstable backup sample");
+    ASSERT_TRUE(eng.map.block_state[spare] == BLOCK_HEALTHY &&
+                eng.hal.blocks[spare].erase_count == 0U &&
+                eng.metrics.relocations_succeeded == 0U,
+                "deferred recovery must not allocate or erase a spare");
+    const aegis_fault_event_t *event = aegis_engine_fault_event_get(&eng, 0U);
+    ASSERT_TRUE(event != NULL && event->fault_type == AEGIS_EVENT_READ_INSTABILITY &&
+                event->block_id == backup,
+                "backup read instability is attributed to the backup block");
+
+    ASSERT_TRUE(tick_until_quiescent(&eng, &pkt) == AEGIS_OK,
+                "stable subsequent backup read allows the pending recovery to complete");
+    ASSERT_TRUE(eng.map.tasks[0].active_block != active &&
+                eng.map.block_state[active] == BLOCK_DEAD &&
+                eng.metrics.relocations_succeeded == 1U,
+                "persistent active media failure is relocated after the backup verifies");
+}
+
+static void test_background_scrub_defers_on_unstable_backup_sample(void) {
+    aegis_engine_t eng;
+    aegis_telemetry_pkt_t pkt;
+    ASSERT_TRUE(aegis_engine_init(&eng, AEGIS_MODE_AEGISMEM, 100000U) == AEGIS_OK, "init");
+    uint8_t backup = eng.map.tasks[0].backup_block;
+    uint8_t active = eng.map.tasks[0].active_block;
+    uint32_t commits_before = eng.metrics.journal_commits;
+    uint32_t backup_erase_before = eng.hal.blocks[backup].erase_count;
+    uint64_t backup_word_before = eng.hal.blocks[backup].words[0].data;
+
+    ASSERT_TRUE(aegis_hal_inject_read_corruption(&eng.hal, backup, 0U, 0x3ULL, 0U, 1U) == AEGIS_OK,
+                "inject one-shot corruption into background scrub read");
+    ASSERT_TRUE(aegis_engine_tick(&eng, &pkt) == AEGIS_ERR_RECOVERY_PENDING,
+                "background scrub must defer on inconsistent read observations");
+    ASSERT_TRUE(eng.map.tasks[0].active_block == active &&
+                eng.map.block_state[backup] == BLOCK_HEALTHY,
+                "scrub must not quarantine or remap from a single unstable sample");
+    ASSERT_TRUE(eng.metrics.journal_commits == commits_before &&
+                eng.hal.blocks[backup].erase_count == backup_erase_before &&
+                eng.hal.blocks[backup].words[0].data == backup_word_before,
+                "scrub must not rewrite, erase or journal an unconfirmed backup fault");
+    const aegis_fault_event_t *event = aegis_engine_fault_event_get(&eng, 0U);
+    ASSERT_TRUE(event != NULL && event->fault_type == AEGIS_EVENT_READ_INSTABILITY &&
+                event->block_id == backup,
+                "background scrub records the unstable backup observation");
+}
+
 static void test_transport_error_on_spare_does_not_retire_candidate(void) {
     aegis_engine_t eng;
     aegis_telemetry_pkt_t pkt;
@@ -1405,6 +1505,77 @@ static void test_active_fallback_and_journal_crc_trust(void) {
     }
     ASSERT_TRUE(aegis_crc32c((const uint8_t *)words, sizeof(words)) == expected_crc,
                 "replacement payload matches journal-authenticated expected CRC");
+}
+
+static void test_cold_boot_defers_on_unstable_active_read_sample(void) {
+    aegis_sim_hal_t persistent_nvm;
+    aegis_engine_t provisioned;
+    aegis_engine_t rebooted;
+    aegis_telemetry_pkt_t pkt;
+
+    ASSERT_TRUE(aegis_engine_factory_init_with_hal(&provisioned, AEGIS_MODE_AEGISMEM,
+                                                   &persistent_nvm, 100000U) == AEGIS_OK,
+                "factory provision persistent NVM");
+    uint8_t active = provisioned.map.tasks[0].active_block;
+    ASSERT_TRUE(aegis_hal_inject_read_corruption(&persistent_nvm, active, 0U,
+                                                  0x3ULL, 0U, 1U) == AEGIS_OK,
+                "inject one-shot read-path corruption before cold boot");
+
+    ASSERT_TRUE(aegis_engine_cold_boot(&rebooted, AEGIS_MODE_AEGISMEM,
+                                       &persistent_nvm) == AEGIS_ERR_RECOVERY_PENDING,
+                "cold boot must defer when the active block read samples disagree");
+    ASSERT_TRUE(rebooted.map.tasks[0].active_block == active &&
+                rebooted.map.block_state[active] == BLOCK_HEALTHY &&
+                rebooted.metrics.relocations_succeeded == 0U,
+                "cold boot must not quarantine or relocate from an unstable sample");
+    const aegis_fault_event_t *event = aegis_engine_fault_event_get(&rebooted, 0U);
+    ASSERT_TRUE(event != NULL && event->fault_type == AEGIS_EVENT_READ_INSTABILITY,
+                "cold-boot instability is retained in the event ledger");
+
+    ASSERT_TRUE(aegis_engine_tick(&rebooted, &pkt) == AEGIS_OK,
+                "the next clean health cycle completes boot validation");
+    ASSERT_TRUE(rebooted.map.tasks[0].active_block == active &&
+                rebooted.map.block_state[active] == BLOCK_HEALTHY,
+                "valid media remains mapped after cold-boot read instability");
+}
+
+static void test_cold_boot_defers_when_backup_read_sample_is_unstable(void) {
+    aegis_sim_hal_t persistent_nvm;
+    aegis_engine_t provisioned;
+    aegis_engine_t rebooted;
+    aegis_telemetry_pkt_t pkt;
+
+    ASSERT_TRUE(aegis_engine_factory_init_with_hal(&provisioned, AEGIS_MODE_AEGISMEM,
+                                                   &persistent_nvm, 100000U) == AEGIS_OK,
+                "factory provision persistent NVM");
+    uint8_t active = provisioned.map.tasks[0].active_block;
+    uint8_t backup = provisioned.map.tasks[0].backup_block;
+    ASSERT_TRUE(aegis_hal_inject_stuck_at(&persistent_nvm, active, 0U,
+                                          0xFFFFFFFFFFFFFFFFULL, 0ULL) == AEGIS_OK,
+                "inject persistent active-media corruption");
+    ASSERT_TRUE(aegis_hal_inject_read_corruption(&persistent_nvm, backup, 0U,
+                                                  0x3ULL, 0U, 1U) == AEGIS_OK,
+                "inject one-shot corruption into backup read during cold boot");
+
+    ASSERT_TRUE(aegis_engine_cold_boot(&rebooted, AEGIS_MODE_AEGISMEM,
+                                       &persistent_nvm) == AEGIS_ERR_RECOVERY_PENDING,
+                "cold boot must defer when the recovery backup samples disagree");
+    ASSERT_TRUE(rebooted.map.tasks[0].active_block == active &&
+                rebooted.map.block_state[active] == BLOCK_HEALTHY &&
+                rebooted.map.block_state[backup] == BLOCK_HEALTHY &&
+                rebooted.metrics.relocations_succeeded == 0U,
+                "cold boot must not quarantine either copy or relocate from one unstable backup sample");
+    const aegis_fault_event_t *event = aegis_engine_fault_event_get(&rebooted, 0U);
+    ASSERT_TRUE(event != NULL && event->fault_type == AEGIS_EVENT_READ_INSTABILITY &&
+                event->block_id == backup,
+                "cold-boot backup instability is attributed to the backup block");
+
+    ASSERT_TRUE(tick_until_quiescent(&rebooted, &pkt) == AEGIS_OK,
+                "clean subsequent backup read allows cold-boot recovery to complete");
+    ASSERT_TRUE(rebooted.map.tasks[0].active_block != active &&
+                rebooted.map.block_state[active] == BLOCK_DEAD &&
+                rebooted.metrics.relocations_succeeded == 1U,
+                "persistent active-media failure is relocated only after the backup is stable and verified");
 }
 
 static void test_cold_boot_resumes_suspect_scrub_after_power_cut(void) {
@@ -1521,7 +1692,12 @@ int main(void) {
     RUN_TEST(test_correctable_single_bit_is_suspect_not_permanent_failure);
     RUN_TEST(test_active_fallback_and_journal_crc_trust);
     RUN_TEST(test_transport_read_errors_retry_without_quarantining_media);
+    RUN_TEST(test_temporal_read_corroboration_prevents_false_quarantine);
+    RUN_TEST(test_temporal_corroboration_defers_when_backup_sample_is_unstable);
+    RUN_TEST(test_background_scrub_defers_on_unstable_backup_sample);
     RUN_TEST(test_transport_error_on_spare_does_not_retire_candidate);
+    RUN_TEST(test_cold_boot_defers_on_unstable_active_read_sample);
+    RUN_TEST(test_cold_boot_defers_when_backup_read_sample_is_unstable);
     RUN_TEST(test_cold_boot_resumes_suspect_scrub_after_power_cut);
     RUN_TEST(test_recovery_invariant_checker_rejects_mapping_aliases);
     RUN_TEST(test_fault_ledger_records_correlated_recovery);

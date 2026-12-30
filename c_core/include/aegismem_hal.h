@@ -39,6 +39,11 @@ typedef struct {
     bool     read_locked_fail;
     aegis_err_t read_error;
     uint8_t  read_error_attempts_remaining; /* UINT8_MAX means persistent */
+    /* One-shot read-path corruption, distinct from persistent media stuck-at masks. */
+    uint8_t  read_corrupt_attempts_remaining;
+    uint8_t  read_corrupt_word_idx;
+    uint64_t read_corrupt_data_mask;
+    uint8_t  read_corrupt_ecc_mask;
 } aegis_sim_block_t;
 
 typedef struct {
@@ -77,6 +82,9 @@ aegis_err_t aegis_hal_inject_stuck_at(aegis_sim_hal_t *hal, uint8_t block_id, ui
                                       uint64_t stuck0_mask, uint64_t stuck1_mask);
 aegis_err_t aegis_hal_inject_read_error(aegis_sim_hal_t *hal, uint8_t block_id,
                                         aegis_err_t error, uint8_t attempts);
+aegis_err_t aegis_hal_inject_read_corruption(aegis_sim_hal_t *hal, uint8_t block_id,
+                                               uint8_t word_idx, uint64_t data_mask,
+                                               uint8_t ecc_mask, uint8_t attempts);
 aegis_err_t aegis_hal_inject_transient_flip(aegis_sim_hal_t *hal, uint8_t block_id, uint8_t word_idx,
                                             uint64_t data_flip_mask, uint8_t ecc_flip_mask);
 aegis_err_t aegis_hal_inject_fram_corrupt(aegis_sim_hal_t *hal, uint8_t slot, size_t byte_offset, uint8_t xor_mask);

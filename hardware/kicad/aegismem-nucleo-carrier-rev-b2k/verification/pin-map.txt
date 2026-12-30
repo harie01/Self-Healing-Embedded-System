@@ -1,0 +1,5 @@
+PASS: 16 NUCLEO connector assignments match ST UM1956 Rev 6
+PASS: PB5/PB4/PB3 SPI1 routing on J1.14/J1.15/J2.15; legacy PA pads disconnected
+PASS: J1/CN3 upper and J2/CN4 lower; NUCLEO USB-right mating orientation
+PASS: 5 J7 expansion pins match the documented pin order
+PASS: R11 0R series link isolates TPS3828 WDI; R2 47k remains MCU-side

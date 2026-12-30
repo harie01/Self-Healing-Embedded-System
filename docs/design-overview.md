@@ -19,14 +19,15 @@ AegisMem combines a portable C99 recovery engine with an STM32L432KC controller,
 The recovery sequence is:
 
 1. Detect integrity evidence using SECDED ECC and block-level CRC32C.
-2. Classify the source as suspect or failed; do not treat every corrected bit as proof of a permanently bad cell.
-3. Verify the backup independently before destructive action.
-4. Persist recovery intent in the FeRAM journal.
-5. Reserve and prepare a spare NOR region.
-6. Copy data from the verified source and read back the complete destination.
-7. Commit the new logical mapping only after verification.
-8. Resume or resolve an interrupted transaction during cold boot.
-9. Continue in a defined degraded mode or fail closed if no trustworthy recovery path remains.
+2. On an uncorrectable ECC/CRC observation, apply Temporal–Replica Corroboration (TRC): perform two additional full reads and compare raw codewords plus stored CRC. If samples disagree, log READ_INSTABILITY and defer destructive action for that health cycle.
+3. Classify stable media evidence separately from transient read-path and transport errors; do not treat every corrected bit as proof of a permanently bad cell.
+4. Verify the backup independently before destructive action.
+5. Persist recovery intent in the FeRAM journal.
+6. Reserve and prepare a spare NOR region.
+7. Copy data from the verified source and read back the complete destination.
+8. Commit the new logical mapping only after verification.
+9. Resume or resolve an interrupted transaction during cold boot.
+10. Continue in a defined degraded mode or fail closed if no trustworthy recovery path remains.
 
 ## 3. Current hardware architecture
 
@@ -49,6 +50,7 @@ The project does not claim to invent ECC, CRC, bad-block management, wear levell
 The defensible innovation is their integration into a small, explainable embedded recovery workflow:
 
 - **Evidence-based fault classification:** correctable ECC evidence, CRC mismatch, verified readback result and verified backup state are treated as different evidence, not collapsed into one generic memory error.
+- **Temporal–Replica Corroboration (TRC):** an uncorrectable ECC/CRC sample is re-read twice and compared byte-for-byte before a region can be treated as persistently damaged. Disagreeing samples are logged and deferred without consuming a spare. This is implemented and host-tested; it is not yet validated against physical SPI noise.
 - **Recovery before remapping:** the system verifies that a usable source exists before it erases or overwrites a destination.
 - **Transactional relocation:** recovery intent is persisted before destructive NOR operations; the replacement is read back and verified before the logical mapping changes.
 - **Cold-boot reconstruction:** after power loss, the firmware resolves the persisted transaction rather than assuming the last RAM state was committed.

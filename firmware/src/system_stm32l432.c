@@ -33,6 +33,22 @@ uint32_t stm32l432_get_reset_cause(void) {
 #define SYST_CSR        (*(volatile uint32_t *)0xE000E010UL)
 #define SYST_RVR        (*(volatile uint32_t *)0xE000E014UL)
 #define SYST_CVR        (*(volatile uint32_t *)0xE000E018UL)
+#define COREDEBUG_DEMCR (*(volatile uint32_t *)0xE000EDFCUL)
+#define DWT_CTRL        (*(volatile uint32_t *)0xE0001000UL)
+#define DWT_CYCCNT      (*(volatile uint32_t *)0xE0001004UL)
+
+bool stm32l432_cycle_counter_init(void) {
+    /* Cortex-M4 DWT CYCCNT is a free-running 32-bit core-cycle counter. */
+    if ((DWT_CTRL & (1UL << 25)) != 0UL) return false; /* NOCYCCNT */
+    COREDEBUG_DEMCR |= (1UL << 24); /* TRCENA */
+    DWT_CYCCNT = 0UL;
+    DWT_CTRL |= 1UL; /* CYCCNTENA */
+    return (DWT_CTRL & 1UL) != 0UL;
+}
+
+uint32_t stm32l432_cycle_count(void) {
+    return ((DWT_CTRL & 1UL) != 0UL) ? DWT_CYCCNT : 0UL;
+}
 
 #define RCC_BASE        0x40021000UL
 #define RCC_AHB2ENR     (*(volatile uint32_t *)(RCC_BASE + 0x4CUL))
@@ -421,6 +437,14 @@ hw_status_t stm32l432_board_init(aegis_hw_ops_t *ops) {
 }
 
 #else
+
+bool stm32l432_cycle_counter_init(void) {
+    return false;
+}
+
+uint32_t stm32l432_cycle_count(void) {
+    return 0U;
+}
 
 hw_status_t stm32l432_board_init(aegis_hw_ops_t *ops) {
     (void)ops;

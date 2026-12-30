@@ -40,6 +40,28 @@ hw_status_t uart_diag_print_hex32(const aegis_hw_ops_t *hw, const char *prefix, 
     return uart_diag_print(hw, buf);
 }
 
+bool uart_diag_telemetry_due(aegis_telemetry_policy_t *policy,
+                             const aegis_telemetry_pkt_t *pkt) {
+    bool changed;
+    if (policy == NULL || pkt == NULL) {
+        return false;
+    }
+
+    /* Bytes 4..15 are the state payload. Sequence and CRC change every encode
+     * and therefore must not trigger a transmission by themselves. */
+    changed = (policy->initialized == false) ||
+              (memcmp(policy->last_state, &pkt->bytes[4], sizeof(policy->last_state)) != 0);
+    if (changed || policy->heartbeat_cycles >= 3U) {
+        memcpy(policy->last_state, &pkt->bytes[4], sizeof(policy->last_state));
+        policy->initialized = true;
+        policy->heartbeat_cycles = 0U;
+        return true;
+    }
+
+    policy->heartbeat_cycles++;
+    return false;
+}
+
 hw_status_t uart_diag_send_telemetry(const aegis_hw_ops_t *hw, const aegis_telemetry_pkt_t *pkt) {
     uint8_t frame[2U + AEGIS_TELEMETRY_PKT_SIZE];
     if (!hw || !hw->uart_write || !pkt) {

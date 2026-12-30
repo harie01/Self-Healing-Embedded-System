@@ -1,0 +1,17 @@
+Reference,Qty,Value / MPN,Footprint,Manufacturer,Manufacturer MPN,Notes
+"J1,J2",2,1x15 2.54mm Female Socket,PinSocket_1x15_P2.54mm_Vertical,Samtec,SSW-115-02-G-S,"Two 1x15 vertical female sockets, 2.54 mm pitch; verify body height and mating clearance against the received NUCLEO."
+U2,1,W25Q16RVCNJM,SOIC-8_3.9x4.9mm_P1.27mm,Winbond,W25Q16RVCNJM,Selected RV-M variant; expected JEDEC ID EF 70 15.
+U3,1,MB85RS64TPNF-G-AME2,SOIC-8_3.9x4.9mm_P1.27mm,RAMXEED,MB85RS64TPNF-G-AME2,"64-Kbit SPI FeRAM, SOP-8."
+"J5,J6",2,1x2 2.54mm Header + Jumper,PinHeader_1x02_P2.54mm_Vertical,Samtec,TSW-102-07-G-S,"Two 1x2 vertical male headers; fit a removable 2.54 mm shunt per the assembly procedure."
+J7,1,1x5 2.54mm Expansion Header,PinHeader_1x05_P2.54mm_Vertical,Samtec,TSW-105-07-G-S,"Pin order: 1=3V3, 2=GND, 3=PB6, 4=PB7, 5=CS_AUX#; 1x5 vertical male header. External signals remain lab-only and unprotected."
+U1,1,TPS3828-33DBVR,SOT-23-5,Texas Instruments,TPS3828-33DBVR,"Open-drain RESET#, 0.9 s min / 1.6 s typ / 2.5 s max watchdog."
+R1,1,10k 1% 0603,R_0603_1608Metric,Yageo,RC0603FR-0710KL,"10 kOhm, 1%, 0603."
+R2,1,47k 1% 0603,R_0603_1608Metric,Yageo,RC0603FR-0747KL,"47 kOhm, 1%, 0603; MCU-side WDI pull-down, isolated from TPS3828 when R11 is removed."
+R11,1,0R 5% 0603,R_0603_1608Metric,Yageo,RC0603JR-070RL,"0 Ohm, 5%, 0603; removable series link between MCU_WDI and WDI_WD. Remove R11 for debug isolation."
+R3-R8,6,10k 1% 0603,R_0603_1608Metric,Yageo,RC0603FR-0710KL,"10 kOhm, 1%, 0603."
+"R9,R10",2,1k 1% 0603,R_0603_1608Metric,Yageo,RC0603FR-071KL,"1 kOhm, 1%, 0603."
+C1,1,100nF X7R 0603,C_0603_1608Metric,Murata,GRM188R71C104KA01D,"100 nF, X7R, 16 V, 0603."
+"C2,C3",2,100nF X7R 0402,C_0402_1005Metric,Murata,GRM155R71C104KA88D,"100 nF, X7R, 16 V, 0402."
+"D1,D2",2,Green/Red 0603 LED,LED_0603_1608Metric,Lite-On,LTST-C191KGKT / LTST-C191KRKT,D1 green (LTST-C191KGKT); D2 red (LTST-C191KRKT); 0603.
+TP1-TP4,4,1.5mm Test Pad,TestPoint_Pad_D1.5mm,PCB copper pad,N/A,Bare 1.5 mm probe pads; no purchased component.
+H1-H4,4,M2.5 Mounting Hole,MountingHole_2.7mm_M2.5,PCB feature,N/A,M2.5 mounting holes; no purchased component.

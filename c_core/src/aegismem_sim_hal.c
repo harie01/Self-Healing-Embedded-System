@@ -63,6 +63,12 @@ aegis_err_t aegis_hal_read_block(aegis_sim_hal_t *hal, uint8_t block_id,
         out_words[w] = blk->words[w];
     }
     *out_crc = blk->stored_crc32c;
+    if (blk->read_corrupt_attempts_remaining > 0U) {
+        uint8_t wi = blk->read_corrupt_word_idx;
+        out_words[wi].data ^= blk->read_corrupt_data_mask;
+        out_words[wi].ecc ^= blk->read_corrupt_ecc_mask;
+        blk->read_corrupt_attempts_remaining--;
+    }
     return AEGIS_OK;
 }
 
@@ -209,6 +215,21 @@ aegis_err_t aegis_hal_inject_read_error(aegis_sim_hal_t *hal, uint8_t block_id,
     }
     hal->blocks[block_id].read_error = error;
     hal->blocks[block_id].read_error_attempts_remaining = attempts;
+    return AEGIS_OK;
+}
+
+aegis_err_t aegis_hal_inject_read_corruption(aegis_sim_hal_t *hal, uint8_t block_id,
+                                               uint8_t word_idx, uint64_t data_mask,
+                                               uint8_t ecc_mask, uint8_t attempts) {
+    if (hal == NULL || block_id >= AEGIS_NUM_BLOCKS ||
+        word_idx >= AEGIS_BLOCK_WORDS || attempts == 0U) {
+        return AEGIS_ERR_INVALID_ARG;
+    }
+    aegis_sim_block_t *blk = &hal->blocks[block_id];
+    blk->read_corrupt_word_idx = word_idx;
+    blk->read_corrupt_data_mask = data_mask;
+    blk->read_corrupt_ecc_mask = ecc_mask;
+    blk->read_corrupt_attempts_remaining = attempts;
     return AEGIS_OK;
 }
 

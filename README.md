@@ -44,17 +44,18 @@ The current hardware reference is the **Rev B2-J NUCLEO-L432KC carrier**. The ST
 ## Recovery method
 
 1. Detect integrity faults using ECC and CRC checks.
-2. Validate the recovery source before using it.
-3. Persist recovery intent and state in FRAM.
-4. Quarantine the affected logical block.
-5. Relocate data to a spare NOR block and verify readback.
-6. Continue in a defined degraded state where safe; otherwise fail closed.
+2. If an ECC/CRC observation fails, apply Temporal–Replica Corroboration (TRC): compare two further complete reads with the first raw codeword and CRC; defer destructive action if samples disagree.
+3. Validate the recovery source before using it.
+4. Persist recovery intent and state in FRAM.
+5. Quarantine the affected logical block.
+6. Relocate data to a spare NOR block and verify readback.
+7. Continue in a defined degraded state where safe; otherwise fail closed.
 
 The three logical journal replicas share one physical FRAM device. They are not independent physical failure domains. AegisMem manages an external storage region; it is not a self-repairing memory chip, AI repair system or universal MCU-flash repair mechanism.
 
 ## Innovation and trade-offs
 
-The differentiator is the recovery protocol around the memory: persistent intent, verify-before-restore, quarantine, readback validation and explicit fail-closed states. In the tested model it contains deeper sequential faults than the dual-bank baseline, but costs more recovery time and write/erase work. It is a fault-containment design, not a latency-optimised memory driver.
+The differentiator is the recovery protocol around the memory: persistent intent, verify-before-restore, quarantine, readback validation and explicit fail-closed states. The new Temporal–Replica Corroboration (TRC) gate requires a failing raw read to be reproduced by two subsequent full reads before the engine can quarantine the region; inconsistent samples are logged and deferred without consuming a spare. TRC is implemented and host-tested (54/54 C core tests), but not yet validated against physical SPI noise. In the tested model AegisMem contains deeper sequential faults than the dual-bank baseline, but costs more recovery time and write/erase work. It is a fault-containment design, not a latency-optimised memory driver.
 
 ## Methodology and evidence
 
@@ -75,7 +76,7 @@ The engineering workflow separates software, target-build, CAD and circuit-model
 | Silent corruption | 0 observed in the 2,700-trial M3 campaign | Limited to tested model, task and schedules |
 | Current-source M3 model p95 | 10.134 ms at k=1; 172.769 ms at k=9 | Simulated engine time, not measured board latency |
 | M2 complete-health-cycle campaign | 1,800 trials; verified recovery in recoverable scenarios; active-plus-backup corruption explicitly unrecoverable | Current-source host C-engine simulation |
-| Static target stack analysis | 3,788 B worst reviewed chain; 4,404 B margin in 8 KiB reservation | Static ELF/.su analysis; runtime watermark still requires hardware measurement |
+| Static target stack analysis | 3,820 B worst reviewed chain; 4,372 B margin in 8 KiB reservation | Rebuilt runtime and factory ARM ELFs with GNU Arm 15.2.1 after TRC; static ELF/.su analysis; runtime watermark still requires hardware measurement |
 | Circuit simulation | 17/17 cases passed | Behavioural models with stated parasitic assumptions |
 | Full local validation | 18/18 steps passed; zero skipped | Clang host tests, virtual HIL, KiCad ERC/DRC, connector map and SPICE |
 
@@ -83,7 +84,7 @@ The comparison is deliberately not framed as a speed win: dual-bank was faster a
 
 ### Grok 47-finding audit
 
-The latest closure register records **28 closed, 15 partial and 4 open** findings. It is not a 100% closure. The open Rev B2-J hardware items are the WDI debug-isolation jumper, bulk-capacitor/SPI-probe/MISO-bias additions, J7 protection, and routing/placement simplification. See [the full finding-by-finding closure register](docs/audit/grok-fixes-closure.md) and [the engineering stage ledger](docs/engineering-stage-ledger.md).
+The latest closure register records **28 closed, 16 partial and 3 open** findings. It is not a 100% closure. The WDI debug-isolation design is now a separate B2-K candidate (CAD-verified, physical verification pending). The three open PCB items are bulk-capacitor/SPI-probe/MISO-bias additions, J7 protection, and routing/placement simplification. See [the full finding-by-finding closure register](docs/audit/grok-fixes-closure.md) and [the engineering stage ledger](docs/engineering-stage-ledger.md).
 
 ## Feasibility and limitations
 

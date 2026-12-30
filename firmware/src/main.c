@@ -84,6 +84,7 @@ int main(void) {
     aegis_watchdog_t wd;
     aegis_env_reading_t env;
     aegis_telemetry_pkt_t pkt;
+    aegis_telemetry_policy_t telemetry_policy = { { 0U }, 0U, false };
 
     uint8_t nor_id[3] = { 0U, 0U, 0U };
     uint8_t fram_id[4] = { 0U, 0U, 0U, 0U };
@@ -105,9 +106,17 @@ int main(void) {
     aegis_err_t boot_status = AEGIS_ERR_INVALID_ARG;
     uint32_t last_fault_event_sequence = 0U;
     uint32_t last_stack_reported = 0U;
+    uint32_t boot_start_cycles = 0U;
+    uint32_t max_tick_cycles = 0U;
+    uint32_t max_health_cycle_us = 0U;
+    bool cycle_counter_ok = false;
 
     if (stm32l432_board_init(&hw) != HW_OK) {
         for (;;) { }
+    }
+    cycle_counter_ok = stm32l432_cycle_counter_init();
+    if (cycle_counter_ok) {
+        boot_start_cycles = stm32l432_cycle_count();
     }
 
     /* Keep MCU PB1 Hi-Z during startup; external 1k WDI pulldown keeps TPS3828 active. */
@@ -231,6 +240,16 @@ int main(void) {
     else if (!fram_ok) boot_status = AEGIS_ERR_BUS_ERROR;
     else if (!golden_ok) boot_status = AEGIS_ERR_CRC_MISMATCH;
 
+    if (cycle_counter_ok) {
+        uint32_t boot_cycles = stm32l432_cycle_count() - boot_start_cycles;
+        uint32_t watchdog_window_cycles = (uint32_t)(
+            ((uint64_t)stm32l432_get_sysclk_hz() * BOARD_SUPERVISOR_TIMEOUT_MIN_MS) / 1000ULL);
+        (void)uart_diag_print_hex32(&hw, "BOOT CYCLES CUMULATIVE: ", boot_cycles);
+        (void)uart_diag_print_hex32(&hw, "TPS3828 MIN WINDOW CYCLES: ", watchdog_window_cycles);
+    } else {
+        (void)uart_diag_print(&hw, "DWT CYCLE COUNTER: UNAVAILABLE\r\n");
+    }
+
     /* Active-low LEDs: FAULT on if any check failed; RECOVERED stays OFF until verified recovery */
 #ifdef AEGIS_FACTORY_PROVISION
     (void)uart_diag_print(&hw, engine_ok
@@ -254,10 +273,20 @@ int main(void) {
 
     for (;;) {
         bool healthy_cycle = false;
+        uint64_t health_cycle_start_us = (hw.get_time_us != NULL)
+            ? hw.get_time_us(hw.ctx) : 0ULL;
         if (engine_ok) {
-            /* Snapshot durable logical state before the bounded engine step. */
+            /* Snapshot durable logical state and DWT start before the bounded engine step. */
             aegis_fault_map_t progress_before = eng.map;
+            uint32_t tick_start_cycles = cycle_counter_ok ? stm32l432_cycle_count() : 0U;
             aegis_err_t tick_rc = aegis_engine_tick(&eng, &pkt);
+            if (cycle_counter_ok) {
+                uint32_t tick_cycles = stm32l432_cycle_count() - tick_start_cycles;
+                if (tick_cycles > max_tick_cycles) {
+                    max_tick_cycles = tick_cycles;
+                    (void)uart_diag_print_hex32(&hw, "MAX ENGINE TICK CYCLES: ", max_tick_cycles);
+                }
+            }
             if (tick_rc != AEGIS_OK && tick_rc != AEGIS_ERR_NO_SPARE &&
                 tick_rc != AEGIS_ERR_RECOVERY_PENDING) {
                 aegis_enter_safe_mode(&hw, &wd, tick_rc);
@@ -272,8 +301,9 @@ int main(void) {
             hw.gpio_write(hw.ctx, BOARD_PIN_FAULT_LED_PORT, BOARD_PIN_FAULT_LED_BIT, !degraded);
             hw.gpio_write(hw.ctx, BOARD_PIN_RECOVERED_LED_PORT, BOARD_PIN_RECOVERED_LED_BIT, !recovered);
             /* The engine encodes telemetry on OK and on an explicit NO_SPARE (fail-closed). */
-            if (tick_rc == AEGIS_OK || tick_rc == AEGIS_ERR_NO_SPARE ||
-                tick_rc == AEGIS_ERR_RECOVERY_PENDING) {
+            if ((tick_rc == AEGIS_OK || tick_rc == AEGIS_ERR_NO_SPARE ||
+                 tick_rc == AEGIS_ERR_RECOVERY_PENDING) &&
+                uart_diag_telemetry_due(&telemetry_policy, &pkt)) {
                 (void)uart_diag_send_telemetry(&hw, &pkt);
             }
             (void)uart_diag_poll_command(&hw, &eng, &phal);
@@ -297,6 +327,16 @@ int main(void) {
             if (!aegis_stack_watermark_within_budget()) {
                 (void)uart_diag_print(&hw, "STACK BUDGET EXCEEDED; ENTERING SAFE MODE\r\n");
                 aegis_enter_safe_mode(&hw, &wd, AEGIS_ERR_STACK_BUDGET);
+            }
+        }
+        if (hw.get_time_us != NULL) {
+            uint64_t elapsed_us = hw.get_time_us(hw.ctx) - health_cycle_start_us;
+            uint32_t cycle_us = (elapsed_us > UINT32_MAX)
+                ? UINT32_MAX : (uint32_t)elapsed_us;
+            if (cycle_us > max_health_cycle_us) {
+                max_health_cycle_us = cycle_us;
+                (void)uart_diag_print_hex32(&hw, "MAX COMPLETE HEALTH CYCLE US: ",
+                                            max_health_cycle_us);
             }
         }
     }

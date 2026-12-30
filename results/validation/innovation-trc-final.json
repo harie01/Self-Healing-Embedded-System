@@ -1,0 +1,153 @@
+{
+  "evidence_class": "host-compiled and simulated (NOT physical hardware)",
+  "total_steps": 18,
+  "passed": 18,
+  "failed": 0,
+  "skipped": 0,
+  "results": [
+    {
+      "name": "Build C99 core test suite",
+      "status": "PASS",
+      "returncode": 0,
+      "duration_s": 6.093,
+      "stdout_tail": "",
+      "stderr_tail": ""
+    },
+    {
+      "name": "Run C99 core test suite",
+      "status": "PASS",
+      "returncode": 0,
+      "duration_s": 0.141,
+      "stdout_tail": "t_temporal_read_corroboration_prevents_false_quarantine\n  [PASS] test_temporal_corroboration_defers_when_backup_sample_is_unstable\n  [PASS] test_background_scrub_defers_on_unstable_backup_sample\n  [PASS] test_transport_error_on_spare_does_not_retire_candidate\n  [PASS] test_cold_boot_defers_on_unstable_active_read_sample\n  [PASS] test_cold_boot_defers_when_backup_read_sample_is_unstable\n  [PASS] test_cold_boot_resumes_suspect_scrub_after_power_cut\n  [PASS] test_recovery_invariant_checker_rejects_mapping_aliases\n  [PASS] test_fault_ledger_records_correlated_recovery\nSummary: 54 passed, 0 failed\n",
+      "stderr_tail": ""
+    },
+    {
+      "name": "Build E-02 physical layout test suite",
+      "status": "PASS",
+      "returncode": 0,
+      "duration_s": 2.375,
+      "stdout_tail": "",
+      "stderr_tail": ""
+    },
+    {
+      "name": "Run E-02 physical layout tests",
+      "status": "PASS",
+      "returncode": 0,
+      "duration_s": 0.094,
+      "stdout_tail": "=== AegisMem Physical Memory Geometry & Power-Cut Tests (E-02 / S-03) ===\n  [PASS] test_fram_stride_matches_current_journal_geometry\n  [PASS] test_page_and_sector_rules\n  [PASS] test_golden_provision_and_watchdog\n  [PASS] test_relocation_power_cut_preserves_source\n  [PASS] test_fram_bounds\nSummary: 5 passed, 0 failed\n",
+      "stderr_tail": ""
+    },
+    {
+      "name": "Build STM32L432 target-integration host tests (AEGIS_TARGET_NO_SIM)",
+      "status": "PASS",
+      "returncode": 0,
+      "duration_s": 9.859,
+      "stdout_tail": "",
+      "stderr_tail": ""
+    },
+    {
+      "name": "Run STM32L432 default-profile firmware driver host tests",
+      "status": "PASS",
+      "returncode": 0,
+      "duration_s": 0.078,
+      "stdout_tail": "t_watchdog_first_health_kick_is_falling_edge\n  [PASS] test_internal_watchdog_uses_shorter_independent_timeout\n  [PASS] test_engine_over_physical_backend_end_to_end\n  [PASS] test_fram_rdid_supports_legacy_v_and_active_t\n  [PASS] test_fram_status_protection_and_wel\n  [PASS] test_golden_core_header_is_read_from_flash\n  [PASS] test_uart_na_and_golden_core\n  [PASS] test_journal_wire_rejects_bad_version_and_marker\n  [PASS] test_health_policy_allows_bounded_recovery_progress\n  [PASS] test_dwt_cycle_counter_host_stub_is_safe\n  [PASS] test_telemetry_on_change_and_heartbeat\nSummary: 14 passed, 0 failed\n",
+      "stderr_tail": ""
+    },
+    {
+      "name": "Build NUCLEO-L432KC firmware profile host tests",
+      "status": "PASS",
+      "returncode": 0,
+      "duration_s": 15.75,
+      "stdout_tail": "",
+      "stderr_tail": ""
+    },
+    {
+      "name": "Run NUCLEO-L432KC profile host tests",
+      "status": "PASS",
+      "returncode": 0,
+      "duration_s": 0.094,
+      "stdout_tail": "t_watchdog_first_health_kick_is_falling_edge\n  [PASS] test_internal_watchdog_uses_shorter_independent_timeout\n  [PASS] test_engine_over_physical_backend_end_to_end\n  [PASS] test_fram_rdid_supports_legacy_v_and_active_t\n  [PASS] test_fram_status_protection_and_wel\n  [PASS] test_golden_core_header_is_read_from_flash\n  [PASS] test_uart_na_and_golden_core\n  [PASS] test_journal_wire_rejects_bad_version_and_marker\n  [PASS] test_health_policy_allows_bounded_recovery_progress\n  [PASS] test_dwt_cycle_counter_host_stub_is_safe\n  [PASS] test_telemetry_on_change_and_heartbeat\nSummary: 15 passed, 0 failed\n",
+      "stderr_tail": ""
+    },
+    {
+      "name": "Build UART fault-injection lab profile host tests",
+      "status": "PASS",
+      "returncode": 0,
+      "duration_s": 9.828,
+      "stdout_tail": "",
+      "stderr_tail": ""
+    },
+    {
+      "name": "Run UART fault-injection lab profile tests",
+      "status": "PASS",
+      "returncode": 0,
+      "duration_s": 0.156,
+      "stdout_tail": "internal_watchdog_uses_shorter_independent_timeout\n  [PASS] test_engine_over_physical_backend_end_to_end\n  [PASS] test_fram_rdid_supports_legacy_v_and_active_t\n  [PASS] test_fram_status_protection_and_wel\n  [PASS] test_golden_core_header_is_read_from_flash\n  [PASS] test_uart_app_record_and_fault_injection_commands\n  [PASS] test_uart_na_and_golden_core\n  [PASS] test_journal_wire_rejects_bad_version_and_marker\n  [PASS] test_health_policy_allows_bounded_recovery_progress\n  [PASS] test_dwt_cycle_counter_host_stub_is_safe\n  [PASS] test_telemetry_on_change_and_heartbeat\nSummary: 16 passed, 0 failed\n",
+      "stderr_tail": ""
+    },
+    {
+      "name": "Python unit tests (challenge_model + simulator)",
+      "status": "PASS",
+      "returncode": 0,
+      "duration_s": 5.204,
+      "stdout_tail": "",
+      "stderr_tail": " ok\ntest_watchdog_is_fine_without_faults (test_simulator.TestWatchdogScenario.test_watchdog_is_fine_without_faults) ... ok\ntest_fault_vectors_capture_retained_status_before_reset (test_stm32_fault_watchdog_config.Stm32FaultWatchdogConfigTests.test_fault_vectors_capture_retained_status_before_reset) ... ok\ntest_iwdg_backend_is_wired_and_has_independent_timeout (test_stm32_fault_watchdog_config.Stm32FaultWatchdogConfigTests.test_iwdg_backend_is_wired_and_has_independent_timeout) ... ok\n\n----------------------------------------------------------------------\nRan 83 tests in 4.183s\n\nOK (skipped=1)\n"
+    },
+    {
+      "name": "HIL runner mock self-test (S-06/S-07)",
+      "status": "PASS",
+      "returncode": 0,
+      "duration_s": 0.406,
+      "stdout_tail": "=== AegisMem HIL Runner (MOCK SELF-TEST) ===\n  NOR ID  : 0x00EF7015 (OK)\n  FRAM ID : 0x047F2303 (OK)\n  VDD     : NA (not measured by current firmware)\n  MCU die : NA (not calibrated on this board revision)\n  Packet  : magic=0xA55A seq=1 len=20 B\n  CRC32C  : 0x2F8F1EFE (valid)\nRESULT: PASS (mock only; NO physical hardware tested)\n",
+      "stderr_tail": ""
+    },
+    {
+      "name": "Model-driven virtual SPI board HIL (NOR/FRAM/physical HAL/fault injection)",
+      "status": "PASS",
+      "returncode": 0,
+      "duration_s": 10.281,
+      "stdout_tail": "lock\n[PASS] Engine HIL: application data survives physical-media recovery byte-for-byte\n[PASS] Engine HIL: telemetry remains alive after relocation\n[PASS] Injected mid-program power loss surfaced\n[PASS] Power-loss event counted\n[PASS] Partial NOR write boundary persists\n[PASS] NOR BUSY timeout fail-safe\nSPI transactions=2059; NOR programmed=5879 bytes; erase=26; FRAM written=7600 bytes; power-cuts=1\nVIRTUAL-HIL: 51 passed, 0 failed. Host-executed model, not physical HIL.\n=== Build model-driven virtual board HIL ===\n=== Execute compiled firmware drivers against stateful virtual SPI devices ===\n",
+      "stderr_tail": ""
+    },
+    {
+      "name": "Rev B2-J release manifest integrity",
+      "status": "PASS",
+      "returncode": 0,
+      "duration_s": 0.625,
+      "stdout_tail": "PASS: 48 release files; hashes, PB3/PB4/PB5 pad map, source snapshot hashes, BOM, renders and schematic parity inputs verified.\n",
+      "stderr_tail": ""
+    },
+    {
+      "name": "KiCad ERC (Rev B2-J)",
+      "status": "PASS",
+      "returncode": 0,
+      "duration_s": 26.453,
+      "stdout_tail": "Found 0 violations\nSaved ERC Report to C:/Users/INBARA~1/AppData/Local/Temp/aegismem_test_wmmldj94/erc-rev-b2j.rpt\n",
+      "stderr_tail": ""
+    },
+    {
+      "name": "KiCad DRC + schematic parity (Rev B2-J)",
+      "status": "PASS",
+      "returncode": 0,
+      "duration_s": 13.375,
+      "stdout_tail": "Found 0 violations\nFound 0 unconnected items\nFound 0 schematic parity issues\nSaved DRC Report to C:/Users/INBARA~1/AppData/Local/Temp/aegismem_test_wmmldj94/drc-rev-b2j.rpt\n",
+      "stderr_tail": ""
+    },
+    {
+      "name": "Rev B2-J NUCLEO connector pin-map verification",
+      "status": "PASS",
+      "returncode": 0,
+      "duration_s": 0.938,
+      "stdout_tail": "PASS: 16 NUCLEO connector assignments match ST UM1956 Rev 6\nPASS: PB5/PB4/PB3 SPI1 routing on J1.14/J1.15/J2.15; legacy PA pads disconnected\nPASS: J1/CN3 upper and J2/CN4 lower; NUCLEO USB-right mating orientation\nPASS: 5 J7 expansion pins match the documented pin order\n",
+      "stderr_tail": ""
+    },
+    {
+      "name": "B2-J circuit-level SPICE validation",
+      "status": "PASS",
+      "returncode": 0,
+      "duration_s": 37.14,
+      "stdout_tail": "ools & Software, but the exact model has not yet been retrieved/validated in this runner.\",\n    \"NOR and FeRAM use datasheet-bounded current and input-capacitance envelopes, not silicon SPICE macromodels.\",\n    \"NUCLEO source impedance, MCU output impedance, reset load and PCB parasitics are assumptions; the 25 uA supervisor VDD load is a placeholder because the driven-WDI supply-current maximum is not established.\",\n    \"No simulation proves assembled-board signal integrity, regulator stability, EMC, power-fail data integrity or component reliability.\"\n  ]\n}\nSPICE RESULT: 17/17 checks passed\n",
+      "stderr_tail": ""
+    }
+  ]
+}

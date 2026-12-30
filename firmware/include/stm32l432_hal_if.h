@@ -54,5 +54,7 @@ typedef struct aegis_hw_ops {
 hw_status_t stm32l432_board_init(aegis_hw_ops_t *ops);
 uint32_t    stm32l432_get_sysclk_hz(void);
 uint32_t    stm32l432_get_reset_cause(void);
+bool        stm32l432_cycle_counter_init(void);
+uint32_t    stm32l432_cycle_count(void);
 
 #endif /* AEGIS_STM32L432_HAL_IF_H */

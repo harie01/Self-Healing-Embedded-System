@@ -22,6 +22,11 @@ static uint8_t g_target_fault_ledger_count;
 
 static uint64_t storage_time_us(const aegis_engine_t *eng);
 static aegis_err_t verify_golden_block_storage(aegis_engine_t *eng);
+static aegis_err_t confirm_stable_integrity_failure(aegis_engine_t *eng,
+                                                     uint8_t block_id,
+                                                     const aegis_ecc_word_t *first,
+                                                     uint32_t first_crc,
+                                                     aegis_err_t integrity_error);
 
 static void ledger_reset(aegis_engine_t *eng) {
 #if defined(AEGIS_TARGET_NO_SIM)
@@ -63,6 +68,14 @@ static void ledger_set_latest_outcome(aegis_engine_t *eng, uint8_t outcome, uint
     uint8_t index = (uint8_t)((LEDGER_HEAD(eng) + AEGIS_FAULT_LEDGER_CAPACITY - 1U) % AEGIS_FAULT_LEDGER_CAPACITY);
     LEDGER_EVENTS(eng)[index].outcome = outcome;
     LEDGER_EVENTS(eng)[index].evidence = (uint8_t)(LEDGER_EVENTS(eng)[index].evidence | evidence);
+}
+
+static void ledger_record_read_instability(aegis_engine_t *eng, uint8_t task_id,
+                                           uint8_t block_id) {
+    ledger_append(eng, task_id, block_id, AEGIS_EVENT_READ_INSTABILITY,
+                  AEGIS_EVIDENCE_READ_INSTABILITY, AEGIS_CONFIDENCE_OBSERVED);
+    ledger_set_latest_outcome(eng, AEGIS_FAULT_OUTCOME_PENDING,
+                              AEGIS_EVIDENCE_READ_INSTABILITY);
 }
 
 const aegis_fault_event_t *aegis_engine_fault_event_get(const aegis_engine_t *eng, uint8_t newest_index) {
@@ -336,29 +349,33 @@ static aegis_err_t read_verified_task_backup(aegis_engine_t *eng, uint8_t task_i
     }
 
     aegis_err_t err = storage_read_block_retry(eng, task->backup_block,
-                                                   encoded, &stored_crc);
-    if (err != AEGIS_OK) {
-        return err;
-    }
+                                                encoded, &stored_crc);
+    if (err != AEGIS_OK) return err;
 
     bool corrected_single = false;
+    aegis_err_t integrity_error = AEGIS_OK;
     for (uint8_t w = 0U; w < AEGIS_BLOCK_WORDS; ++w) {
         uint64_t data = encoded[w].data;
         uint8_t ecc = encoded[w].ecc;
         aegis_ecc_status_t status = aegis_hamming7264_decode(&data, &ecc);
         if (status == ECC_UNCORRECTABLE_DOUBLE) {
             eng->metrics.secded_double_detections++;
-            return AEGIS_ERR_ECC_DOUBLE_BIT;
+            integrity_error = AEGIS_ERR_ECC_DOUBLE_BIT;
+            break;
         }
-        if (status == ECC_CORRECTED_SINGLE) {
-            corrected_single = true;
-        }
+        if (status == ECC_CORRECTED_SINGLE) corrected_single = true;
         out_words[w] = data;
     }
 
-    if (compute_words_crc32c(out_words, AEGIS_BLOCK_WORDS) != task->expected_crc32c) {
-        return AEGIS_ERR_CRC_MISMATCH;
+    if (integrity_error == AEGIS_OK &&
+        compute_words_crc32c(out_words, AEGIS_BLOCK_WORDS) != task->expected_crc32c) {
+        integrity_error = AEGIS_ERR_CRC_MISMATCH;
     }
+    if (integrity_error != AEGIS_OK) {
+        return confirm_stable_integrity_failure(eng, task->backup_block, encoded,
+                                                stored_crc, integrity_error);
+    }
+
     storage_progress_checkpoint(eng);
     if (corrected_single && eng->metrics.secded_single_corrections < UINT32_MAX) {
         eng->metrics.secded_single_corrections++;
@@ -541,6 +558,30 @@ aegis_err_t aegis_engine_boot_recover(aegis_engine_t *eng) {
     return AEGIS_OK;
 }
 
+/* A single failed sample is not enough to condemn a NOR region. Confirm that
+ * two subsequent full reads reproduce the exact same raw codeword and block CRC.
+ * A changing sample is treated as a transient read-path anomaly: no quarantine,
+ * spare allocation, erase or mapping mutation is permitted on that observation. */
+static aegis_err_t confirm_stable_integrity_failure(aegis_engine_t *eng,
+                                                     uint8_t block_id,
+                                                     const aegis_ecc_word_t *first,
+                                                     uint32_t first_crc,
+                                                     aegis_err_t integrity_error) {
+    aegis_ecc_word_t confirm[AEGIS_BLOCK_WORDS];
+    for (uint8_t sample = 0U; sample < 2U; ++sample) {
+        uint32_t confirm_crc = 0U;
+        aegis_err_t err = storage_read_block_retry(eng, block_id, confirm, &confirm_crc);
+        if (err != AEGIS_OK) return err;
+        if (confirm_crc != first_crc) return AEGIS_ERR_RECOVERY_PENDING;
+        for (uint8_t w = 0U; w < AEGIS_BLOCK_WORDS; ++w) {
+            if (confirm[w].data != first[w].data || confirm[w].ecc != first[w].ecc) {
+                return AEGIS_ERR_RECOVERY_PENDING;
+            }
+        }
+    }
+    return integrity_error;
+}
+
 static aegis_err_t inspect_task_block(aegis_engine_t *eng, uint8_t task_idx, uint8_t block_id,
                                       bool use_secded, bool *had_single_bit_fix, uint64_t *out_plain) {
     aegis_ecc_word_t words[AEGIS_BLOCK_WORDS];
@@ -549,35 +590,42 @@ static aegis_err_t inspect_task_block(aegis_engine_t *eng, uint8_t task_idx, uin
     *had_single_bit_fix = false;
 
     aegis_err_t err = storage_read_block_retry(eng, block_id, words, &stored_crc);
-    if (err != AEGIS_OK) {
-        return err;
-    }
+    if (err != AEGIS_OK) return err;
 
+    aegis_err_t integrity_error = AEGIS_OK;
     if (use_secded) {
         for (uint8_t w = 0U; w < AEGIS_BLOCK_WORDS; ++w) {
             storage_add_time_us(eng, 2U);
-            aegis_ecc_status_t st = aegis_hamming7264_decode(&words[w].data, &words[w].ecc);
+            uint64_t data = words[w].data;
+            uint8_t ecc = words[w].ecc;
+            aegis_ecc_status_t st = aegis_hamming7264_decode(&data, &ecc);
             if (st == ECC_CORRECTED_SINGLE) {
                 eng->metrics.secded_single_corrections++;
                 *had_single_bit_fix = true;
             } else if (st == ECC_UNCORRECTABLE_DOUBLE) {
                 eng->metrics.secded_double_detections++;
-                return AEGIS_ERR_ECC_DOUBLE_BIT;
+                integrity_error = AEGIS_ERR_ECC_DOUBLE_BIT;
+                break;
             }
-            plain[w] = words[w].data;
+            plain[w] = data;
         }
     } else {
-        for (uint8_t w = 0U; w < AEGIS_BLOCK_WORDS; ++w) {
-            plain[w] = words[w].data;
-        }
+        for (uint8_t w = 0U; w < AEGIS_BLOCK_WORDS; ++w) plain[w] = words[w].data;
     }
 
-    storage_add_time_us(eng, 25U);
-    uint32_t calc_crc = compute_words_crc32c(plain, AEGIS_BLOCK_WORDS);
-    if (calc_crc != eng->map.tasks[task_idx].expected_crc32c) {
-        eng->metrics.crc_mismatches++;
-        return AEGIS_ERR_CRC_MISMATCH;
+    if (integrity_error == AEGIS_OK) {
+        storage_add_time_us(eng, 25U);
+        uint32_t calc_crc = compute_words_crc32c(plain, AEGIS_BLOCK_WORDS);
+        if (calc_crc != eng->map.tasks[task_idx].expected_crc32c) {
+            eng->metrics.crc_mismatches++;
+            integrity_error = AEGIS_ERR_CRC_MISMATCH;
+        }
     }
+    if (integrity_error != AEGIS_OK) {
+        return confirm_stable_integrity_failure(eng, block_id, words, stored_crc,
+                                                integrity_error);
+    }
+
     storage_progress_checkpoint(eng);
     if (out_plain != NULL) memcpy(out_plain, plain, sizeof(plain));
     return AEGIS_OK;
@@ -846,6 +894,10 @@ static aegis_err_t scrub_one_background_copy(aegis_engine_t *eng) {
     aegis_err_t backup_err = inspect_task_block(eng, cursor, task->backup_block,
                                                  true, &backup_corrected, backup_words);
     if (backup_err == AEGIS_ERR_TIMEOUT || backup_err == AEGIS_ERR_BUS_ERROR) return backup_err;
+    if (backup_err == AEGIS_ERR_RECOVERY_PENDING) {
+        ledger_record_read_instability(eng, cursor, task->backup_block);
+        return AEGIS_ERR_RECOVERY_PENDING;
+    }
     if (backup_err == AEGIS_OK && !backup_corrected) return AEGIS_OK;
 
     if (backup_err != AEGIS_OK) {
@@ -854,6 +906,10 @@ static aegis_err_t scrub_one_background_copy(aegis_engine_t *eng) {
         aegis_err_t active_err = inspect_task_block(eng, cursor, task->active_block,
                                                      true, &active_corrected, active_words);
         if (active_err == AEGIS_ERR_TIMEOUT || active_err == AEGIS_ERR_BUS_ERROR) return active_err;
+        if (active_err == AEGIS_ERR_RECOVERY_PENDING) {
+            ledger_record_read_instability(eng, cursor, task->active_block);
+            return AEGIS_ERR_RECOVERY_PENDING;
+        }
         if (active_err != AEGIS_OK) return AEGIS_OK;
         memcpy(backup_words, active_words, sizeof(backup_words));
     }
@@ -916,6 +972,10 @@ aegis_err_t aegis_engine_cold_boot_storage(aegis_engine_t *eng, aegis_engine_mod
         aegis_err_t active_err = inspect_task_block(eng, t, failed_block, true,
                                                      &active_corrected, active_words);
         if (active_err == AEGIS_ERR_TIMEOUT || active_err == AEGIS_ERR_BUS_ERROR) return active_err;
+        if (active_err == AEGIS_ERR_RECOVERY_PENDING) {
+            ledger_record_read_instability(eng, t, failed_block);
+            return AEGIS_ERR_RECOVERY_PENDING;
+        }
         bool active_verified = (active_err == AEGIS_OK);
         bool transient_corrected = active_verified && active_corrected;
 
@@ -927,6 +987,10 @@ aegis_err_t aegis_engine_cold_boot_storage(aegis_engine_t *eng, aegis_engine_mod
                 uint64_t backup_words[AEGIS_BLOCK_WORDS];
                 aegis_err_t backup_err = read_verified_task_backup(eng, t, backup_words);
                 if (backup_err == AEGIS_ERR_TIMEOUT || backup_err == AEGIS_ERR_BUS_ERROR) return backup_err;
+                if (backup_err == AEGIS_ERR_RECOVERY_PENDING) {
+                    ledger_record_read_instability(eng, t, task->backup_block);
+                    return AEGIS_ERR_RECOVERY_PENDING;
+                }
                 if (backup_err != AEGIS_OK) {
                     /* Active SECDED correction plus journal CRC is an independent
                      * recovery source; rebuild the backup before continuing boot. */
@@ -956,6 +1020,10 @@ aegis_err_t aegis_engine_cold_boot_storage(aegis_engine_t *eng, aegis_engine_mod
         uint64_t verified_backup[AEGIS_BLOCK_WORDS];
         aegis_err_t backup_err = read_verified_task_backup(eng, t, verified_backup);
         if (backup_err == AEGIS_ERR_TIMEOUT || backup_err == AEGIS_ERR_BUS_ERROR) return backup_err;
+        if (backup_err == AEGIS_ERR_RECOVERY_PENDING) {
+            ledger_record_read_instability(eng, t, task->backup_block);
+            return AEGIS_ERR_RECOVERY_PENDING;
+        }
         if (backup_err != AEGIS_OK) {
             if (active_verified) {
                 memcpy(verified_backup, active_words, sizeof(verified_backup));
@@ -1046,6 +1114,12 @@ aegis_err_t aegis_engine_tick(aegis_engine_t *eng, aegis_telemetry_pkt_t *out_pk
                                ? AEGIS_ERR_STUCK_AT_FAULT
                                : inspect_task_block(eng, t, task->active_block, use_secded, &had_secded_fix, corrected_active);
         if (ierr == AEGIS_ERR_TIMEOUT || ierr == AEGIS_ERR_BUS_ERROR) return ierr;
+        if (ierr == AEGIS_ERR_RECOVERY_PENDING) {
+            /* Read samples disagreed: preserve the mapping and retry next health cycle. */
+            ledger_record_read_instability(eng, t, task->active_block);
+            tick_err = AEGIS_ERR_RECOVERY_PENDING;
+            continue;
+        }
         bool transient_corrected = (ierr == AEGIS_OK && had_secded_fix);
 
         if (ierr == AEGIS_OK && !had_secded_fix) {
@@ -1074,6 +1148,11 @@ aegis_err_t aegis_engine_tick(aegis_engine_t *eng, aegis_telemetry_pkt_t *out_pk
             if (task->active_block != task->backup_block) {
                 bool dummy = false;
                 aegis_err_t berr = inspect_task_block(eng, t, task->backup_block, false, &dummy, NULL);
+                if (berr == AEGIS_ERR_RECOVERY_PENDING) {
+                    ledger_record_read_instability(eng, t, task->backup_block);
+                    tick_err = AEGIS_ERR_RECOVERY_PENDING;
+                    continue;
+                }
                 if (berr == AEGIS_OK) {
                     task->active_block = task->backup_block;
                     task->mode = TASK_RELOCATED;
@@ -1096,6 +1175,11 @@ aegis_err_t aegis_engine_tick(aegis_engine_t *eng, aegis_telemetry_pkt_t *out_pk
         uint64_t verified_backup[AEGIS_BLOCK_WORDS];
         aegis_err_t backup_err = read_verified_task_backup(eng, t, verified_backup);
         if (backup_err == AEGIS_ERR_TIMEOUT || backup_err == AEGIS_ERR_BUS_ERROR) return backup_err;
+        if (backup_err == AEGIS_ERR_RECOVERY_PENDING) {
+            ledger_record_read_instability(eng, t, task->backup_block);
+            tick_err = AEGIS_ERR_RECOVERY_PENDING;
+            continue;
+        }
         if (backup_err != AEGIS_OK && ierr == AEGIS_OK && had_secded_fix) {
             memcpy(verified_backup, corrected_active, sizeof(verified_backup));
             backup_err = AEGIS_OK;

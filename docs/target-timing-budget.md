@@ -57,3 +57,16 @@ Measure worst-case cycle duration on hardware and retain explicit margin against
 - Watchdog timeout margin over voltage and temperature.
 
 The firmware driver retains 20 ms page-program and 600 ms sector-erase software timeouts. These are conservative timeout ceilings, not expected operation times or guarantees of completion. The present supervisor, FeRAM and NOR combination has an operating-temperature intersection no wider than -40°C to +85°C because the TPS3828 and MB85RS64T are rated to +85°C. Until the measurements above exist, target timing and watchdog-margin claims remain estimates.
+
+## Runtime timing instrumentation
+
+The NUCLEO firmware now enables the Cortex-M4 DWT cycle counter when the implementation is present. At boot it reports cumulative startup cycles and the TPS3828 minimum-window reference in core cycles. During runtime it reports the maximum observed engine-tick cycle count and the maximum complete health-loop interval in microseconds.
+
+- MAX ENGINE TICK CYCLES measures the bounded engine step using DWT CYCCNT. At the current 4 MHz MSI clock, convert cycles to time using cycles / 4 microseconds.
+- MAX COMPLETE HEALTH CYCLE US uses the SysTick-derived monotonic microsecond clock and includes the engine step, diagnostics/telemetry, watchdog decision, 250 ms WFI delay and stack-watermark sampling. It is the relevant software interval for evaluating successive health-approved WDI opportunities.
+- BOOT CYCLES CUMULATIVE spans board initialization through memory identification and engine boot/provisioning. Storage progress callbacks may service WDI during this interval, so this cumulative number is not a single watchdog interval.
+- TPS3828 MIN WINDOW CYCLES is SYSCLK × 900 ms; at 4 MHz it is 3,600,000 cycles. It is a reference bound, not proof of watchdog margin.
+
+DWT elapsed-cycle arithmetic uses unsigned 32-bit subtraction and is valid for each measured interval shorter than one counter wrap. At 4 MHz the DWT counter wraps after about 1,073.7 seconds. The complete-loop duration uses the 64-bit SysTick-derived microsecond clock, so it includes WFI sleep time that the DWT cycle counter may not count.
+
+This is instrumentation, not a physical timing result. Flash the runtime image, capture UART output under healthy, degraded, relocation, maximum-erase and retry workloads, and retain the maximum complete-loop interval alongside logic-analyser traces of WDI. Do not close P0-3, P1-10, P1-11 or P3-8 on the basis of static analysis or the presence of counters alone.
