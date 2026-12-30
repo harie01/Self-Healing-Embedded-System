@@ -11,7 +11,9 @@
  *   - MCU HAL         (firmware/include/stm32l432_hal_if.h): clocks, SysTick, GPIO, SPI, UART, ADC.
  *   - Device drivers  (w25q16jv.c, mb85rs64v.c)      : JEDEC/RDID, WEL, page/sector rules, timeouts.
  *
- * Watchdog servicing is NOT part of this interface; it belongs solely to the health supervisor.
+ * Progress checkpoints are optional and are called only after a verified storage
+ * milestone. A hardware adapter may use them to service a progress-gated supervisor;
+ * they are never called from byte-polling loops or before verification completes.
  */
 
 #include "aegismem_types.h"
@@ -40,6 +42,9 @@ typedef struct aegis_storage_ops {
     uint64_t    (*get_time_us)(const void *ctx);
     void        (*add_time_us)(void *ctx, uint64_t delta_us);
     void        (*reset_runtime)(void *ctx);
+    void        (*progress_checkpoint)(void *ctx);
+    aegis_err_t (*restore_golden_block)(void *ctx, const uint64_t *plain_words,
+                                        uint32_t expected_crc32c);
 } aegis_storage_ops_t;
 
 typedef struct {

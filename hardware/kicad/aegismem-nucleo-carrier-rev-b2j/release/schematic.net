@@ -2,7 +2,7 @@
 	(version "E")
 	(design
 		(source "aegismem-nucleo-carrier.kicad_sch")
-		(date "2026-12-29T21:52:45")
+		(date "2026-12-30T10:29:31")
 		(tool "Eeschema 10.0.6")
 		(sheet
 			(number "1")
@@ -2854,9 +2854,9 @@
 			(name "SPI_MISO")
 			(class "Default")
 			(node
-				(ref "J2")
-				(pin "7")
-				(pinfunction "Pin_7_7")
+				(ref "J1")
+				(pin "15")
+				(pinfunction "Pin_15_15")
 				(pintype "passive")
 			)
 			(node
@@ -2877,9 +2877,9 @@
 			(name "SPI_MOSI")
 			(class "Default")
 			(node
-				(ref "J2")
-				(pin "6")
-				(pinfunction "Pin_6_6")
+				(ref "J1")
+				(pin "14")
+				(pinfunction "Pin_14_14")
 				(pintype "passive")
 			)
 			(node
@@ -2901,8 +2901,8 @@
 			(class "Default")
 			(node
 				(ref "J2")
-				(pin "8")
-				(pinfunction "Pin_8_8")
+				(pin "15")
+				(pinfunction "Pin_15_15")
 				(pintype "passive")
 			)
 			(node
@@ -3014,28 +3014,6 @@
 		)
 		(net
 			(code "29")
-			(name "unconnected-(J1-Pin_14-Pad14)")
-			(class "Default")
-			(node
-				(ref "J1")
-				(pin "14")
-				(pinfunction "Pin_14_14")
-				(pintype "passive+no_connect")
-			)
-		)
-		(net
-			(code "30")
-			(name "unconnected-(J1-Pin_15-Pad15)")
-			(class "Default")
-			(node
-				(ref "J1")
-				(pin "15")
-				(pinfunction "Pin_15_15")
-				(pintype "passive+no_connect")
-			)
-		)
-		(net
-			(code "31")
 			(name "unconnected-(J2-Pin_1-Pad1)")
 			(class "Default")
 			(node
@@ -3046,7 +3024,7 @@
 			)
 		)
 		(net
-			(code "32")
+			(code "30")
 			(name "unconnected-(J2-Pin_4-Pad4)")
 			(class "Default")
 			(node
@@ -3057,7 +3035,7 @@
 			)
 		)
 		(net
-			(code "33")
+			(code "31")
 			(name "unconnected-(J2-Pin_5-Pad5)")
 			(class "Default")
 			(node
@@ -3068,7 +3046,40 @@
 			)
 		)
 		(net
+			(code "32")
+			(name "unconnected-(J2-Pin_6-Pad6)")
+			(class "Default")
+			(node
+				(ref "J2")
+				(pin "6")
+				(pinfunction "Pin_6_6")
+				(pintype "passive+no_connect")
+			)
+		)
+		(net
+			(code "33")
+			(name "unconnected-(J2-Pin_7-Pad7)")
+			(class "Default")
+			(node
+				(ref "J2")
+				(pin "7")
+				(pinfunction "Pin_7_7")
+				(pintype "passive+no_connect")
+			)
+		)
+		(net
 			(code "34")
+			(name "unconnected-(J2-Pin_8-Pad8)")
+			(class "Default")
+			(node
+				(ref "J2")
+				(pin "8")
+				(pinfunction "Pin_8_8")
+				(pintype "passive+no_connect")
+			)
+		)
+		(net
+			(code "35")
 			(name "unconnected-(J2-Pin_10-Pad10)")
 			(class "Default")
 			(node
@@ -3079,24 +3090,13 @@
 			)
 		)
 		(net
-			(code "35")
+			(code "36")
 			(name "unconnected-(J2-Pin_13-Pad13)")
 			(class "Default")
 			(node
 				(ref "J2")
 				(pin "13")
 				(pinfunction "Pin_13_13")
-				(pintype "passive+no_connect")
-			)
-		)
-		(net
-			(code "36")
-			(name "unconnected-(J2-Pin_15-Pad15)")
-			(class "Default")
-			(node
-				(ref "J2")
-				(pin "15")
-				(pinfunction "Pin_15_15")
 				(pintype "passive+no_connect")
 			)
 		)

@@ -6,7 +6,12 @@ set(CMAKE_C_STANDARD_REQUIRED ON)
 
 set(COMMON_FLAGS -Wall -Wextra -Werror -pedantic -Wshadow -Wconversion)
 option(AEGIS_FACTORY_PROVISION "Build a destructive one-time NOR/FRAM factory provisioning image" OFF)
-option(AEGIS_BOARD_NUCLEO_L432KC "Use NUCLEO-L432KC board routing and onboard ST-LINK VCP" OFF)
+option(AEGIS_BOARD_NUCLEO_L432KC "Use NUCLEO-L432KC board routing and onboard ST-LINK VCP" ON)
+option(AEGIS_ENABLE_UART_FAULT_INJECTION "Enable lab-only UART commands for storage fault injection" OFF)
+
+if(AEGIS_ENABLE_UART_FAULT_INJECTION)
+    add_compile_definitions(AEGIS_ENABLE_UART_FAULT_INJECTION=1)
+endif()
 
 set(FW_INCLUDES
     ${CMAKE_CURRENT_SOURCE_DIR}/include
@@ -16,6 +21,7 @@ set(FW_INCLUDES
 set(FW_DRIVERS
     src/w25q16rv.c
     src/mb85rs64v.c
+    src/device_profiles.c
     src/watchdog.c
     src/uart_diag.c
     src/env_monitor.c
@@ -51,7 +57,7 @@ if(CMAKE_CROSSCOMPILING)
     endif()
     target_include_directories(aegismem_stm32l432.elf PRIVATE ${FW_INCLUDES})
     target_compile_options(aegismem_stm32l432.elf PRIVATE
-        -mcpu=cortex-m4 -mthumb -mfpu=fpv4-sp-d16 -mfloat-abi=hard
+        -mcpu=cortex-m4 -mthumb -mfloat-abi=soft
         -O2 -ffunction-sections -fdata-sections -fstack-usage -fcallgraph-info=su ${COMMON_FLAGS}
     )
     # Gate 3: linker-script edits trigger automatic relinking
@@ -60,7 +66,7 @@ if(CMAKE_CROSSCOMPILING)
     )
     # Gate 4: nano.specs only; nosys.specs removed because no POSIX syscalls are used
     target_link_options(aegismem_stm32l432.elf PRIVATE
-        -mcpu=cortex-m4 -mthumb -mfpu=fpv4-sp-d16 -mfloat-abi=hard
+        -mcpu=cortex-m4 -mthumb -mfloat-abi=soft
         -T${LINKER_SCRIPT}
         -Wl,--gc-sections
         -Wl,-Map=${CMAKE_CURRENT_BINARY_DIR}/aegismem_stm32l432.map

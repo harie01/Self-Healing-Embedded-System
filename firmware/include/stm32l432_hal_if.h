@@ -25,6 +25,7 @@ typedef struct aegis_hw_ops {
 
     /* Monotonic millisecond tick & delay */
     uint32_t (*get_tick_ms)(void *ctx);
+    uint64_t (*get_time_us)(void *ctx); /* Monotonic 64-bit SysTick-derived microsecond clock */
     void (*delay_ms)(void *ctx, uint32_t ms);
 
     /* GPIO */

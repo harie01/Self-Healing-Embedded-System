@@ -90,6 +90,7 @@ jobs:
           test -s results/data/cascading_faults_sweep.csv
           test -s results/data/recovery_latency_breakdown.csv
           test -s results/data/power_loss_and_tmr_stress.csv
+          python experiments/verify_experiment_outputs.py
           test -s results/data/experiment_summary.json
           test -s results/SUMMARY.md
           test -s results/plots/survival_vs_faults.png
@@ -149,4 +150,23 @@ jobs:
           python firmware/tools/check_elf.py \
             --elf build/target/aegismem_stm32l432.elf \
             --build-dir build/target \
+            --toolchain-bin "$TOOLCHAIN_BIN"
+
+      - name: Build destructive factory-provisioning image separately
+        shell: bash
+        run: |
+          cmake -S "$GITHUB_WORKSPACE/firmware" -B "$GITHUB_WORKSPACE/build/factory" -G "Unix Makefiles" \
+            -DCMAKE_TOOLCHAIN_FILE="$GITHUB_WORKSPACE/firmware/cmake/arm-none-eabi.cmake" \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DAEGIS_BOARD_NUCLEO_L432KC=ON \
+            -DAEGIS_FACTORY_PROVISION=ON
+          cmake --build build/factory --parallel 2
+
+      - name: Verify factory ELF, linker sections and stack chains
+        shell: bash
+        run: |
+          TOOLCHAIN_BIN="$(dirname "$(command -v arm-none-eabi-gcc)")"
+          python firmware/tools/check_elf.py \
+            --elf build/factory/aegismem_stm32l432.elf \
+            --build-dir build/factory \
             --toolchain-bin "$TOOLCHAIN_BIN"

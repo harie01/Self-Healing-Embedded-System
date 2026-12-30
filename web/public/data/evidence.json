@@ -20,7 +20,7 @@
         "cases": 2556
       },
       {
-        "name": "Persistent single-bit stuck-at positions, both polarities",
+        "name": "Persistent single-bit stuck-at positions (one tested polarity per bit position)",
         "cases": 64
       },
       {
@@ -38,11 +38,12 @@
   },
   "power_budget": {
     "status": "INCOMPLETE",
-    "known_load_peak_subtotal_current_mA": 29.544547,
-    "known_load_peak_subtotal_power_W": 0.106360369,
+    "known_load_peak_subtotal_current_mA": 30.244547,
+    "known_load_peak_subtotal_power_W": 0.108880369,
     "complete_node_compliance": "not-established",
     "physical_measurements": "not-performed",
-    "pass_claim_permitted": false
+    "pass_claim_permitted": false,
+    "evidence_class": "datasheet-bounded partial-load model; not a measured complete-node result"
   },
   "hardware_release": {
     "revision": "Rev B2-J",
@@ -53,15 +54,24 @@
     "drc": {
       "violations": 0,
       "unconnected_pads": 0,
-      "footprint_errors": 0
+      "footprint_errors": 0,
+      "all_track_errors_after_zone_refill": 0,
+      "schematic_parity_issues": 0
     },
     "nucleo_pin_map": {
       "passed": 16,
       "total": 16
     },
-    "fabrication_signoff": "pending",
+    "fabrication_signoff": "NOT APPROVED - open hardware items and physical validation remain",
     "assembly": "not-performed",
-    "electrical_bringup": "not-performed"
+    "electrical_bringup": "not-performed",
+    "release_manifest": {
+      "files_verified": 48,
+      "hashes": "PASS",
+      "source_snapshot": "PASS",
+      "bom": "PASS",
+      "renders": "PASS"
+    }
   },
   "known_failure_domains": [
     {
@@ -102,7 +112,7 @@
   ],
   "common_mode_risks": [
     "Three logical journal replicas share one physical FRAM device.",
-    "Active, backup and Golden Core images share one physical NOR device.",
+    "External Golden data cache, active and backup records share one physical NOR die; the MCU 80-byte .golden_core object is an integrity anchor, not a complete independent recovery bootloader.",
     "MCU, 3.3 V rail and SPI bus remain shared single points of failure."
   ],
   "source_files": {
@@ -110,5 +120,49 @@
     "power_budget": "hardware/power_budget_rev_b2j.json",
     "failure_domains": "tools/engineering/failure_domains.py",
     "results_summary": "results/SUMMARY.md"
+  },
+  "m3_campaign": {
+    "total_trials": 2700,
+    "trials_per_fault_depth": 100,
+    "fault_depths": [
+      1,
+      9
+    ],
+    "architectures": [
+      "watchdog_only",
+      "dual_bank",
+      "aegismem"
+    ],
+    "evidence_class": "compiled host C-engine simulation; not physical measurement",
+    "fault_schedule_conformance": "100% in all groups",
+    "aegismem_application_api_availability_pct": "100% for k=1..9",
+    "aegismem_silent_corruption": 0,
+    "mean_relocations_at_k9": 3.0,
+    "interpretation": "Nine injected correctable events do not imply nine relocations; the current per-block threshold produces three mean relocations at k=9.",
+    "raw_csv_sha256": "5d862f26a617e9f7f16de7eda8b0bf0f28eaeb0824a6e2c0154f4814438675b1",
+    "library_sha256": "a6fa038cb37d8fe4fa19eb0101c3c1f31f6ee3cc4bb9250510cb02c0224741ba",
+    "manifest": "results/m3_current_source_20261230_final/summary.json",
+    "physical_hardware": false
+  },
+  "automated_validation": {
+    "status": "PASS",
+    "integrated_steps": 18,
+    "passed": 18,
+    "failed": 0,
+    "skipped": 0,
+    "c_core_tests": 49,
+    "e02_physical_layout_tests": 5,
+    "default_firmware_driver_tests": 12,
+    "nucleo_profile_driver_tests": 13,
+    "uart_fault_injection_profile_tests": 14,
+    "python_tests": 83,
+    "python_skipped": 1,
+    "virtual_spi_board_hil_passed": 51,
+    "kicad_erc_violations": 0,
+    "kicad_drc_violations_after_zone_refill_all_track_errors": 0,
+    "schematic_parity_issues": 0,
+    "spice_checks_passed": 17,
+    "evidence_class": "host compiled / simulated / CAD checks; no physical hardware tested",
+    "report": "docs/audit/grok-fixes-closure.md"
   }
 }

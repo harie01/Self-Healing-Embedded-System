@@ -18,9 +18,9 @@ R_HOST V3V3 0 660
 R1 V3V3 RESET_N 10k
 C_RESET RESET_N 0 50p
 * Behavioral undervoltage comparator: assert when VDD < VIT.
-B_UV UVCTRL 0 V = {VIT - V(V3V3) + 25m}
+B_UV UVCTRL 0 V = {VIT - V(V3V3) + 15m}
 S_UV RESET_N 0 UVCTRL 0 SW_UV
-.model SW_UV SW(Ron=10 Roff=1G Vt=0 Vh=25m)
+.model SW_UV SW(Ron=10 Roff=1G Vt=0 Vh=15m)
 * 200 ms nominal POR/reset release envelope, represented by RC delay.
 * RDELAY x 100 nF is swept to represent the TI 120/200/300 ms reset-delay bounds.
 R_DELAY V3V3 TIMER {RDELAY}
@@ -28,7 +28,7 @@ C_DELAY TIMER 0 100n IC=0
 * Rapidly discharge the delay state while the supply is below the supervisor threshold.
 R_DIS TIMER DIS_NODE 100
 S_DIS DIS_NODE 0 UVCTRL 0 SW_DIS
-.model SW_DIS SW(Ron=1 Roff=1G Vt=0 Vh=25m)
+.model SW_DIS SW(Ron=1 Roff=1G Vt=0 Vh=15m)
 B_READY RDYCTRL 0 V = {3.3 - V(TIMER)}
 S_POR RESET_N 0 RDYCTRL 0 SW_POR
 .model SW_POR SW(Ron=10 Roff=1G Vt=0.99 Vh=0)

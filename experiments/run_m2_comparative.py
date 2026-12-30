@@ -156,6 +156,8 @@ def bind():
     x.aegis_ffi_get_task_reference_word.restype = ctypes.c_uint64
     x.aegis_ffi_verify_task_block.argtypes = [ctypes.c_uint8, ctypes.c_uint8]
     x.aegis_ffi_verify_task_block.restype = ctypes.c_int
+    x.aegis_ffi_verify_task_data.argtypes = [ctypes.c_uint8]
+    x.aegis_ffi_verify_task_data.restype = ctypes.c_int
     x.aegis_ffi_get_block_erase_count.argtypes = [ctypes.c_uint8]
     x.aegis_ffi_get_block_erase_count.restype = ctypes.c_uint32
     x.aegis_ffi_get_sim_time_us.restype = ctypes.c_uint64
@@ -179,9 +181,8 @@ def force_stuck_opposite_reference(lib, task, block, word, bit):
     """Stick one bit of a block word opposite to the factory reference value."""
     reference = int(lib.aegis_ffi_get_task_reference_word(task, word))
     if reference & bit:
-        lib.aegis_ffi_inject_stuck(block, word, bit, 0)
-    else:
-        lib.aegis_ffi_inject_stuck(block, word, 0, bit)
+        return int(lib.aegis_ffi_inject_stuck(block, word, bit, 0))
+    return int(lib.aegis_ffi_inject_stuck(block, word, 0, bit))
 
 
 def inject(lib, scenario, rng):

@@ -1,4 +1,6 @@
 #include "aegismem_phys_hal.h"
+#include "aegismem_ecc.h"
+#include "aegismem_journal.h"
 #include <string.h>
 
 static aegis_err_t map_hw_err(hw_status_t st) {
@@ -52,17 +54,224 @@ static void deserialize_record(const uint8_t in_buf[AEGIS_BLOCK_RECORD_BYTES],
                ((uint32_t)in_buf[off + 3U] << 24);
 }
 
+
+#define PHYS_WEAR_MAGIC       0x57454152UL /* "WEAR" */
+#define PHYS_WEAR_VERSION     1UL
+#define PHYS_WEAR_SLOT0       0x0500U
+#define PHYS_WEAR_SLOT1       0x0550U
+#define PHYS_WEAR_WIRE_BYTES  (12U + (AEGIS_NUM_BLOCKS * 4U) + 4U)
+
+typedef struct {
+    uint32_t generation;
+    uint32_t erase_count[AEGIS_NUM_BLOCKS];
+    uint8_t active_slot;
+} phys_wear_state_t;
+
+static uint32_t wear_get_le32(const uint8_t *p) {
+    return (uint32_t)p[0] | ((uint32_t)p[1] << 8U) |
+           ((uint32_t)p[2] << 16U) | ((uint32_t)p[3] << 24U);
+}
+
+static void wear_put_le32(uint8_t *p, uint32_t value) {
+    p[0] = (uint8_t)value;
+    p[1] = (uint8_t)(value >> 8U);
+    p[2] = (uint8_t)(value >> 16U);
+    p[3] = (uint8_t)(value >> 24U);
+}
+
+static void wear_encode(const phys_wear_state_t *state,
+                        uint8_t wire[PHYS_WEAR_WIRE_BYTES]) {
+    wear_put_le32(&wire[0], PHYS_WEAR_MAGIC);
+    wear_put_le32(&wire[4], PHYS_WEAR_VERSION);
+    wear_put_le32(&wire[8], state->generation);
+    for (uint8_t i = 0U; i < AEGIS_NUM_BLOCKS; ++i) {
+        wear_put_le32(&wire[12U + ((size_t)i * 4U)], state->erase_count[i]);
+    }
+    wear_put_le32(&wire[PHYS_WEAR_WIRE_BYTES - 4U],
+                  aegis_crc32c(wire, PHYS_WEAR_WIRE_BYTES - 4U));
+}
+
+static bool wear_decode(const uint8_t wire[PHYS_WEAR_WIRE_BYTES],
+                        phys_wear_state_t *state) {
+    if (wear_get_le32(&wire[0]) != PHYS_WEAR_MAGIC ||
+        wear_get_le32(&wire[4]) != PHYS_WEAR_VERSION ||
+        wear_get_le32(&wire[PHYS_WEAR_WIRE_BYTES - 4U]) !=
+            aegis_crc32c(wire, PHYS_WEAR_WIRE_BYTES - 4U)) {
+        return false;
+    }
+    state->generation = wear_get_le32(&wire[8]);
+    for (uint8_t i = 0U; i < AEGIS_NUM_BLOCKS; ++i) {
+        state->erase_count[i] = wear_get_le32(&wire[12U + ((size_t)i * 4U)]);
+    }
+    return true;
+}
+
+static aegis_err_t wear_read_slot(aegis_phys_hal_t *phal, uint8_t slot,
+                                  uint8_t wire[PHYS_WEAR_WIRE_BYTES],
+                                  phys_wear_state_t *state, bool *valid) {
+    uint16_t address = (slot == 0U) ? PHYS_WEAR_SLOT0 : PHYS_WEAR_SLOT1;
+    hw_status_t st = mb85rs64v_read(phal->fram, address, wire, PHYS_WEAR_WIRE_BYTES);
+    if (st != HW_OK) return map_hw_err(st);
+    *valid = wear_decode(wire, state);
+    if (*valid) state->active_slot = slot;
+    return AEGIS_OK;
+}
+
+static aegis_err_t wear_write_slot(aegis_phys_hal_t *phal, uint8_t slot,
+                                   const phys_wear_state_t *state) {
+    uint8_t wire[PHYS_WEAR_WIRE_BYTES];
+    uint8_t verify[PHYS_WEAR_WIRE_BYTES];
+    uint16_t address = (slot == 0U) ? PHYS_WEAR_SLOT0 : PHYS_WEAR_SLOT1;
+    wear_encode(state, wire);
+    hw_status_t st = mb85rs64v_write(phal->fram, address, wire, sizeof(wire));
+    if (st != HW_OK) return map_hw_err(st);
+    st = mb85rs64v_read(phal->fram, address, verify, sizeof(verify));
+    if (st != HW_OK) return map_hw_err(st);
+    if (memcmp(wire, verify, sizeof(wire)) != 0) return AEGIS_ERR_WRITE_VERIFY_FAIL;
+    phys_wear_state_t decoded;
+    if (!wear_decode(verify, &decoded) || decoded.generation != state->generation) {
+        return AEGIS_ERR_WRITE_VERIFY_FAIL;
+    }
+    return AEGIS_OK;
+}
+
+static aegis_err_t wear_load(aegis_phys_hal_t *phal, phys_wear_state_t *state) {
+    uint8_t wire0[PHYS_WEAR_WIRE_BYTES];
+    uint8_t wire1[PHYS_WEAR_WIRE_BYTES];
+    phys_wear_state_t state0 = {0};
+    phys_wear_state_t state1 = {0};
+    bool valid0 = false;
+    bool valid1 = false;
+    aegis_err_t err = wear_read_slot(phal, 0U, wire0, &state0, &valid0);
+    if (err != AEGIS_OK) return err;
+    err = wear_read_slot(phal, 1U, wire1, &state1, &valid1);
+    if (err != AEGIS_OK) return err;
+    if (!valid0 && !valid1) return AEGIS_ERR_JOURNAL_CORRUPT;
+    if (valid0 && valid1) {
+        if (state0.generation >= state1.generation) *state = state0;
+        else *state = state1;
+    } else {
+        *state = valid0 ? state0 : state1;
+    }
+    return AEGIS_OK;
+}
+
+
+/* Called only by the destructive factory image. Existing valid wear counters
+ * are preserved; blank/all-zero first-use FRAM is initialized; arbitrary
+ * corrupt metadata fails closed instead of silently resetting endurance. */
+static aegis_err_t wear_ensure_initialized(aegis_phys_hal_t *phal, const uint32_t *seed_counts) {
+    uint8_t wire0[PHYS_WEAR_WIRE_BYTES];
+    uint8_t wire1[PHYS_WEAR_WIRE_BYTES];
+    phys_wear_state_t state0 = {0};
+    phys_wear_state_t state1 = {0};
+    bool valid0 = false;
+    bool valid1 = false;
+    aegis_err_t err = wear_read_slot(phal, 0U, wire0, &state0, &valid0);
+    if (err != AEGIS_OK) return err;
+    err = wear_read_slot(phal, 1U, wire1, &state1, &valid1);
+    if (err != AEGIS_OK) return err;
+
+    if (valid0 && valid1) {
+        phys_wear_state_t latest = (state0.generation >= state1.generation) ? state0 : state1;
+        bool changed = false;
+        if (seed_counts != NULL) {
+            for (uint8_t i = 0U; i < AEGIS_NUM_BLOCKS; ++i) {
+                if (seed_counts[i] > latest.erase_count[i]) {
+                    latest.erase_count[i] = seed_counts[i];
+                    changed = true;
+                }
+            }
+        }
+        if (!changed) return AEGIS_OK;
+        if (latest.generation == UINT32_MAX) return AEGIS_ERR_NO_SPARE;
+        latest.generation++;
+        return wear_write_slot(phal, (uint8_t)(1U - latest.active_slot), &latest);
+    }
+    if (valid0 || valid1) {
+        phys_wear_state_t latest = valid0 ? state0 : state1;
+        uint8_t missing_slot = valid0 ? 1U : 0U;
+        if (seed_counts != NULL) {
+            for (uint8_t i = 0U; i < AEGIS_NUM_BLOCKS; ++i) {
+                if (seed_counts[i] > latest.erase_count[i]) latest.erase_count[i] = seed_counts[i];
+            }
+            if (latest.generation == UINT32_MAX) return AEGIS_ERR_NO_SPARE;
+            latest.generation++;
+        }
+        return wear_write_slot(phal, missing_slot, &latest);
+    }
+
+    phys_wear_state_t initial = {0};
+    initial.generation = 0U;
+    if (seed_counts != NULL) {
+        for (uint8_t i = 0U; i < AEGIS_NUM_BLOCKS; ++i) {
+            initial.erase_count[i] = seed_counts[i];
+        }
+    }
+    err = wear_write_slot(phal, 0U, &initial);
+    if (err != AEGIS_OK) return err;
+    return wear_write_slot(phal, 1U, &initial);
+}
+
+/* Journal-style copy-on-write: persist the increment into the inactive
+ * metadata slot and verify it before issuing the destructive NOR erase.
+ * A torn metadata update leaves the previous slot valid and the NOR untouched. */
+static aegis_err_t wear_increment_before_erase(aegis_phys_hal_t *phal,
+                                                uint8_t block_id) {
+    phys_wear_state_t state;
+    aegis_err_t err = wear_load(phal, &state);
+    if (err != AEGIS_OK) return err;
+    if (state.generation == UINT32_MAX ||
+        state.erase_count[block_id] == UINT32_MAX) return AEGIS_ERR_NO_SPARE;
+
+    /* Runtime relocation commits the incremented journal counter before the
+     * physical erase. Reconcile that durable intent so this sidecar does not
+     * count the same erase twice. Factory provisioning has a blank journal,
+     * so its direct erase path increments the sidecar itself. */
+    aegis_storage_t storage;
+    aegis_fault_map_t committed_map;
+    uint32_t healed_slots = 0U;
+    aegis_phys_hal_bind_storage(phal, &storage);
+    if (aegis_journal_load_storage(&storage, &committed_map, &healed_slots) == AEGIS_OK &&
+        committed_map.erase_count[block_id] > state.erase_count[block_id]) {
+        state.erase_count[block_id] = committed_map.erase_count[block_id];
+    } else {
+        state.erase_count[block_id]++;
+    }
+    state.generation++;
+    uint8_t inactive_slot = (uint8_t)(1U - state.active_slot);
+    err = wear_write_slot(phal, inactive_slot, &state);
+    if (err == AEGIS_OK) state.active_slot = inactive_slot;
+    return err;
+}
+
+static uint64_t phys_get_time_us(const void *ctx) {
+    const aegis_phys_hal_t *phal = (const aegis_phys_hal_t *)ctx;
+    if (phal == NULL || phal->nor == NULL || phal->nor->hw == NULL ||
+        phal->nor->hw->get_time_us == NULL) return 0ULL;
+    return phal->nor->hw->get_time_us(phal->nor->hw->ctx);
+}
+
+static uint32_t phys_get_erase_count(const void *ctx, uint8_t block_id) {
+    const aegis_phys_hal_t *phal = (const aegis_phys_hal_t *)ctx;
+    phys_wear_state_t state;
+    if (phal == NULL || phal->fram == NULL || block_id >= AEGIS_NUM_BLOCKS ||
+        wear_load((aegis_phys_hal_t *)phal, &state) != AEGIS_OK) {
+        return UINT32_MAX;
+    }
+    return state.erase_count[block_id];
+}
+
 static uint32_t block_to_sector_addr(uint8_t block_id) {
     return ((uint32_t)PHYS_NOR_BASE_SECTOR + ((uint32_t)block_id * PHYS_NOR_SECTOR_STRIDE)) * W25Q16_SECTOR_SIZE;
 }
 
 void aegis_phys_hal_init(aegis_phys_hal_t *phal, w25q16_t *nor, mb85rs64v_t *fram) {
-    if (!phal) {
-        return;
-    }
+    if (phal == NULL) return;
+    /* Initialize every optional callback and lab-only injection field as well. */
+    memset(phal, 0, sizeof(*phal));
     phal->nor = nor;
     phal->fram = fram;
-    phal->golden_write_unlocked = false;
 }
 
 aegis_err_t aegis_phys_hal_read_block(aegis_phys_hal_t *phal, uint8_t block_id,
@@ -91,6 +300,10 @@ aegis_err_t aegis_phys_hal_erase_block(aegis_phys_hal_t *phal, uint8_t block_id)
     if (block_id == AEGIS_GOLDEN_BLOCK_ID && !phal->golden_write_unlocked) {
         return AEGIS_ERR_INVALID_ARG;
     }
+    /* Persist the wear increment before the NOR erase. If FRAM cannot commit
+     * this metadata, do not consume an untracked erase cycle. */
+    aegis_err_t wear_err = wear_increment_before_erase(phal, block_id);
+    if (wear_err != AEGIS_OK) return wear_err;
     addr = block_to_sector_addr(block_id);
     st = w25q16_sector_erase(phal->nor, addr);
     return map_hw_err(st);
@@ -172,11 +385,88 @@ aegis_err_t aegis_phys_hal_journal_write(aegis_phys_hal_t *phal, uint8_t slot,
     return (memcmp(in_bytes, verify, len) == 0) ? AEGIS_OK : AEGIS_ERR_WRITE_VERIFY_FAIL;
 }
 
+aegis_err_t aegis_phys_hal_factory_reset_journal(aegis_phys_hal_t *phal) {
+    uint8_t blank[AEGIS_JOURNAL_WIRE_BYTES];
+    if (phal == NULL || phal->fram == NULL) {
+        return AEGIS_ERR_INVALID_ARG;
+    }
+    /* If a previous firmware version stored wear counts only in the journal,
+     * import the newest valid map before clearing the journal. Existing
+     * dedicated metadata is merged monotonically with those counters. */
+    aegis_storage_t existing_storage;
+    aegis_fault_map_t existing_map;
+    uint32_t healed_slots = 0U;
+    const uint32_t *seed_counts = NULL;
+    aegis_phys_hal_bind_storage(phal, &existing_storage);
+    if (aegis_journal_load_storage(&existing_storage, &existing_map, &healed_slots) == AEGIS_OK) {
+        seed_counts = existing_map.erase_count;
+    }
+    /* If the journal is not recoverable, the factory image is the explicit
+     * destructive boundary: initialize counters from zero only when no valid
+     * wear record exists. Existing valid wear metadata is always preserved. */
+    aegis_err_t wear_err = wear_ensure_initialized(phal, seed_counts);
+    if (wear_err != AEGIS_OK) return wear_err;
+    memset(blank, 0xFF, sizeof(blank));
+    for (uint8_t slot = 0U; slot < AEGIS_FRAM_SLOTS; ++slot) {
+        aegis_err_t err = aegis_phys_hal_journal_write(phal, slot, blank, sizeof(blank));
+        if (err != AEGIS_OK) {
+            return err;
+        }
+    }
+    return AEGIS_OK;
+}
+
+aegis_err_t aegis_phys_hal_factory_prepare_spares(aegis_phys_hal_t *phal) {
+    if (phal == NULL || phal->nor == NULL || phal->fram == NULL) {
+        return AEGIS_ERR_INVALID_ARG;
+    }
+    for (uint8_t block = (uint8_t)(5U + AEGIS_MAX_TASKS);
+         block < AEGIS_NUM_BLOCKS; ++block) {
+        aegis_err_t err = aegis_phys_hal_erase_block(phal, block);
+        if (err != AEGIS_OK) return err;
+        aegis_ecc_word_t words[AEGIS_BLOCK_WORDS];
+        uint32_t stored_crc = 0U;
+        err = aegis_phys_hal_read_block(phal, block, words, &stored_crc);
+        if (err != AEGIS_OK) return err;
+        if (stored_crc != UINT32_MAX) return AEGIS_ERR_WRITE_VERIFY_FAIL;
+        for (uint8_t word = 0U; word < AEGIS_BLOCK_WORDS; ++word) {
+            if (words[word].data != UINT64_MAX || words[word].ecc != 0xFFU) {
+                return AEGIS_ERR_WRITE_VERIFY_FAIL;
+            }
+        }
+        /* Each erase is a bounded 300 ms operation; service both watchdogs
+         * only after the full erase/readback milestone has been verified. */
+        if (phal->progress_callback != NULL) {
+            phal->progress_callback(phal->progress_callback_ctx);
+        }
+    }
+    return AEGIS_OK;
+}
+
 /* ---- Backend-neutral storage adapter (Package A) ---- */
 
 static aegis_err_t phys_read_block_op(void *ctx, uint8_t block_id,
                                       aegis_ecc_word_t *out_words, uint32_t *out_crc) {
-    return aegis_phys_hal_read_block((aegis_phys_hal_t *)ctx, block_id, out_words, out_crc);
+    aegis_phys_hal_t *phal = (aegis_phys_hal_t *)ctx;
+#ifdef AEGIS_ENABLE_UART_FAULT_INJECTION
+    aegis_phys_fault_injection_t *fault = &phal->fault_injection;
+    if (fault->enabled && fault->block_id == block_id && fault->transport_reads_remaining != 0U) {
+        if (fault->transport_reads_remaining != UINT32_MAX) fault->transport_reads_remaining--;
+        return fault->transport_error;
+    }
+#endif
+    aegis_err_t err = aegis_phys_hal_read_block(phal, block_id, out_words, out_crc);
+#ifdef AEGIS_ENABLE_UART_FAULT_INJECTION
+    if (err == AEGIS_OK && fault->enabled && fault->block_id == block_id &&
+        fault->data_reads_remaining != 0U) {
+        out_words[fault->word_index].data ^= fault->data_xor_mask;
+        if (fault->data_reads_remaining != UINT32_MAX) fault->data_reads_remaining--;
+        if (fault->data_reads_remaining == 0U && fault->transport_reads_remaining == 0U) {
+            fault->enabled = false;
+        }
+    }
+#endif
+    return err;
 }
 
 static aegis_err_t phys_erase_block_op(void *ctx, uint8_t block_id) {
@@ -196,6 +486,37 @@ static aegis_err_t phys_journal_write_op(void *ctx, uint8_t slot, const uint8_t 
     return aegis_phys_hal_journal_write((aegis_phys_hal_t *)ctx, slot, in_bytes, len);
 }
 
+static void phys_progress_checkpoint_op(void *ctx) {
+    aegis_phys_hal_t *phal = (aegis_phys_hal_t *)ctx;
+    if (phal != NULL && phal->progress_callback != NULL) {
+        phal->progress_callback(phal->progress_callback_ctx);
+    }
+}
+
+static aegis_err_t phys_restore_golden_block_op(void *ctx, const uint64_t *plain_words,
+                                                  uint32_t expected_crc32c) {
+    aegis_phys_hal_t *phal = (aegis_phys_hal_t *)ctx;
+    aegis_ecc_word_t encoded[AEGIS_BLOCK_WORDS];
+    if (phal == NULL || plain_words == NULL ||
+        aegis_crc32c((const uint8_t *)plain_words,
+                     AEGIS_BLOCK_WORDS * sizeof(uint64_t)) != expected_crc32c) {
+        return AEGIS_ERR_INVALID_ARG;
+    }
+    for (uint8_t i = 0U; i < AEGIS_BLOCK_WORDS; ++i) {
+        encoded[i].data = plain_words[i];
+        encoded[i].ecc = aegis_hamming7264_encode(plain_words[i]);
+    }
+    bool was_unlocked = phal->golden_write_unlocked;
+    phal->golden_write_unlocked = true;
+    aegis_err_t err = aegis_phys_hal_erase_block(phal, AEGIS_GOLDEN_BLOCK_ID);
+    if (err == AEGIS_OK) {
+        err = aegis_phys_hal_write_block(phal, AEGIS_GOLDEN_BLOCK_ID,
+                                         encoded, expected_crc32c);
+    }
+    phal->golden_write_unlocked = was_unlocked;
+    return err;
+}
+
 static const aegis_storage_ops_t g_phys_storage_ops = {
     phys_read_block_op,
     phys_erase_block_op,
@@ -203,11 +524,21 @@ static const aegis_storage_ops_t g_phys_storage_ops = {
     phys_journal_read_op,
     phys_journal_write_op,
     NULL, /* journal_slot_is_blank: falls back to reading 0xFF pattern from FRAM */
-    NULL, /* get_erase_count */
-    NULL, /* get_time_us */
+    phys_get_erase_count, /* durable FRAM wear metadata, separate from journal slots */
+    phys_get_time_us, /* monotonic target time from the STM32 SysTick phase */
     NULL, /* add_time_us */
-    NULL  /* reset_runtime */
+    NULL, /* reset_runtime */
+    phys_progress_checkpoint_op,
+    phys_restore_golden_block_op
 };
+
+void aegis_phys_hal_set_progress_callback(aegis_phys_hal_t *phal,
+                                          void (*callback)(void *ctx),
+                                          void *callback_ctx) {
+    if (phal == NULL) return;
+    phal->progress_callback = callback;
+    phal->progress_callback_ctx = callback_ctx;
+}
 
 void aegis_phys_hal_bind_storage(aegis_phys_hal_t *phal, aegis_storage_t *out_storage) {
     if (!out_storage) {
@@ -216,3 +547,35 @@ void aegis_phys_hal_bind_storage(aegis_phys_hal_t *phal, aegis_storage_t *out_st
     out_storage->ops = &g_phys_storage_ops;
     out_storage->ctx = phal;
 }
+
+#ifdef AEGIS_ENABLE_UART_FAULT_INJECTION
+void aegis_phys_hal_fault_clear(aegis_phys_hal_t *phal) {
+    if (phal != NULL) memset(&phal->fault_injection, 0, sizeof(phal->fault_injection));
+}
+
+aegis_err_t aegis_phys_hal_fault_inject_data_xor(aegis_phys_hal_t *phal, uint8_t block_id,
+                                                  uint8_t word_index, uint64_t xor_mask,
+                                                  uint32_t reads_remaining) {
+    if (phal == NULL || block_id >= AEGIS_NUM_BLOCKS || word_index >= AEGIS_BLOCK_WORDS ||
+        xor_mask == 0U || reads_remaining == 0U) return AEGIS_ERR_INVALID_ARG;
+    memset(&phal->fault_injection, 0, sizeof(phal->fault_injection));
+    phal->fault_injection.enabled = true;
+    phal->fault_injection.block_id = block_id;
+    phal->fault_injection.word_index = word_index;
+    phal->fault_injection.data_xor_mask = xor_mask;
+    phal->fault_injection.data_reads_remaining = reads_remaining;
+    return AEGIS_OK;
+}
+
+aegis_err_t aegis_phys_hal_fault_inject_transport(aegis_phys_hal_t *phal, uint8_t block_id,
+                                                   aegis_err_t error, uint32_t reads_remaining) {
+    if (phal == NULL || block_id >= AEGIS_NUM_BLOCKS || reads_remaining == 0U ||
+        (error != AEGIS_ERR_BUS_ERROR && error != AEGIS_ERR_TIMEOUT)) return AEGIS_ERR_INVALID_ARG;
+    memset(&phal->fault_injection, 0, sizeof(phal->fault_injection));
+    phal->fault_injection.enabled = true;
+    phal->fault_injection.block_id = block_id;
+    phal->fault_injection.transport_error = error;
+    phal->fault_injection.transport_reads_remaining = reads_remaining;
+    return AEGIS_OK;
+}
+#endif

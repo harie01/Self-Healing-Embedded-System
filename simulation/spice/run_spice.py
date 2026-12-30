@@ -252,7 +252,7 @@ def main_run() -> dict:
         "status":"PASS" if all(x["pass"] for x in checks) else "FAIL",
         "model_boundary":[
             "Lumped board-level parasitic/load model; not extracted from a field solver.",
-            "TPS3828 is a behavioural supervisor/timer abstraction using 50 mV TPS3828-33 hysteresis and RC reset-delay bounds, not a transistor-level TI macromodel; TI documents a family SPICE model in Tools & Software, but the exact model has not yet been retrieved/validated in this runner.",
+            "TPS3828 is a behavioural supervisor/timer abstraction using 30 mV TPS3828-33 hysteresis and RC reset-delay bounds, not a transistor-level TI macromodel; TI documents a family SPICE model in Tools & Software, but the exact model has not yet been retrieved/validated in this runner.",
             "NOR and FeRAM use datasheet-bounded current and input-capacitance envelopes, not silicon SPICE macromodels.",
             "NUCLEO source impedance, MCU output impedance, reset load and PCB parasitics are assumptions; the 25 uA supervisor VDD load is a placeholder because the driven-WDI supply-current maximum is not established.",
             "No simulation proves assembled-board signal integrity, regulator stability, EMC, power-fail data integrity or component reliability."]}

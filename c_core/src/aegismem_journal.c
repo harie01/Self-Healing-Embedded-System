@@ -42,7 +42,7 @@ uint32_t aegis_journal_compute_crc(const aegis_fault_map_t *map) {
 
 static bool journal_map_fields_valid(const aegis_fault_map_t *map) {
     if (map == NULL || map->magic != AEGIS_FAULT_MAP_MAGIC || map->phase != 1U ||
-        map->sys_state > SYS_FAIL_CLOSED || map->block_state[AEGIS_GOLDEN_BLOCK_ID] != BLOCK_GOLDEN) {
+        map->sys_state > SYS_FAIL_CLOSED || map->sys_state == SYS_RESERVED_LEGACY_5 || map->block_state[AEGIS_GOLDEN_BLOCK_ID] != BLOCK_GOLDEN) {
         return false;
     }
     for (uint8_t b = 1U; b < AEGIS_NUM_BLOCKS; ++b) {
@@ -54,26 +54,30 @@ static bool journal_map_fields_valid(const aegis_fault_map_t *map) {
         const aegis_reloc_entry_t *task = &map->tasks[t];
         if (task->task_id != t || task->priority < TASK_PRIO_CRITICAL ||
             task->priority > TASK_PRIO_OPTIONAL || task->active_block >= AEGIS_NUM_BLOCKS ||
-            task->backup_block == AEGIS_GOLDEN_BLOCK_ID ||
-            task->backup_block >= AEGIS_NUM_BLOCKS ||
-            task->active_block == task->backup_block || task->mode > TASK_FAILED_CLOSED) {
+            task->active_block == AEGIS_GOLDEN_BLOCK_ID ||
+            task->mode > TASK_FAILED_CLOSED || task->mode == TASK_RESERVED_LEGACY_3) {
             return false;
         }
-        /* Golden Core is trusted recovery/control storage only; no application task may map to it. */
-        if (task->mode == TASK_GOLDEN_FALLBACK || task->active_block == AEGIS_GOLDEN_BLOCK_ID) {
+        if (task->mode == TASK_SHED) {
+            if (task->backup_block != AEGIS_INVALID_BLOCK) return false;
+            continue;
+        }
+        if (task->backup_block == AEGIS_GOLDEN_BLOCK_ID ||
+            task->backup_block >= AEGIS_NUM_BLOCKS ||
+            task->active_block == task->backup_block) {
             return false;
         }
 
         for (uint8_t other = 0U; other < t; ++other) {
             const aegis_reloc_entry_t *prior = &map->tasks[other];
-            if (task->backup_block == prior->backup_block) {
+            if (prior->mode != TASK_SHED && task->backup_block == prior->backup_block) {
                 return false;
             }
             bool task_running = task->mode == TASK_NORMAL || task->mode == TASK_RELOCATED;
             bool prior_running = prior->mode == TASK_NORMAL || prior->mode == TASK_RELOCATED;
-            if ((task_running && task->active_block == prior->backup_block) ||
-                (prior_running && prior->active_block == task->backup_block) ||
-                (task_running && prior_running && task->active_block == prior->active_block)) {
+            if ((task_running && prior_running && task->active_block == prior->active_block) ||
+                (task_running && task->active_block == prior->backup_block) ||
+                (prior_running && prior->active_block == task->backup_block)) {
                 return false;
             }
         }
@@ -333,6 +337,13 @@ static __attribute__((noinline)) void read_replica(const aegis_storage_t *storag
     }
 }
 
+static void storage_progress_checkpoint(const aegis_storage_t *storage) {
+    if (storage != NULL && storage->ops != NULL &&
+        storage->ops->progress_checkpoint != NULL) {
+        storage->ops->progress_checkpoint(storage->ctx);
+    }
+}
+
 static aegis_err_t load_storage_internal(
         const aegis_storage_t *storage,
         aegis_fault_map_t *out_map,
@@ -391,7 +402,9 @@ static aegis_err_t load_storage_internal(
 aegis_err_t aegis_journal_load_storage(const aegis_storage_t *storage,
                                        aegis_fault_map_t *out_map,
                                        uint32_t *healed_slots) {
-    return load_storage_internal(storage, out_map, healed_slots, NULL, NULL);
+    aegis_err_t err = load_storage_internal(storage, out_map, healed_slots, NULL, NULL);
+    if (err == AEGIS_OK) storage_progress_checkpoint(storage);
+    return err;
 }
 
 /*
@@ -462,9 +475,11 @@ aegis_err_t aegis_journal_commit_storage(const aegis_storage_t *storage,
     aegis_fault_map_t current;
     journal_replica_t replicas[AEGIS_TMR_COPIES];
     bool replica_any_valid[AEGIS_TMR_COPIES] = { false, false, false };
+    bool replica_usable[AEGIS_TMR_COPIES] = { true, true, true };
     aegis_err_t load_err = load_storage_internal(storage, &current, NULL,
                                                    replicas, replica_any_valid);
     bool blank = true;
+    aegis_err_t last_error = AEGIS_ERR_JOURNAL_CORRUPT;
 
     if (load_err == AEGIS_OK) {
         uint32_t newest_sequence = 0U;
@@ -485,8 +500,20 @@ aegis_err_t aegis_journal_commit_storage(const aegis_storage_t *storage,
                                                         &replicas[replica],
                                                         replica_any_valid[replica],
                                                         &current, committed_wire);
-            if (heal_err != AEGIS_OK) {
+            if (heal_err == AEGIS_ERR_POWER_CUT) {
+                /* A real interruption aborts this transaction; never hide it
+                 * by continuing to publish a later generation. */
                 return heal_err;
+            }
+            if (heal_err != AEGIS_OK) {
+                /*
+                 * A replica that cannot be repaired is excluded from this
+                 * generation. The remaining two replicas still form the
+                 * required quorum; one permanently failed FRAM slot must not
+                 * disable journal progress for the whole node.
+                 */
+                replica_usable[replica] = false;
+                last_error = heal_err;
             }
         }
         map->seq_num = newest_sequence + 1U;
@@ -537,9 +564,11 @@ aegis_err_t aegis_journal_commit_storage(const aegis_storage_t *storage,
     }
 
     uint8_t committed_replicas = 0U;
-    aegis_err_t last_error = AEGIS_ERR_JOURNAL_CORRUPT;
 
     for (uint8_t replica = 0U; replica < AEGIS_TMR_COPIES; ++replica) {
+        if (!replica_usable[replica]) {
+            continue;
+        }
         int target = (load_err == AEGIS_OK)
                          ? (int)(1U - replicas[replica].slot)
                          : 0;
@@ -561,7 +590,11 @@ aegis_err_t aegis_journal_commit_storage(const aegis_storage_t *storage,
         }
     }
 
-    return (committed_replicas >= 2U) ? AEGIS_OK : last_error;
+    if (committed_replicas >= 2U) {
+        storage_progress_checkpoint(storage);
+        return AEGIS_OK;
+    }
+    return last_error;
 }
 
 #ifndef AEGIS_TARGET_NO_SIM

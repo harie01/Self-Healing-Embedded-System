@@ -42,6 +42,10 @@ static int g_cur_failed = 0;
 
 /* ---- Physical SPI mock (models WEL clear, BUSY timeout, 1->0 NOR rule, 8 KiB FRAM) ---- */
 
+#define MOCK_NOR_BYTES ((size_t)(PHYS_NOR_BASE_SECTOR + \
+    ((AEGIS_NUM_BLOCKS - 1U) * PHYS_NOR_SECTOR_STRIDE) + 1U) * W25Q16_SECTOR_SIZE)
+static uint8_t g_mock_nor_mem[MOCK_NOR_BYTES];
+
 typedef struct {
     uint32_t tick_ms;
     bool cs_nor_low;
@@ -50,22 +54,31 @@ typedef struct {
     bool wdi_is_output;
     uint32_t wdi_toggles;
     uint32_t iwdg_kicks;
+    uint32_t iwdg_init_calls;
+    uint32_t iwdg_timeout_ms;
+    uint32_t progress_calls;
 
     uint8_t cmd;
     uint32_t addr;
     size_t pos;
 
-    uint8_t nor_mem[16U * W25Q16_SECTOR_SIZE];
+    uint8_t *nor_mem;
     uint8_t nor_sr1;
     uint8_t nor_busy_polls_left;
     bool nor_force_busy;
     bool nor_wel;
+    bool nor_reset_enable;
+    uint32_t nor_reset_count;
 
     uint8_t fram_mem[MB85RS64V_TOTAL_BYTES];
     bool fram_wel;
+    uint8_t fram_sr;
 
     char uart_buf[512];
     size_t uart_len;
+    char uart_input[192];
+    size_t uart_input_len;
+    size_t uart_input_pos;
 
     uint16_t adc_vref_raw;
     uint16_t adc_temp_raw;
@@ -73,9 +86,15 @@ typedef struct {
     bool shunt_supported;
 } mock_ctx_t;
 
+static void mock_progress_checkpoint(void *ctx) {
+    mock_ctx_t *mock = (mock_ctx_t *)ctx;
+    if (mock != NULL) mock->progress_calls++;
+}
+
 static void mock_reset(mock_ctx_t *m) {
     memset(m, 0, sizeof(*m));
-    memset(m->nor_mem, 0xFF, sizeof(m->nor_mem));
+    m->nor_mem = g_mock_nor_mem;
+    memset(m->nor_mem, 0xFF, MOCK_NOR_BYTES);
     memset(m->fram_mem, 0xFF, sizeof(m->fram_mem));
     m->adc_vref_raw = 1504U;
     m->adc_temp_raw = 943U;
@@ -88,8 +107,23 @@ static uint32_t mock_get_tick_ms(void *ctx) {
     return m->tick_ms;
 }
 
+static uint64_t mock_get_time_us(void *ctx) {
+    return (uint64_t)((mock_ctx_t *)ctx)->tick_ms * 1000ULL;
+}
+
 static void mock_delay_ms(void *ctx, uint32_t ms) {
     ((mock_ctx_t *)ctx)->tick_ms += ms;
+}
+
+static hw_status_t mock_iwdg_init(void *ctx, uint32_t timeout_ms) {
+    mock_ctx_t *m = (mock_ctx_t *)ctx;
+    m->iwdg_init_calls++;
+    m->iwdg_timeout_ms = timeout_ms;
+    return HW_OK;
+}
+
+static void mock_iwdg_refresh(void *ctx) {
+    ((mock_ctx_t *)ctx)->iwdg_kicks++;
 }
 
 static void mock_gpio_set_output(void *ctx, uint8_t port, uint8_t pin_bit, bool is_output) {
@@ -112,9 +146,6 @@ static void mock_gpio_write(void *ctx, uint8_t port, uint8_t pin_bit, bool level
         m->cs_nor_low = !level;
     } else if (port == BOARD_PIN_FRAM_CS_PORT && pin_bit == BOARD_PIN_FRAM_CS_BIT) {
         if (m->cs_fram_low && level) {
-            if (m->cmd == MB85RS64V_CMD_WRITE) {
-                m->fram_wel = false; /* WEL cleared on rising CS after WRITE */
-            }
             m->cmd = 0U;
             m->pos = 0U;
         }
@@ -146,6 +177,14 @@ static hw_status_t mock_spi_nor(mock_ctx_t *m, const uint8_t *tx, uint8_t *rx, s
             m->addr = 0U;
             if (m->cmd == W25Q16_CMD_WRITE_ENABLE) {
                 m->nor_wel = true;
+            } else if (m->cmd == W25Q16_CMD_ENABLE_RESET) {
+                m->nor_reset_enable = true;
+            } else if (m->cmd == W25Q16_CMD_RESET_DEVICE) {
+                if (m->nor_reset_enable && !m->nor_force_busy && m->nor_busy_polls_left == 0U) {
+                    m->nor_wel = false;
+                    m->nor_reset_count++;
+                }
+                m->nor_reset_enable = false;
             }
         } else if (m->cmd == W25Q16_CMD_JEDEC_ID) {
             if (m->pos == 1U) in = W25Q16_JEDEC_MFG;
@@ -163,17 +202,17 @@ static hw_status_t mock_spi_nor(mock_ctx_t *m, const uint8_t *tx, uint8_t *rx, s
             if (m->pos <= 3U) {
                 m->addr = (m->addr << 8) | out;
                 if (m->cmd == W25Q16_CMD_SECTOR_ERASE && m->pos == 3U && m->nor_wel) {
-                    if (m->addr < sizeof(m->nor_mem)) {
+                    if (m->addr < MOCK_NOR_BYTES) {
                         memset(&m->nor_mem[m->addr], 0xFF, W25Q16_SECTOR_SIZE);
                     }
                     m->nor_busy_polls_left = 2U;
                 }
             } else if (m->cmd == W25Q16_CMD_READ_DATA) {
-                if (m->addr < sizeof(m->nor_mem)) {
+                if (m->addr < MOCK_NOR_BYTES) {
                     in = m->nor_mem[m->addr++];
                 }
             } else if (m->cmd == W25Q16_CMD_PAGE_PROGRAM && m->nor_wel) {
-                if (m->addr < sizeof(m->nor_mem)) {
+                if (m->addr < MOCK_NOR_BYTES) {
                     m->nor_mem[m->addr] &= out;
                     m->addr++;
                 }
@@ -197,7 +236,11 @@ static hw_status_t mock_spi_fram(mock_ctx_t *m, const uint8_t *tx, uint8_t *rx, 
             m->addr = 0U;
             if (m->cmd == MB85RS64V_CMD_WREN) {
                 m->fram_wel = true;
+            } else if (m->cmd == MB85RS64V_CMD_WRDI) {
+                m->fram_wel = false;
             }
+        } else if (m->cmd == MB85RS64V_CMD_RDSR) {
+            if (m->pos == 1U) in = (uint8_t)(m->fram_sr | (m->fram_wel ? MB85RS64V_SR_WEL_MASK : 0U));
         } else if (m->cmd == MB85RS64V_CMD_RDID) {
             if (m->pos == 1U) in = MB85RS64V_ID_BYTE0;
             else if (m->pos == 2U) in = MB85RS64V_ID_BYTE1;
@@ -227,6 +270,13 @@ static hw_status_t mock_spi_transfer(void *ctx, const uint8_t *tx, uint8_t *rx, 
     if (m->cs_nor_low) return mock_spi_nor(m, tx, rx, len);
     if (m->cs_fram_low) return mock_spi_fram(m, tx, rx, len);
     return HW_ERR_BUS;
+}
+
+static int mock_uart_read_byte(void *ctx, uint8_t *out_byte) {
+    mock_ctx_t *m = (mock_ctx_t *)ctx;
+    if (m == NULL || out_byte == NULL || m->uart_input_pos >= m->uart_input_len) return 0;
+    *out_byte = (uint8_t)m->uart_input[m->uart_input_pos++];
+    return 1;
 }
 
 static hw_status_t mock_uart_write(void *ctx, const uint8_t *data, size_t len, uint32_t timeout_ms) {
@@ -261,12 +311,16 @@ static aegis_hw_ops_t make_mock_ops(mock_ctx_t *m) {
     memset(&ops, 0, sizeof(ops));
     ops.ctx = m;
     ops.get_tick_ms = mock_get_tick_ms;
+    ops.get_time_us = mock_get_time_us;
     ops.delay_ms = mock_delay_ms;
+    ops.iwdg_init = mock_iwdg_init;
+    ops.iwdg_refresh = mock_iwdg_refresh;
     ops.gpio_write = mock_gpio_write;
     ops.gpio_read = mock_gpio_read;
     ops.gpio_set_output = mock_gpio_set_output;
     ops.spi_transfer = mock_spi_transfer;
     ops.uart_write = mock_uart_write;
+    ops.uart_read_byte = mock_uart_read_byte;
     ops.adc_read_vrefint_raw = mock_adc_vref;
     ops.adc_read_temp_raw = mock_adc_temp;
     ops.adc_read_shunt_mv = mock_adc_shunt;
@@ -280,12 +334,19 @@ static void test_nucleo_vcp_pin_profile(void) {
                "Nucleo VCP TX uses PA2");
     TEST_CHECK(BOARD_PIN_UART_RX_PORT == BOARD_PORT_A && BOARD_PIN_UART_RX_BIT == 15U && BOARD_NUCLEO_UART_RX_NUM == 26U,
                "Nucleo VCP RX uses PA15");
-    TEST_CHECK(BOARD_PIN_SPI_SCK_PORT == BOARD_PORT_A && BOARD_PIN_SPI_SCK_BIT == 5U,
-               "SPI1 SCK remains PA5");
-    TEST_CHECK(BOARD_PIN_SPI_MISO_PORT == BOARD_PORT_A && BOARD_PIN_SPI_MISO_BIT == 6U,
-               "SPI1 MISO remains PA6");
-    TEST_CHECK(BOARD_PIN_SPI_MOSI_PORT == BOARD_PORT_A && BOARD_PIN_SPI_MOSI_BIT == 7U,
-               "SPI1 MOSI remains PA7");
+    TEST_CHECK(BOARD_PIN_SPI_SCK_NUM == 26U && BOARD_PIN_SPI_MISO_NUM == 27U &&
+               BOARD_PIN_SPI_MOSI_NUM == 28U,
+               "NUCLEO SPI1 package pins are PB3/PB4/PB5 (26/27/28)");
+    TEST_CHECK(BOARD_PIN_SPI_SCK_PORT == BOARD_PORT_B && BOARD_PIN_SPI_SCK_BIT == 3U,
+               "NUCLEO carrier SPI1 SCK uses PB3 / D13 / CN4-15");
+    TEST_CHECK(BOARD_PIN_SPI_MISO_PORT == BOARD_PORT_B && BOARD_PIN_SPI_MISO_BIT == 4U,
+               "NUCLEO carrier SPI1 MISO uses PB4 / D12 / CN3-15");
+    TEST_CHECK(BOARD_PIN_SPI_MOSI_PORT == BOARD_PORT_B && BOARD_PIN_SPI_MOSI_BIT == 5U,
+               "NUCLEO carrier SPI1 MOSI uses PB5 / D11 / CN3-14");
+    TEST_CHECK(BOARD_NUCLEO_SPI_SB16_MUST_BE_OPEN == 0U && BOARD_NUCLEO_SPI_SB18_MUST_BE_OPEN == 0U,
+               "NUCLEO SPI no longer requires SB16/SB18 solder-bridge changes");
+    TEST_CHECK(BOARD_NUCLEO_SPI_SCK_LED_SB15_SHARED == 1U,
+               "NUCLEO PB3/D13 SCK shares the LD3 LED bridge SB15");
 }
 #endif
 
@@ -294,7 +355,8 @@ static void test_w25q16_wel_and_timeout(void) {
     aegis_hw_ops_t hw;
     w25q16_t nor;
     uint8_t id[3] = { 0 };
-    uint8_t unapproved[3] = { 0xEFU, 0x70U, 0x15U };
+    uint8_t selected_mpn_id[3] = { 0xEFU, 0x70U, 0x15U };
+    uint8_t wrong_q_variant_id[3] = { 0xEFU, 0x40U, 0x15U };
     uint8_t buf[16], rb[16];
 
     mock_reset(&m);
@@ -303,9 +365,11 @@ static void test_w25q16_wel_and_timeout(void) {
     TEST_CHECK(w25q16_init(&nor, &hw, BOARD_PIN_NOR_CS_PORT, BOARD_PIN_NOR_CS_BIT) == HW_OK, "init");
     TEST_CHECK(m.tick_ms >= W25Q16_TPUW_MIN_MS, "post-power-up write inhibit must elapse");
     TEST_CHECK(m.nor_busy_polls_left == 0U, "init must wait for a pre-existing NOR operation");
+    TEST_CHECK(m.nor_reset_count == 1U, "NOR init sends the required 66h/99h reset sequence");
     TEST_CHECK(w25q16_read_jedec_id(&nor, id) == HW_OK, "read jedec");
-    TEST_CHECK(w25q16_is_approved_jedec_id(id), "approved EF 40 15");
-    TEST_CHECK(!w25q16_is_approved_jedec_id(unapproved), "reject unapproved EF 70 15");
+    TEST_CHECK(w25q16_is_approved_jedec_id(id), "mock selected MPN EF 70 15");
+    TEST_CHECK(w25q16_is_approved_jedec_id(selected_mpn_id), "approve selected W25Q16RVCNJM EF 70 15");
+    TEST_CHECK(!w25q16_is_approved_jedec_id(wrong_q_variant_id), "reject Q-option EF 40 15 for selected MPN");
 
     memset(buf, 0x5AU, sizeof(buf));
     TEST_CHECK(w25q16_page_program(&nor, 250U, buf, 16U) == HW_ERR_INVALID, "reject cross-page");
@@ -324,6 +388,18 @@ static void test_w25q16_wel_and_timeout(void) {
     TEST_CHECK(m.wdi_toggles == 0U, "driver must NOT feed watchdog");
 }
 
+static void test_nor_init_rejects_protected_array(void) {
+    mock_ctx_t m;
+    aegis_hw_ops_t hw;
+    w25q16_t nor;
+    mock_reset(&m);
+    m.nor_sr1 = W25Q16_SR1_BP_MASK;
+    hw = make_mock_ops(&m);
+    TEST_CHECK(w25q16_init(&nor, &hw, BOARD_PIN_NOR_CS_PORT, BOARD_PIN_NOR_CS_BIT) == HW_ERR_UNSUPPORTED,
+               "NOR init refuses a nonzero block-protection configuration");
+    TEST_CHECK(m.nor_reset_count == 1U, "NOR reset is issued before protection validation");
+}
+
 static void test_watchdog_first_health_kick_is_falling_edge(void) {
     mock_ctx_t m;
     aegis_hw_ops_t hw;
@@ -340,8 +416,27 @@ static void test_watchdog_first_health_kick_is_falling_edge(void) {
     TEST_CHECK(m.wdi_is_output, "PB1/WDI enabled");
     TEST_CHECK(m.wdi_level, "WDI output starts high so first service edge is falling");
     aegis_watchdog_kick(&wd);
-    TEST_CHECK(!m.wdi_level, "first successful health kick must pull WDI low");
-    TEST_CHECK(m.wdi_toggles == 1U, "first service must create one falling edge");
+    TEST_CHECK(!m.wdi_level, "first successful health kick must finish WDI low");
+    TEST_CHECK(m.wdi_toggles == 1U, "first service must create a falling edge");
+    aegis_watchdog_kick(&wd);
+    TEST_CHECK(!m.wdi_level, "every health kick must finish with WDI low");
+    TEST_CHECK(m.wdi_toggles == 3U, "second service must also create a falling edge, not only a rising edge");
+}
+
+static void test_internal_watchdog_uses_shorter_independent_timeout(void) {
+    mock_ctx_t m;
+    aegis_hw_ops_t hw;
+    aegis_watchdog_t wd;
+    mock_reset(&m);
+    hw = make_mock_ops(&m);
+    aegis_watchdog_init(&wd, &hw, BOARD_PIN_WDI_PORT, BOARD_PIN_WDI_BIT, true);
+    TEST_CHECK(m.iwdg_init_calls == 1U, "independent watchdog must be started when enabled");
+    TEST_CHECK(m.iwdg_timeout_ms == BOARD_INTERNAL_WATCHDOG_TIMEOUT_MS &&
+               m.iwdg_timeout_ms == 400U,
+               "internal IWDG uses the separately bounded 400 ms timeout");
+    aegis_watchdog_enable_output(&wd);
+    aegis_watchdog_kick(&wd);
+    TEST_CHECK(m.iwdg_kicks == 1U, "IWDG refresh is coupled to the same health-approved WDI kick");
 }
 
 static void test_engine_over_physical_backend_end_to_end(void) {
@@ -359,11 +454,26 @@ static void test_engine_over_physical_backend_end_to_end(void) {
     TEST_CHECK(w25q16_init(&nor, &hw, BOARD_PIN_NOR_CS_PORT, BOARD_PIN_NOR_CS_BIT) == HW_OK, "nor init");
     TEST_CHECK(mb85rs64v_init(&fram, &hw, BOARD_PIN_FRAM_CS_PORT, BOARD_PIN_FRAM_CS_BIT) == HW_OK, "fram init");
     aegis_phys_hal_init(&phal, &nor, &fram);
+    aegis_phys_hal_set_progress_callback(&phal, mock_progress_checkpoint, &m);
     aegis_phys_hal_bind_storage(&phal, &storage);
 
-    /* Factory provision on physical mock (unlock Golden Core block 0 temporarily) */
+    /* Factory provisioning must recover from an arbitrary FRAM power-on pattern. */
+    memset(m.fram_mem, 0x00, sizeof(m.fram_mem));
+    TEST_CHECK(aegis_phys_hal_factory_reset_journal(&phal) == AEGIS_OK,
+               "factory image resets non-erased FRAM journal slots");
+    for (uint8_t slot = 0U; slot < AEGIS_FRAM_SLOTS; ++slot) {
+        uint8_t blank[AEGIS_JOURNAL_WIRE_BYTES];
+        TEST_CHECK(aegis_phys_hal_journal_read(&phal, slot, blank, sizeof(blank)) == AEGIS_OK,
+                   "read back factory-cleared journal slot");
+        for (size_t i = 0U; i < sizeof(blank); ++i) {
+            TEST_CHECK(blank[i] == 0xFFU, "factory reset leaves every journal byte erased");
+        }
+    }
+    /* Factory provision on physical mock (unlock Golden Core block 0 temporarily). */
     phal.golden_write_unlocked = true;
     TEST_CHECK(aegis_engine_factory_init_storage(&eng, AEGIS_MODE_AEGISMEM, &storage) == AEGIS_OK, "factory init");
+    TEST_CHECK(m.progress_calls > 0U,
+               "physical storage emits progress checkpoints after verified milestones");
     phal.golden_write_unlocked = false;
 
     uint32_t g_crc = aegis_engine_default_golden_crc();
@@ -377,9 +487,10 @@ static void test_engine_over_physical_backend_end_to_end(void) {
     uint8_t orig_active = eng.map.tasks[0].active_block;
 
     /* Inject unrecoverable multi-byte corruption into Task 0 active block inside physical NOR mock */
-    m.nor_mem[(uint32_t)orig_active * W25Q16_SECTOR_SIZE + 0U] ^= 0xFFU;
-    m.nor_mem[(uint32_t)orig_active * W25Q16_SECTOR_SIZE + 1U] ^= 0xFFU;
-    m.nor_mem[(uint32_t)orig_active * W25Q16_SECTOR_SIZE + 16U] ^= 0xFFU;
+    uint32_t active_addr = (uint32_t)orig_active * PHYS_NOR_SECTOR_STRIDE * W25Q16_SECTOR_SIZE;
+    m.nor_mem[active_addr + 0U] ^= 0xFFU;
+    m.nor_mem[active_addr + 1U] ^= 0xFFU;
+    m.nor_mem[active_addr + 16U] ^= 0xFFU;
 
     /* Cold boot a brand-new AEGIS_TARGET_NO_SIM engine over the SAME physical mock NOR+FRAM */
     TEST_CHECK(aegis_engine_cold_boot_storage(&eng, AEGIS_MODE_AEGISMEM, &storage, g_crc) == AEGIS_ERR_RECOVERY_PENDING, "cold boot completes one bounded recovery transaction");
@@ -390,6 +501,98 @@ static void test_engine_over_physical_backend_end_to_end(void) {
     /* Subsequent tick must succeed cleanly with valid telemetry */
     TEST_CHECK(aegis_engine_tick(&eng, &pkt) == AEGIS_OK, "healthy tick");
     TEST_CHECK(aegis_verify_telemetry(&pkt), "telemetry CRC32C valid");
+}
+
+static void test_fram_status_protection_and_wel(void) {
+    mock_ctx_t m;
+    aegis_hw_ops_t hw;
+    mb85rs64v_t fram;
+    uint8_t status = 0U;
+    uint8_t byte = 0xA5U;
+
+    mock_reset(&m);
+    hw = make_mock_ops(&m);
+    TEST_CHECK(mb85rs64v_init(&fram, &hw, BOARD_PIN_FRAM_CS_PORT, BOARD_PIN_FRAM_CS_BIT) == HW_OK,
+               "FRAM init accepts unprotected array");
+    TEST_CHECK(mb85rs64v_read_status(&fram, &status) == HW_OK && status == 0U,
+               "FRAM status register reads back clean protection state");
+    TEST_CHECK(mb85rs64v_write_enable(&fram) == HW_OK,
+               "FRAM WREN must be verified through WEL status bit");
+    TEST_CHECK(m.fram_wel, "FRAM WEL is set after WREN");
+    TEST_CHECK(mb85rs64v_write(&fram, 0U, &byte, 1U) == HW_OK,
+               "FRAM write succeeds and is followed by WRDI");
+    TEST_CHECK(!m.fram_wel, "FRAM WEL is cleared after write transaction");
+
+    mock_reset(&m);
+    m.fram_sr = MB85RS64V_SR_BP_MASK;
+    hw = make_mock_ops(&m);
+    TEST_CHECK(mb85rs64v_init(&fram, &hw, BOARD_PIN_FRAM_CS_PORT, BOARD_PIN_FRAM_CS_BIT) == HW_ERR_UNSUPPORTED,
+               "FRAM init rejects a protected memory array");
+}
+
+#ifdef AEGIS_ENABLE_UART_FAULT_INJECTION
+static void test_uart_app_record_and_fault_injection_commands(void) {
+    mock_ctx_t m;
+    aegis_hw_ops_t hw;
+    aegis_engine_t eng;
+    aegis_phys_hal_t phal;
+    aegis_storage_t storage;
+    w25q16_t nor;
+    mb85rs64v_t fram;
+    uint8_t record[AEGIS_RECORD_BYTES];
+    aegis_ecc_word_t baseline[AEGIS_BLOCK_WORDS];
+    aegis_ecc_word_t injected[AEGIS_BLOCK_WORDS];
+    uint32_t baseline_crc = 0U, injected_crc = 0U;
+    const char commands[] = "APP FILL 0 A5\r\nAPP READ 0\r\nFAULT FLIP 3 2 3 1\r\nSTATUS\r\n";
+
+    mock_reset(&m);
+    memcpy(m.uart_input, commands, sizeof(commands) - 1U);
+    m.uart_input_len = sizeof(commands) - 1U;
+    hw = make_mock_ops(&m);
+    TEST_CHECK(w25q16_init(&nor, &hw, BOARD_PIN_NOR_CS_PORT, BOARD_PIN_NOR_CS_BIT) == HW_OK,
+               "NOR mock init");
+    TEST_CHECK(mb85rs64v_init(&fram, &hw, BOARD_PIN_FRAM_CS_PORT, BOARD_PIN_FRAM_CS_BIT) == HW_OK,
+               "FRAM mock init");
+    aegis_phys_hal_init(&phal, &nor, &fram);
+    aegis_phys_hal_bind_storage(&phal, &storage);
+    TEST_CHECK(aegis_phys_hal_factory_reset_journal(&phal) == AEGIS_OK,
+               "reset mock FRAM journal");
+    phal.golden_write_unlocked = true;
+    TEST_CHECK(aegis_engine_factory_init_storage(&eng, AEGIS_MODE_AEGISMEM, &storage) == AEGIS_OK,
+               "provision physical mock storage");
+    phal.golden_write_unlocked = false;
+
+    TEST_CHECK(uart_diag_poll_command(&hw, &eng, &phal) == HW_OK,
+               "UART parser accepts app and fault-injection commands");
+    TEST_CHECK(aegis_engine_read_record(&eng, 0U, record) == AEGIS_OK,
+               "application record remains readable after UART write");
+    for (size_t i = 0U; i < sizeof(record); ++i) {
+        TEST_CHECK(record[i] == 0xA5U, "APP FILL commits all 256 bytes");
+    }
+    TEST_CHECK(phal.fault_injection.enabled && phal.fault_injection.block_id == 3U &&
+               phal.fault_injection.word_index == 2U &&
+               phal.fault_injection.data_xor_mask == 3ULL &&
+               phal.fault_injection.data_reads_remaining == 1U,
+               "FAULT FLIP arms the physical read-path injection state");
+    TEST_CHECK(aegis_phys_hal_read_block(&phal, 3U, baseline, &baseline_crc) == AEGIS_OK,
+               "read baseline block outside injected storage adapter");
+    TEST_CHECK(storage.ops->read_block(storage.ctx, 3U, injected, &injected_crc) == AEGIS_OK,
+               "read block through injected storage adapter");
+    TEST_CHECK(injected[2].data == (baseline[2].data ^ 3ULL) &&
+               injected[2].ecc == baseline[2].ecc,
+               "UART fault injection flips data before SECDED verification");
+    TEST_CHECK(!phal.fault_injection.enabled || phal.fault_injection.data_reads_remaining == 0U,
+               "one-shot injection clears after its configured read");
+    TEST_CHECK(strstr(m.uart_buf, "APP WRITE COMMITTED") != NULL &&
+               strstr(m.uart_buf, "APP[0] first16") != NULL,
+               "UART reports application record read/write results");
+}
+#endif
+
+static void test_golden_core_header_is_read_from_flash(void) {
+    TEST_CHECK(aegis_golden_core_header_valid(), "Golden Core header fields validate");
+    TEST_CHECK(aegis_golden_core_compute_crc() == 0x35B23603U,
+               "Golden Core payload CRC remains the expected CRC32C");
 }
 
 static void test_fram_rdid_supports_legacy_v_and_active_t(void) {
@@ -405,7 +608,7 @@ static void test_fram_rdid_supports_legacy_v_and_active_t(void) {
 static void test_uart_na_and_golden_core(void) {
     mock_ctx_t m;
     aegis_hw_ops_t hw;
-    uint8_t nor_id[3] = { 0xEFU, 0x40U, 0x15U };
+    uint8_t nor_id[3] = { 0xEFU, 0x70U, 0x15U };
     uint8_t fram_id[4] = { 0x04U, 0x7FU, 0x03U, 0x02U };
 
     mock_reset(&m);
@@ -517,9 +720,16 @@ int main(void) {
 #endif
     RUN_TEST(test_spi_and_watchdog_timing_profiles);
     RUN_TEST(test_w25q16_wel_and_timeout);
+    RUN_TEST(test_nor_init_rejects_protected_array);
     RUN_TEST(test_watchdog_first_health_kick_is_falling_edge);
+    RUN_TEST(test_internal_watchdog_uses_shorter_independent_timeout);
     RUN_TEST(test_engine_over_physical_backend_end_to_end);
     RUN_TEST(test_fram_rdid_supports_legacy_v_and_active_t);
+    RUN_TEST(test_fram_status_protection_and_wel);
+    RUN_TEST(test_golden_core_header_is_read_from_flash);
+#ifdef AEGIS_ENABLE_UART_FAULT_INJECTION
+    RUN_TEST(test_uart_app_record_and_fault_injection_commands);
+#endif
     RUN_TEST(test_uart_na_and_golden_core);
     RUN_TEST(test_journal_wire_rejects_bad_version_and_marker);
     RUN_TEST(test_health_policy_allows_bounded_recovery_progress);

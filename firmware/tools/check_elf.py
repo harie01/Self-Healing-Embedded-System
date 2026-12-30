@@ -28,6 +28,20 @@ EXC_FRAME_FPU_BYTES = 104  # S0-S15 + FPSCR + alignment + basic frame
 REQUIRED_SYMBOLS = [
     "Reset_Handler",
     "SysTick_Handler",
+    "NMI_Handler",
+    "HardFault_Handler",
+    "MemManage_Handler",
+    "BusFault_Handler",
+    "UsageFault_Handler",
+    "Default_Handler",
+    "aegis_fault_capture_and_reset",
+    "aegis_fault_record_valid",
+    "aegis_fault_record_clear",
+    "g_aegis_fault_record",
+    "hw_iwdg_init",
+    "hw_iwdg_refresh",
+    "hw_get_time_us",
+    "phys_get_time_us",
     "main",
     "aegis_engine_cold_boot_storage",
     "aegis_engine_tick",
@@ -161,7 +175,7 @@ CALL_CHAINS: Dict[str, List[str]] = {
     ],
     "cold_boot_verify_golden": [
         "Reset_Handler", "main", "aegis_engine_cold_boot_storage",
-        "verify_golden_block_storage.isra", "aegis_phys_hal_read_block",
+        "verify_golden_block_storage", "aegis_phys_hal_read_block",
         "w25q16_read", "hw_spi_transfer",
     ],
     "main_compute_golden_crc": [
@@ -173,6 +187,33 @@ CALL_CHAINS: Dict[str, List[str]] = {
         "aegis_phys_hal_write_block", "w25q16_page_program",
         "w25q16_wait_ready", "w25q16_read_sr1", "hw_spi_transfer",
     ],
+    "hardfault_retained_capture": [
+        "HardFault_Handler", "aegis_fault_capture_and_reset", "aegis_fault_record_valid",
+    ],
+    "memmanage_retained_capture": [
+        "MemManage_Handler", "aegis_fault_capture_and_reset", "aegis_fault_record_valid",
+    ],
+    "busfault_retained_capture": [
+        "BusFault_Handler", "aegis_fault_capture_and_reset", "aegis_fault_record_valid",
+    ],
+    "usagefault_retained_capture": [
+        "UsageFault_Handler", "aegis_fault_capture_and_reset", "aegis_fault_record_valid",
+    ],
+    "nmi_retained_capture": [
+        "NMI_Handler", "aegis_fault_capture_and_reset", "aegis_fault_record_valid",
+    ],
+    "iwdg_clock_start": ["hw_iwdg_init", "hw_get_tick_ms"],
+    "iwdg_health_refresh": ["hw_iwdg_refresh"],
+    "physical_monotonic_time": ["phys_get_time_us", "hw_get_time_us"],
+    "adc_vref_sampling": [
+        "main", "env_monitor_sample", "hw_adc_read_vrefint",
+        "hw_adc_read_channel", "hw_adc_init", "hw_delay_ms", "hw_get_tick_ms",
+    ],
+    "adc_temperature_sampling": [
+        "main", "env_monitor_sample", "hw_adc_read_temp",
+        "hw_adc_read_channel", "hw_adc_init", "hw_delay_ms", "hw_get_tick_ms",
+    ],
+    "stack_watermark_sample": ["main", "aegis_stack_watermark_sample"],
 }
 
 # Prebuilt nano-libc helper frames are not represented in GCC .su files.

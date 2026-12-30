@@ -133,6 +133,30 @@ static void test_tmr_journal_requires_two_replica_quorum(void) {
                 "one valid replica must not establish authority");
 }
 
+static void test_journal_progress_with_one_permanently_failed_fram_slot(void) {
+    aegis_engine_t eng;
+    aegis_engine_t rebooted;
+    ASSERT_TRUE(aegis_engine_init(&eng, AEGIS_MODE_AEGISMEM, 100000U) == AEGIS_OK,
+                "factory provision journal replicas");
+
+    /* Replica 0 currently has its committed record in slot 0; fail its alternate slot. */
+    ASSERT_TRUE(aegis_hal_inject_fram_write_failure(&eng.hal, 1U, true) == AEGIS_OK,
+                "inject permanent write failure into replica 0 alternate slot");
+
+    eng.map.sys_state = SYS_DEGRADED;
+    ASSERT_TRUE(aegis_journal_commit(&eng.hal, &eng.map) == AEGIS_OK,
+                "first update must commit with the other two replicas");
+
+    eng.map.fail_count[15] = 1U;
+    ASSERT_TRUE(aegis_journal_commit(&eng.hal, &eng.map) == AEGIS_OK,
+                "later update must skip the unrepairable replica and retain 2-of-3 quorum");
+
+    ASSERT_TRUE(aegis_engine_cold_boot(&rebooted, AEGIS_MODE_AEGISMEM, &eng.hal) == AEGIS_OK,
+                "reboot must select the two matching healthy replicas");
+    ASSERT_TRUE(rebooted.map.sys_state == SYS_DEGRADED && rebooted.map.fail_count[15] == 1U,
+                "latest quorum state must survive the failed slot");
+}
+
 static void test_journal_power_cut_preserves_old_quorum(void) {
     aegis_engine_t eng;
     ASSERT_TRUE(aegis_engine_init(&eng, AEGIS_MODE_AEGISMEM, 100000U) == AEGIS_OK, "init");
@@ -161,6 +185,25 @@ static void test_journal_refuses_to_reinitialize_corrupt_nonblank_media(void) {
                 "corrupt nonblank FRAM must not be mistaken for virgin media");
 }
 
+static void test_legacy_golden_fallback_states_are_rejected(void) {
+    aegis_engine_t eng;
+    uint8_t wire[AEGIS_JOURNAL_WIRE_BYTES];
+    ASSERT_TRUE(aegis_engine_init(&eng, AEGIS_MODE_AEGISMEM, 100000U) == AEGIS_OK,
+                "factory map for legacy-state validation");
+
+    aegis_fault_map_t invalid = eng.map;
+    invalid.sys_state = SYS_RESERVED_LEGACY_5;
+    invalid.record_crc32c = aegis_journal_compute_crc(&invalid);
+    ASSERT_TRUE(aegis_journal_encode_wire(&invalid, wire) == AEGIS_ERR_INVALID_ARG,
+                "legacy Golden safe-mode state 5 must not be persisted");
+
+    invalid = eng.map;
+    invalid.tasks[0].mode = TASK_RESERVED_LEGACY_3;
+    invalid.record_crc32c = aegis_journal_compute_crc(&invalid);
+    ASSERT_TRUE(aegis_journal_encode_wire(&invalid, wire) == AEGIS_ERR_INVALID_ARG,
+                "legacy Golden task-fallback mode 3 must not be persisted");
+}
+
 static void test_journal_rejects_overlapping_task_mappings(void) {
     aegis_engine_t eng;
     ASSERT_TRUE(aegis_engine_init(&eng, AEGIS_MODE_AEGISMEM, 100000U) == AEGIS_OK, "init");
@@ -178,9 +221,22 @@ static void test_fault_recovery_uses_verified_persistent_backup(void) {
     uint8_t backup_blk = eng.map.tasks[0].backup_block;
     uint8_t original_backup_first_byte = (uint8_t)(eng.hal.blocks[backup_blk].words[0].data & 0xFFU);
 
-    /* A single-bit correction is detected, but recovery is from verified NVM. */
-    ASSERT_TRUE(aegis_hal_inject_transient_flip(&eng.hal, orig_blk, 5U, (1ULL << 19U), 0U) == AEGIS_OK, "single-bit flip");
-    ASSERT_TRUE(tick_until_quiescent(&eng, &pkt) == AEGIS_OK, "single-bit recovery");
+    /* Independent transient corrections accumulate; relocation occurs only
+     * after the per-block threshold and still uses verified persistent NVM. */
+    for (uint8_t event = 0U; event < 3U; ++event) {
+        uint64_t mask = (UINT64_C(1) << (19U + event));
+        ASSERT_TRUE(aegis_hal_inject_transient_flip(&eng.hal, orig_blk, 5U, mask, 0U) == AEGIS_OK,
+                    "independent single-bit upset");
+        aegis_err_t tick_rc = aegis_engine_tick(&eng, &pkt);
+        if (event < 2U) {
+            ASSERT_TRUE(tick_rc == AEGIS_OK, "isolated correction is tolerated");
+            ASSERT_TRUE(aegis_hal_inject_transient_flip(&eng.hal, orig_blk, 5U, mask, 0U) == AEGIS_OK,
+                        "restore transient bit before next event");
+        } else {
+            ASSERT_TRUE(tick_rc == AEGIS_ERR_RECOVERY_PENDING, "threshold correction schedules relocation");
+        }
+    }
+    ASSERT_TRUE(tick_until_quiescent(&eng, &pkt) == AEGIS_OK, "finish bounded recovery");
     ASSERT_TRUE(eng.metrics.secded_single_corrections >= 1U, "expected SECDED detection");
     ASSERT_TRUE(eng.map.tasks[0].active_block != orig_blk, "suspect block must be quarantined and relocated");
     ASSERT_TRUE(eng.map.block_state[orig_blk] == BLOCK_SUSPECT, "correctable source must be suspect, not permanently dead");
@@ -209,9 +265,10 @@ static void test_corrupt_backup_fails_closed_without_destroying_active(void) {
     ASSERT_TRUE(aegis_hal_inject_transient_flip(&eng.hal, active, 4U, 0x3ULL, 0U) == AEGIS_OK, "corrupt active");
     uint64_t active_after_fault = eng.hal.blocks[active].words[4].data;
     aegis_err_t backup_result = aegis_engine_tick(&eng, &pkt);
-    ASSERT_TRUE(backup_result != AEGIS_OK, "must reject unverified backup regardless of detection classification");
-    ASSERT_TRUE(eng.map.tasks[0].mode == TASK_CRASHED, "task must enter fail-closed state");
-    ASSERT_TRUE(eng.map.sys_state == SYS_CRASHED, "system must report crashed safe state");
+    ASSERT_TRUE(backup_result == AEGIS_ERR_NO_SPARE, "must fail closed when neither copy is verifiable");
+    ASSERT_TRUE(eng.map.tasks[0].mode == TASK_FAILED_CLOSED, "task must enter sticky fail-closed state");
+    ASSERT_TRUE(eng.map.sys_state == SYS_FAIL_CLOSED, "system preserves its service processor and diagnostics");
+    ASSERT_TRUE(aegis_is_telemetry_alive(&eng), "telemetry remains available despite unavailable application data");
     ASSERT_TRUE(eng.hal.blocks[active].words[4].data == active_after_fault,
                 "no destructive probe may rewrite active block");
     ASSERT_TRUE(eng.map.tasks[0].active_block == active, "mapping must not switch without verified source");
@@ -389,25 +446,34 @@ static void test_cold_boot_resumes_relocation_from_persistent_nvm(void) {
                 "critical telemetry must survive reconstructed controller state");
 }
 
-static void enter_golden_core_safe_mode(aegis_engine_t *eng, aegis_telemetry_pkt_t *pkt) {
-    /* Damage only spare sectors; never destroy the per-task persistent backups. */
+static void enter_fail_closed_after_spare_exhaustion(aegis_engine_t *eng, aegis_telemetry_pkt_t *pkt) {
+    /* Exhaust physical spares first. Lower-priority backup media are faulted
+     * only after their TASK_SHED decision has been durably committed. */
+    uint8_t optional_backup = eng->map.tasks[3].backup_block;
+    uint8_t important_backup = eng->map.tasks[2].backup_block;
     for (uint8_t b = 9U; b < AEGIS_NUM_BLOCKS; ++b) {
         (void)aegis_hal_inject_stuck_at(&eng->hal, b, 0U, 0xFFFFULL, 0ULL);
     }
 
-    /* First critical task consumes the shed optional task's active block. */
     (void)aegis_hal_inject_stuck_at(&eng->hal, eng->map.tasks[0].active_block, 0U, 0xFFFFULL, 0ULL);
     (void)tick_until_quiescent(eng, pkt);
+    if (eng->map.tasks[3].mode == TASK_SHED &&
+        eng->map.tasks[3].backup_block == AEGIS_INVALID_BLOCK) {
+        (void)aegis_hal_inject_stuck_at(&eng->hal, optional_backup, 0U, 0xFFFFULL, 0ULL);
+    }
 
-    /* Second critical task consumes the shed important task's active block. */
     (void)aegis_hal_inject_stuck_at(&eng->hal, eng->map.tasks[1].active_block, 0U, 0xFFFFULL, 0ULL);
-    (void)aegis_engine_tick(eng, pkt);
+    (void)tick_until_quiescent(eng, pkt);
+    if (eng->map.tasks[2].mode == TASK_SHED &&
+        eng->map.tasks[2].backup_block == AEGIS_INVALID_BLOCK) {
+        (void)aegis_hal_inject_stuck_at(&eng->hal, important_backup, 0U, 0xFFFFULL, 0ULL);
+    }
 
-    /* No free spares or lower-priority tasks remain: enter Golden Core safe mode. */
+    /* Each bad spare is quarantined one per health cycle. Drain the bounded
+     * recovery-pending sequence before asserting that no spare remains. */
     (void)aegis_hal_inject_stuck_at(&eng->hal, eng->map.tasks[0].active_block, 0U, 0xFFFFULL, 0ULL);
-    (void)aegis_engine_tick(eng, pkt);
+    (void)tick_until_quiescent(eng, pkt);
 }
-
 static void test_optional_task_loss_sheds_without_bricking(void) {
     aegis_engine_t eng;
     aegis_telemetry_pkt_t pkt;
@@ -440,7 +506,7 @@ static void test_cascading_exhaustion_fails_closed_not_golden(void) {
     aegis_telemetry_pkt_t pkt;
     ASSERT_TRUE(aegis_engine_init(&eng, AEGIS_MODE_AEGISMEM, 100000U) == AEGIS_OK, "init");
 
-    enter_golden_core_safe_mode(&eng, &pkt);
+    enter_fail_closed_after_spare_exhaustion(&eng, &pkt);
     ASSERT_TRUE(eng.metrics.tasks_shed >= 2U, "expected optional and important tasks to be shed");
     ASSERT_TRUE(eng.map.sys_state == SYS_FAIL_CLOSED, "exhausted critical data must fail closed");
     ASSERT_TRUE(eng.map.tasks[0].mode == TASK_FAILED_CLOSED, "critical task must be failed closed");
@@ -728,20 +794,118 @@ static void test_both_active_and_backup_dead_simultaneously(void) {
     ASSERT_TRUE(aegis_hal_inject_stuck_at(&db.hal, 1U, 0U, 0xFFULL, 0ULL) == AEGIS_OK, "db kill active");
     ASSERT_TRUE(aegis_hal_inject_stuck_at(&db.hal, 5U, 0U, 0xFFULL, 0ULL) == AEGIS_OK, "db kill backup");
 
-    ASSERT_TRUE(aegis_engine_tick(&ae, &pkt) == AEGIS_ERR_ECC_DOUBLE_BIT, "AegisMem must reject damaged backup");
-    ASSERT_TRUE(ae.map.sys_state == SYS_CRASHED, "AegisMem must report no trustworthy recovery source");
+    ASSERT_TRUE(aegis_engine_tick(&ae, &pkt) == AEGIS_ERR_NO_SPARE, "AegisMem must fail closed when both copies are damaged");
+    ASSERT_TRUE(ae.map.sys_state == SYS_FAIL_CLOSED, "AegisMem preserves diagnostics instead of hard-crashing");
+    ASSERT_TRUE(ae.map.tasks[0].mode == TASK_FAILED_CLOSED, "critical task stops without inventing data");
     ASSERT_TRUE(ae.map.tasks[0].active_block == 1U, "mapping must not switch without a verified source");
+    ASSERT_TRUE(aegis_is_telemetry_alive(&ae), "service telemetry remains alive in fail-closed state");
     ASSERT_TRUE(aegis_engine_tick(&db, &pkt) == AEGIS_ERR_CRITICAL_CRASH, "dual-bank loss of both copies is an explicit critical crash");
     ASSERT_TRUE(!aegis_is_telemetry_alive(&db), "Dual-Bank must crash when both active & backup die");
 }
 
-static void test_golden_core_secded_scrub_and_unrecoverable_honesty(void) {
+static void test_background_scrub_repairs_backup_and_golden_cache(void) {
+    aegis_engine_t eng;
+    aegis_telemetry_pkt_t pkt;
+    ASSERT_TRUE(aegis_engine_init(&eng, AEGIS_MODE_AEGISMEM, 100000U) == AEGIS_OK, "init");
+    uint8_t active = eng.map.tasks[0].active_block;
+    uint8_t backup = eng.map.tasks[0].backup_block;
+    uint32_t expected_crc = eng.map.tasks[0].expected_crc32c;
+
+    /* Inject a recoverable single-bit upset in the backup payload. */
+    eng.hal.blocks[backup].words[0].data ^= 1ULL;
+    ASSERT_TRUE(aegis_engine_tick(&eng, &pkt) == AEGIS_OK,
+                "first health cycle scrubs task zero backup");
+    ASSERT_TRUE(eng.map.tasks[0].active_block == active,
+                "healthy active copy remains authoritative during scrub");
+    aegis_ecc_word_t words[AEGIS_BLOCK_WORDS];
+    uint32_t stored_crc = 0U;
+    ASSERT_TRUE(aegis_hal_read_block(&eng.hal, backup, words, &stored_crc) == AEGIS_OK,
+                "read repaired backup");
+    ASSERT_TRUE(stored_crc == expected_crc,
+                "scrub rebuilds backup with journal-authenticated CRC");
+    for (uint8_t i = 0U; i < AEGIS_BLOCK_WORDS; ++i) {
+        uint64_t value = words[i].data;
+        ASSERT_TRUE(aegis_hamming7264_decode(&value, &words[i].ecc) == ECC_OK,
+                    "scrubbed backup ECC validates");
+    }
+
+    /* The fifth cursor slot checks Golden block 0 without using it as a recovery source. */
+    eng.hal.blocks[AEGIS_GOLDEN_BLOCK_ID].words[0].data ^= 1ULL;
+    for (uint8_t i = 0U; i < AEGIS_MAX_TASKS; ++i) {
+        ASSERT_TRUE(aegis_engine_tick(&eng, &pkt) == AEGIS_OK,
+                    "round-robin scrub continues through remaining task backups");
+    }
+    ASSERT_TRUE(eng.hal.blocks[AEGIS_GOLDEN_BLOCK_ID].stored_crc32c ==
+                eng.golden_ref_crc,
+                "background Golden scrub restores the external cache");
+    ASSERT_TRUE(aegis_is_telemetry_alive(&eng),
+                "background scrub never interrupts healthy telemetry");
+}
+
+static void test_external_golden_damage_does_not_block_relocation(void) {
+    aegis_engine_t eng;
+    aegis_telemetry_pkt_t pkt;
+    ASSERT_TRUE(aegis_engine_init(&eng, AEGIS_MODE_AEGISMEM, 100000U) == AEGIS_OK, "init");
+    const uint8_t original_active = eng.map.tasks[0].active_block;
+    ASSERT_TRUE(aegis_hal_inject_stuck_at(&eng.hal, AEGIS_GOLDEN_BLOCK_ID, 0U,
+                                          0xFFFFULL, 0ULL) == AEGIS_OK,
+                "permanently damage external Golden cache");
+    ASSERT_TRUE(aegis_hal_inject_stuck_at(&eng.hal, original_active, 0U,
+                                          0xFFFFULL, 0ULL) == AEGIS_OK,
+                "damage critical task active block");
+    aegis_err_t rc = tick_until_quiescent(&eng, &pkt);
+    ASSERT_TRUE(rc == AEGIS_ERR_RECOVERY_PENDING || rc == AEGIS_OK,
+                "task relocation must proceed without external Golden block");
+    ASSERT_TRUE(eng.map.tasks[0].active_block != original_active,
+                "critical task must move to a verified spare");
+    ASSERT_TRUE(eng.map.tasks[0].mode == TASK_RELOCATED,
+                "critical task relocation must commit");
+    ASSERT_TRUE(eng.map.sys_state != SYS_CRASHED,
+                "external Golden cache must not crash the engine");
+    ASSERT_TRUE(aegis_is_telemetry_alive(&eng),
+                "telemetry remains alive after Golden cache failure");
+}
+
+static void test_application_record_api_uses_atomic_spare_backed_update(void) {
+    aegis_engine_t eng;
+    uint8_t original[AEGIS_RECORD_BYTES];
+    uint8_t updated[AEGIS_RECORD_BYTES];
+    uint8_t readback[AEGIS_RECORD_BYTES];
+    ASSERT_TRUE(aegis_engine_init(&eng, AEGIS_MODE_AEGISMEM, 100000U) == AEGIS_OK, "init");
+    uint8_t old_active = eng.map.tasks[0].active_block;
+    uint8_t old_backup = eng.map.tasks[0].backup_block;
+    uint32_t old_version = eng.map.tasks[0].version;
+    ASSERT_TRUE(aegis_engine_read_record(&eng, 0U, original) == AEGIS_OK,
+                "application can read a journal-authenticated record");
+    for (size_t i = 0U; i < sizeof(updated); ++i) updated[i] = (uint8_t)((i * 37U) ^ 0xA5U);
+    ASSERT_TRUE(aegis_engine_write_record(&eng, 0U, updated) == AEGIS_OK,
+                "application update commits through a verified spare");
+    ASSERT_TRUE(eng.map.tasks[0].active_block != old_active &&
+                eng.map.tasks[0].active_block != old_backup,
+                "new active copy is published from the spare");
+    ASSERT_TRUE(eng.map.tasks[0].backup_block == old_backup,
+                "new backup copy is the pre-verified previous backup rewritten with new data");
+    ASSERT_TRUE(eng.map.tasks[0].version == old_version + 1U,
+                "record version advances exactly once");
+    ASSERT_TRUE(aegis_engine_read_record(&eng, 0U, readback) == AEGIS_OK &&
+                memcmp(readback, updated, sizeof(updated)) == 0,
+                "application reads back the committed new record");
+    aegis_ecc_word_t backup_words[AEGIS_BLOCK_WORDS];
+    uint32_t backup_crc = 0U;
+    ASSERT_TRUE(aegis_hal_read_block(&eng.hal, eng.map.tasks[0].backup_block,
+                                     backup_words, &backup_crc) == AEGIS_OK,
+                "read the new backup copy");
+    ASSERT_TRUE(backup_crc == eng.map.tasks[0].expected_crc32c,
+                "backup block CRC matches the newly committed journal CRC");
+}
+
+static void test_golden_cache_scrub_does_not_escape_fail_closed(void) {
     aegis_engine_t eng;
     aegis_telemetry_pkt_t pkt;
     ASSERT_TRUE(aegis_engine_init(&eng, AEGIS_MODE_AEGISMEM, 100000U) == AEGIS_OK, "init");
 
-    /* Exhaust spares while preserving task backups, then enter Golden Core safe mode. */
-    enter_golden_core_safe_mode(&eng, &pkt);
+    /* Exhaust spares while preserving task backups, then enter explicit fail-closed mode. */
+    enter_fail_closed_after_spare_exhaustion(&eng, &pkt);
     ASSERT_TRUE(eng.map.sys_state == SYS_FAIL_CLOSED, "exhausted data must be fail-closed, not Golden Core");
 
     /* 1. Single-bit transient SEU in Block 0 -> SECDED corrects & scrubs in place, telemetry stays alive */
@@ -751,11 +915,12 @@ static void test_golden_core_secded_scrub_and_unrecoverable_honesty(void) {
     ASSERT_TRUE(eng.metrics.secded_single_corrections > fixes_before, "expected SECDED fix on Golden Core");
     ASSERT_TRUE(aegis_is_telemetry_alive(&eng), "telemetry must stay alive after single-bit SEU on Golden Core");
 
-    /* 2. Permanent multi-bit stuck-at fault on Block 0 itself -> must honestly report SYS_CRASHED */
-    ASSERT_TRUE(aegis_hal_inject_stuck_at(&eng.hal, AEGIS_GOLDEN_BLOCK_ID, 0U, 0xFFULL, 0ULL) == AEGIS_OK, "kill blk0");
-    ASSERT_TRUE(aegis_engine_tick(&eng, &pkt) == AEGIS_ERR_CRITICAL_CRASH, "critical crash must be an explicit return status");
-    ASSERT_TRUE(eng.map.sys_state == SYS_CRASHED, "destroyed Golden Core must report SYS_CRASHED honestly");
-    ASSERT_TRUE(!aegis_is_telemetry_alive(&eng), "must NOT fake telemetry alive if Golden Core is destroyed");
+    /* 2. Permanent damage to external block 0 must not destroy the MCU-resident
+     * reference or take telemetry down. The external sector is a repairable cache. */
+    ASSERT_TRUE(aegis_hal_inject_stuck_at(&eng.hal, AEGIS_GOLDEN_BLOCK_ID, 0U, 0xFFULL, 0ULL) == AEGIS_OK, "damage external golden cache");
+    ASSERT_TRUE(aegis_engine_tick(&eng, &pkt) == AEGIS_ERR_NO_SPARE, "fail-closed state remains explicit");
+    ASSERT_TRUE(eng.map.sys_state == SYS_FAIL_CLOSED, "external Golden damage must not become SYS_CRASHED");
+    ASSERT_TRUE(aegis_is_telemetry_alive(&eng), "MCU-resident reference keeps diagnostics alive");
 }
 
 
@@ -765,20 +930,28 @@ static void test_golden_core_secded_scrub_and_unrecoverable_honesty(void) {
  * Returns the status of the final tick, which must report AEGIS_ERR_NO_SPARE. */
 static aegis_err_t exhaust_spares_and_fault_critical(aegis_engine_t *eng, aegis_sim_hal_t *hal,
                                                      aegis_telemetry_pkt_t *pkt) {
+    uint8_t optional_backup = eng->map.tasks[3].backup_block;
+    uint8_t important_backup = eng->map.tasks[2].backup_block;
     for (uint8_t b = 9U; b < AEGIS_NUM_BLOCKS; ++b) {
         (void)aegis_hal_inject_stuck_at(hal, b, 0U, 0xFFFFULL, 0ULL);
     }
     aegis_err_t rc = AEGIS_OK;
     (void)aegis_hal_inject_stuck_at(hal, eng->map.tasks[0].active_block, 0U, 0xFFFFULL, 0ULL);
     rc = tick_until_quiescent(eng, pkt);
-    if (rc == AEGIS_ERR_NO_SPARE) {
-        return rc;
+    if (eng->map.tasks[3].mode == TASK_SHED &&
+        eng->map.tasks[3].backup_block == AEGIS_INVALID_BLOCK) {
+        (void)aegis_hal_inject_stuck_at(hal, optional_backup, 0U, 0xFFFFULL, 0ULL);
     }
+    if (rc == AEGIS_ERR_NO_SPARE) return rc;
+
     (void)aegis_hal_inject_stuck_at(hal, eng->map.tasks[1].active_block, 0U, 0xFFFFULL, 0ULL);
     rc = tick_until_quiescent(eng, pkt);
-    if (rc == AEGIS_ERR_NO_SPARE) {
-        return rc;
+    if (eng->map.tasks[2].mode == TASK_SHED &&
+        eng->map.tasks[2].backup_block == AEGIS_INVALID_BLOCK) {
+        (void)aegis_hal_inject_stuck_at(hal, important_backup, 0U, 0xFFFFULL, 0ULL);
     }
+    if (rc == AEGIS_ERR_NO_SPARE) return rc;
+
     (void)aegis_hal_inject_stuck_at(hal, eng->map.tasks[0].active_block, 0U, 0xFFFFULL, 0ULL);
     return tick_until_quiescent(eng, pkt);
 }
@@ -979,12 +1152,28 @@ static void test_non_critical_exhaustion_sheds_without_failing_critical(void) {
     for (uint8_t b = 9U; b < AEGIS_NUM_BLOCKS; ++b) {
         (void)aegis_hal_inject_stuck_at(&eng.hal, b, 0U, 0xFFFFULL, 0ULL);
     }
+    uint8_t shed_backup = eng.map.tasks[3].backup_block;
     ASSERT_TRUE(aegis_hal_inject_stuck_at(&eng.hal, eng.map.tasks[3].active_block, 0U, 0xFFFFULL, 0ULL) == AEGIS_OK,
                 "kill optional task block");
     ASSERT_TRUE(tick_until_quiescent(&eng, &pkt) == AEGIS_OK, "optional loss must not raise a critical failure");
     ASSERT_TRUE(eng.map.tasks[3].mode == TASK_SHED, "optional task must be shed");
+    ASSERT_TRUE(eng.map.tasks[3].backup_block == AEGIS_INVALID_BLOCK,
+                "shed task must release its backup mapping after the durable shed decision");
+    ASSERT_TRUE(eng.map.block_state[shed_backup] == BLOCK_HEALTHY,
+                "released backup remains a healthy reusable spare");
     ASSERT_TRUE(eng.map.tasks[0].mode == TASK_NORMAL, "critical data must keep serving");
     ASSERT_TRUE(eng.map.sys_state == SYS_DEGRADED, "system must be degraded, not fail-closed");
+
+    /* Force the shed task's active sector out of the pool. The next critical
+     * relocation must be able to consume the formerly reserved backup sector. */
+    eng.map.block_state[eng.map.tasks[3].active_block] = BLOCK_DEAD;
+    ASSERT_TRUE(aegis_hal_inject_stuck_at(&eng.hal, eng.map.tasks[0].active_block,
+                                          0U, 0xFFFFULL, 0ULL) == AEGIS_OK,
+                "inject a subsequent critical active-block fault");
+    ASSERT_TRUE(tick_until_quiescent(&eng, &pkt) == AEGIS_OK,
+                "critical task should relocate using the shed task's released backup");
+    ASSERT_TRUE(eng.map.tasks[0].active_block == shed_backup,
+                "released shed backup must be reused as the critical replacement block");
 }
 
 static void test_repeated_faults_after_fail_closed_never_recover(void) {
@@ -1048,11 +1237,11 @@ static void test_boot_time_exhaustion_is_explicit_and_not_fatal(void) {
     aegis_telemetry_pkt_t pkt;
     ASSERT_TRUE(aegis_engine_factory_init_with_hal(&first, AEGIS_MODE_AEGISMEM, &nvm, 100000U) == AEGIS_OK, "factory");
     uint8_t critical_active = first.map.tasks[0].active_block;
-    /* Spare-path exhaustion only: damage the free spares (9..15) and the other tasks' active blocks
-     * (2..4), which shedding can free as candidates. Every backup (5..8) stays healthy, so no task
-     * loses its recovery source and the failure stays on the spare path. */
+    /* Spare-path exhaustion only: damage free spares (9..15), lower-priority
+     * active blocks (2..4), and lower-priority backups that become reclaimable
+     * after shed decisions. Keep the sole critical task's backup intact. */
     for (uint8_t b = 2U; b < AEGIS_NUM_BLOCKS; ++b) {
-        if (b >= 5U && b <= 8U) {
+        if (b == first.map.tasks[0].backup_block) {
             continue;
         }
         ASSERT_TRUE(aegis_hal_inject_stuck_at(&nvm, b, 0U, 0xFFFFULL, 0ULL) == AEGIS_OK, "kill candidate");
@@ -1089,16 +1278,35 @@ static void test_correctable_single_bit_is_suspect_not_permanent_failure(void) {
     uint8_t backup = eng.map.tasks[0].backup_block;
     uint64_t expected_word = eng.hal.blocks[backup].words[0].data;
 
-    ASSERT_TRUE(aegis_hal_inject_transient_flip(&eng.hal, source, 0U, 1ULL, 0U) == AEGIS_OK,
-                "inject a single data-bit upset");
+    for (uint8_t event = 0U; event < 2U; ++event) {
+        ASSERT_TRUE(aegis_hal_inject_transient_flip(&eng.hal, source, 0U,
+                                                    (UINT64_C(1) << event), 0U) == AEGIS_OK,
+                    "inject isolated correctable single-bit event");
+        ASSERT_TRUE(aegis_engine_tick(&eng, &pkt) == AEGIS_OK,
+                    "one or two corrected observations must not consume a spare");
+        ASSERT_TRUE(eng.map.block_state[source] == BLOCK_HEALTHY,
+                    "isolated correction must leave block available pending trend threshold");
+        ASSERT_TRUE(eng.map.tasks[0].active_block == source,
+                    "active mapping must remain stable before threshold");
+        ASSERT_TRUE(eng.map.fail_count[source] == (uint8_t)(event + 1U),
+                    "correctable observations must accumulate per-block history");
+        /* Restore the injected bit to model a transient upset rather than a
+         * persistent stuck cell; the next event is independently correctable. */
+        ASSERT_TRUE(aegis_hal_inject_transient_flip(&eng.hal, source, 0U,
+                                                    (UINT64_C(1) << event), 0U) == AEGIS_OK,
+                    "clear transient upset before next independent event");
+    }
+
+    ASSERT_TRUE(aegis_hal_inject_transient_flip(&eng.hal, source, 0U, 4ULL, 0U) == AEGIS_OK,
+                "third independent correctable event");
     ASSERT_TRUE(aegis_engine_tick(&eng, &pkt) == AEGIS_ERR_RECOVERY_PENDING,
-                "corrected upset must schedule bounded scrub relocation");
+                "repeated corrections must schedule bounded relocation at threshold");
     ASSERT_TRUE(eng.map.block_state[source] == BLOCK_SUSPECT,
-                "correctable ECC event must quarantine source as SUSPECT");
+                "repeated correctable events quarantine source as SUSPECT");
     ASSERT_TRUE(eng.map.block_state[source] != BLOCK_DEAD,
-                "correctable ECC event is not proof of permanent hardware failure");
+                "correctable ECC events are not proof of permanent hardware failure");
     ASSERT_TRUE(eng.map.tasks[0].active_block != source,
-                "task must be moved to verified spare");
+                "task must move only after repeated correction threshold");
     ASSERT_TRUE(eng.map.tasks[0].active_block != backup,
                 "the protected backup must not become the active destination");
     ASSERT_TRUE(eng.hal.blocks[eng.map.tasks[0].active_block].words[0].data == expected_word,
@@ -1112,6 +1320,93 @@ static void test_correctable_single_bit_is_suspect_not_permanent_failure(void) {
     ASSERT_TRUE(aegis_is_telemetry_alive(&eng), "critical telemetry remains available");
 }
 
+static void test_transport_read_errors_retry_without_quarantining_media(void) {
+    aegis_engine_t eng;
+    aegis_telemetry_pkt_t pkt;
+    ASSERT_TRUE(aegis_engine_init(&eng, AEGIS_MODE_AEGISMEM, 100000U) == AEGIS_OK, "init");
+    uint8_t active = eng.map.tasks[0].active_block;
+
+    ASSERT_TRUE(aegis_hal_inject_read_error(&eng.hal, active, AEGIS_ERR_TIMEOUT, 1U) == AEGIS_OK,
+                "inject one transient timeout");
+    ASSERT_TRUE(aegis_engine_tick(&eng, &pkt) == AEGIS_OK,
+                "single timeout is retried and normal inspection succeeds");
+    ASSERT_TRUE(eng.map.tasks[0].active_block == active &&
+                eng.map.block_state[active] == BLOCK_HEALTHY,
+                "transient timeout must not consume a spare or quarantine media");
+
+    ASSERT_TRUE(aegis_hal_inject_read_error(&eng.hal, active, AEGIS_ERR_BUS_ERROR, UINT8_MAX) == AEGIS_OK,
+                "inject persistent bus error");
+    ASSERT_TRUE(aegis_engine_tick(&eng, &pkt) == AEGIS_ERR_BUS_ERROR,
+                "persistent transport error is surfaced after bounded retries");
+    ASSERT_TRUE(eng.map.tasks[0].active_block == active &&
+                eng.map.block_state[active] == BLOCK_HEALTHY,
+                "persistent bus failure must not mark the physical block DEAD");
+    ASSERT_TRUE(eng.metrics.permanent_blocks_isolated == 0U,
+                "transport errors must not increment media isolation count");
+}
+
+static void test_transport_error_on_spare_does_not_retire_candidate(void) {
+    aegis_engine_t eng;
+    aegis_telemetry_pkt_t pkt;
+    ASSERT_TRUE(aegis_engine_init(&eng, AEGIS_MODE_AEGISMEM, 100000U) == AEGIS_OK, "init");
+    uint8_t active = eng.map.tasks[0].active_block;
+    uint8_t first_spare = 9U; /* Factory map uses blocks 1..8; lowest free spare is 9. */
+
+    ASSERT_TRUE(aegis_hal_inject_transient_flip(&eng.hal, active, 0U, 3ULL, 0U) == AEGIS_OK,
+                "inject uncorrectable active-media fault");
+    ASSERT_TRUE(aegis_hal_inject_read_error(&eng.hal, first_spare, AEGIS_ERR_TIMEOUT, UINT8_MAX) == AEGIS_OK,
+                "inject persistent read failure on candidate spare");
+    ASSERT_TRUE(aegis_engine_tick(&eng, &pkt) == AEGIS_ERR_TIMEOUT,
+                "candidate inspection transport error is surfaced");
+    ASSERT_TRUE(eng.map.block_state[first_spare] == BLOCK_HEALTHY,
+                "candidate spare remains available after a bus timeout");
+    ASSERT_TRUE(eng.map.block_state[active] == BLOCK_DEAD,
+                "only the independently confirmed corrupt source is quarantined");
+}
+
+static void test_active_fallback_and_journal_crc_trust(void) {
+    aegis_engine_t eng;
+    aegis_telemetry_pkt_t pkt;
+    aegis_ecc_word_t readback[AEGIS_BLOCK_WORDS];
+    uint32_t stored_crc = 0U;
+    ASSERT_TRUE(aegis_engine_init(&eng, AEGIS_MODE_AEGISMEM, 100000U) == AEGIS_OK, "init");
+
+    uint8_t active = eng.map.tasks[0].active_block;
+    uint8_t backup = eng.map.tasks[0].backup_block;
+    uint32_t expected_crc = eng.map.tasks[0].expected_crc32c;
+
+    /* A damaged local CRC field cannot override a matching journal-authenticated payload. */
+    eng.hal.blocks[active].stored_crc32c ^= 1U;
+    ASSERT_TRUE(aegis_engine_tick(&eng, &pkt) == AEGIS_OK,
+                "active payload with matching recomputed journal CRC remains valid");
+    ASSERT_TRUE(eng.map.tasks[0].active_block == active,
+                "CRC-field-only corruption must not trigger relocation");
+
+    /* Now make the active data ECC-uncorrectable, while the backup's payload
+     * remains valid but its local CRC field is damaged. */
+    ASSERT_TRUE(aegis_hal_inject_transient_flip(&eng.hal, active, 0U, 3ULL, 0U) == AEGIS_OK,
+                "inject two-bit active corruption");
+    eng.hal.blocks[backup].stored_crc32c ^= 1U;
+    ASSERT_TRUE(aegis_engine_tick(&eng, &pkt) == AEGIS_ERR_RECOVERY_PENDING,
+                "verified backup payload must recover despite its local CRC field bit flip");
+    ASSERT_TRUE(eng.map.tasks[0].active_block != active,
+                "active corruption must relocate to a spare");
+
+    uint8_t replacement = eng.map.tasks[0].active_block;
+    ASSERT_TRUE(aegis_hal_read_block(&eng.hal, replacement, readback, &stored_crc) == AEGIS_OK,
+                "read replacement block");
+    ASSERT_TRUE(stored_crc == expected_crc,
+                "replacement block stores the committed expected CRC");
+    uint64_t words[AEGIS_BLOCK_WORDS];
+    for (uint8_t w = 0U; w < AEGIS_BLOCK_WORDS; ++w) {
+        words[w] = readback[w].data;
+        ASSERT_TRUE(aegis_hamming7264_decode(&words[w], &readback[w].ecc) == ECC_OK,
+                    "replacement ECC validates");
+    }
+    ASSERT_TRUE(aegis_crc32c((const uint8_t *)words, sizeof(words)) == expected_crc,
+                "replacement payload matches journal-authenticated expected CRC");
+}
+
 static void test_cold_boot_resumes_suspect_scrub_after_power_cut(void) {
     aegis_sim_hal_t persistent_nvm;
     aegis_engine_t first;
@@ -1122,9 +1417,12 @@ static void test_cold_boot_resumes_suspect_scrub_after_power_cut(void) {
                                                    &persistent_nvm, 100000U) == AEGIS_OK,
                 "factory provision persistent NVM");
     uint8_t source = first.map.tasks[0].active_block;
+    first.map.fail_count[source] = 2U;
+    ASSERT_TRUE(aegis_journal_commit(&persistent_nvm, &first.map) == AEGIS_OK,
+                "persist two earlier correction observations");
     ASSERT_TRUE(aegis_hal_inject_transient_flip(&persistent_nvm, source, 0U, 1ULL, 0U) == AEGIS_OK,
-                "inject correctable single-bit upset");
-    /* 3 writes commit SUSPECT; 3 writes commit erase intent; operation 7 cuts the erase. */
+                "inject threshold-crossing correctable single-bit upset");
+    /* Three writes commit SUSPECT; the next three commit erase intent; operation 7 cuts the destination program. */
     aegis_hal_arm_power_cut(&persistent_nvm, 7);
     ASSERT_TRUE(aegis_engine_tick(&first, &pkt) == AEGIS_ERR_POWER_CUT,
                 "power cut must interrupt the destructive scrub step");
@@ -1158,8 +1456,14 @@ static void test_fault_ledger_records_correlated_recovery(void) {
     aegis_engine_t eng; aegis_telemetry_pkt_t pkt;
     ASSERT_TRUE(aegis_engine_init(&eng, AEGIS_MODE_AEGISMEM, 100000U) == AEGIS_OK, "init");
     uint8_t source=eng.map.tasks[0].active_block;
-    ASSERT_TRUE(aegis_hal_inject_transient_flip(&eng.hal, source, 0U, 1ULL, 0U) == AEGIS_OK, "inject SEU");
-    ASSERT_TRUE(aegis_engine_tick(&eng, &pkt) == AEGIS_ERR_RECOVERY_PENDING, "bounded recovery");
+    ASSERT_TRUE(aegis_hal_inject_transient_flip(&eng.hal, source, 0U, 1ULL, 0U) == AEGIS_OK, "inject SEU 1");
+    ASSERT_TRUE(aegis_engine_tick(&eng, &pkt) == AEGIS_OK, "first corrected event is tolerated");
+    ASSERT_TRUE(aegis_hal_inject_transient_flip(&eng.hal, source, 0U, 1ULL, 0U) == AEGIS_OK, "clear SEU 1");
+    ASSERT_TRUE(aegis_hal_inject_transient_flip(&eng.hal, source, 0U, 2ULL, 0U) == AEGIS_OK, "inject SEU 2");
+    ASSERT_TRUE(aegis_engine_tick(&eng, &pkt) == AEGIS_OK, "second corrected event is tolerated");
+    ASSERT_TRUE(aegis_hal_inject_transient_flip(&eng.hal, source, 0U, 2ULL, 0U) == AEGIS_OK, "clear SEU 2");
+    ASSERT_TRUE(aegis_hal_inject_transient_flip(&eng.hal, source, 0U, 4ULL, 0U) == AEGIS_OK, "inject SEU 3");
+    ASSERT_TRUE(aegis_engine_tick(&eng, &pkt) == AEGIS_ERR_RECOVERY_PENDING, "threshold recovery is bounded");
     const aegis_fault_event_t *event=aegis_engine_fault_event_get(&eng, 0U);
     ASSERT_TRUE(event != NULL, "event accessible");
     ASSERT_TRUE(event->fault_type == AEGIS_EVENT_CORRECTABLE_SINGLE_BIT, "fault type retained");
@@ -1167,7 +1471,7 @@ static void test_fault_ledger_records_correlated_recovery(void) {
     ASSERT_TRUE((event->evidence & AEGIS_EVIDENCE_BACKUP_VERIFIED) != 0U, "backup evidence retained");
     ASSERT_TRUE(event->outcome == AEGIS_FAULT_OUTCOME_RECOVERED, "successful relocation closes event");
     ASSERT_TRUE((event->evidence & AEGIS_EVIDENCE_REPLACEMENT_READBACK) != 0U, "readback evidence retained");
-    ASSERT_TRUE(aegis_engine_fault_event_get(&eng, 1U) == NULL, "out-of-range history returns NULL");
+    ASSERT_TRUE(aegis_engine_fault_event_get(&eng, 3U) == NULL, "out-of-range history returns NULL");
 }
 
 int main(void) {
@@ -1178,9 +1482,11 @@ int main(void) {
     RUN_TEST(test_hamming7264_double_bit_detection);
     RUN_TEST(test_tmr_journal_requires_two_replica_quorum);
     RUN_TEST(test_journal_power_cut_preserves_old_quorum);
+    RUN_TEST(test_journal_progress_with_one_permanently_failed_fram_slot);
     RUN_TEST(test_journal_sequence_not_reused_after_repeated_torn_commits);
     RUN_TEST(test_journal_refuses_to_reinitialize_corrupt_nonblank_media);
     RUN_TEST(test_journal_rejects_overlapping_task_mappings);
+    RUN_TEST(test_legacy_golden_fallback_states_are_rejected);
     RUN_TEST(test_fault_recovery_uses_verified_persistent_backup);
     RUN_TEST(test_corrupt_backup_fails_closed_without_destroying_active);
     RUN_TEST(test_permanent_stuck_at_isolate_and_relocate);
@@ -1196,7 +1502,10 @@ int main(void) {
     RUN_TEST(test_journal_seq_num_wraparound);
     RUN_TEST(test_journal_uninitialized_padding_normalized);
     RUN_TEST(test_both_active_and_backup_dead_simultaneously);
-    RUN_TEST(test_golden_core_secded_scrub_and_unrecoverable_honesty);
+    RUN_TEST(test_application_record_api_uses_atomic_spare_backed_update);
+    RUN_TEST(test_background_scrub_repairs_backup_and_golden_cache);
+    RUN_TEST(test_external_golden_damage_does_not_block_relocation);
+    RUN_TEST(test_golden_cache_scrub_does_not_escape_fail_closed);
     RUN_TEST(test_reclaimed_block_is_not_erased_before_shed_commit);
     RUN_TEST(test_persistent_erase_counts_drive_spare_selection);
     RUN_TEST(test_allocator_rejects_spares_at_nor_endurance_limit);
@@ -1210,6 +1519,9 @@ int main(void) {
     RUN_TEST(test_no_silent_corruption_under_repeated_exhaustion);
     RUN_TEST(test_boot_time_exhaustion_is_explicit_and_not_fatal);
     RUN_TEST(test_correctable_single_bit_is_suspect_not_permanent_failure);
+    RUN_TEST(test_active_fallback_and_journal_crc_trust);
+    RUN_TEST(test_transport_read_errors_retry_without_quarantining_media);
+    RUN_TEST(test_transport_error_on_spare_does_not_retire_candidate);
     RUN_TEST(test_cold_boot_resumes_suspect_scrub_after_power_cut);
     RUN_TEST(test_recovery_invariant_checker_rejects_mapping_aliases);
     RUN_TEST(test_fault_ledger_records_correlated_recovery);

@@ -3,10 +3,17 @@
 #include <string.h>
 
 #include "aegismem_phys_layout.h"
+#include "aegismem_storage.h"
 
 static void dummy_wdi(void *ctx) {
     uint32_t *count = (uint32_t *)ctx;
     (*count)++;
+}
+
+static void test_fram_stride_matches_current_journal_geometry(void) {
+    assert(AEGIS_PHYS_FRAM_STRIDE == AEGIS_JOURNAL_WIRE_BYTES);
+    assert((size_t)AEGIS_PHYS_FRAM_STRIDE * AEGIS_FRAM_SLOTS <= AEGIS_PHYS_FRAM_BYTES);
+    printf("  [PASS] test_fram_stride_matches_current_journal_geometry\n");
 }
 
 static void test_page_and_sector_rules(void) {
@@ -122,10 +129,11 @@ static void test_fram_bounds(void) {
 
 int main(void) {
     printf("=== AegisMem Physical Memory Geometry & Power-Cut Tests (E-02 / S-03) ===\n");
+    test_fram_stride_matches_current_journal_geometry();
     test_page_and_sector_rules();
     test_golden_provision_and_watchdog();
     test_relocation_power_cut_preserves_source();
     test_fram_bounds();
-    printf("Summary: 4 passed, 0 failed\n");
+    printf("Summary: 5 passed, 0 failed\n");
     return 0;
 }

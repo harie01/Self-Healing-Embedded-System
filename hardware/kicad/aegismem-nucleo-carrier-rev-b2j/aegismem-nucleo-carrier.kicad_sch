@@ -3893,10 +3893,10 @@
         (uuid "a6af3188-c2ce-4957-918d-f3b27e0ae8af")
     )
 (no_connect (at 39.37 69.85) (uuid "d439c16d-1667-4717-a0d5-75040cab35be"))
-(no_connect (at 39.37 82.55) (uuid "b5a05108-094c-4a45-8658-a3a0fa3af164"))
+
 (no_connect (at 39.37 77.47) (uuid "d9e38150-f21d-438c-b32e-42602998a016"))
 (no_connect (at 39.37 57.15) (uuid "a774d877-dd59-4eb8-a430-eb22fae6c053"))
-(no_connect (at 39.37 80.01) (uuid "f78a8995-8754-4d50-be0b-37e0f66284e0"))
+
 (no_connect (at 39.37 49.53) (uuid "09f81fc4-e335-476e-94d0-2cb034789b32"))
 (no_connect (at 39.37 72.39) (uuid "8afc1942-7f64-479f-9cce-a349fd07821d"))
 (no_connect (at 39.37 46.99) (uuid "8e1c1c58-41e9-4783-81cd-b4ca6a59666d"))
@@ -3979,39 +3979,12 @@
         (effects (font (size 1.0 1.0)) (justify right bottom))
         (uuid "eb59aeb4-e28c-4fb5-9845-7c3ce6080adc")
     )
-(wire
-        (pts (xy 39.37 124.46) (xy 34.29 124.46))
-        (stroke (width 0) (type default))
-        (uuid "bfe11866-a53d-4a46-b43a-ff3dfab914e8")
-    )
-(global_label "SPI_MOSI"
-        (shape input)
-        (at 34.29 124.46 0)
-        (effects (font (size 1.0 1.0)) (justify right bottom))
-        (uuid "f98e6f24-9de1-431a-bca3-c2aad91e8ecd")
-    )
-(wire
-        (pts (xy 39.37 127) (xy 34.29 127))
-        (stroke (width 0) (type default))
-        (uuid "3c2073ba-82bc-42c6-b978-80b1a79a77ce")
-    )
-(global_label "SPI_MISO"
-        (shape input)
-        (at 34.29 127 0)
-        (effects (font (size 1.0 1.0)) (justify right bottom))
-        (uuid "8808df23-16f6-4fc2-83fb-646d72b84e10")
-    )
-(wire
-        (pts (xy 39.37 129.54) (xy 34.29 129.54))
-        (stroke (width 0) (type default))
-        (uuid "6cd1273b-9af6-44f7-911a-01d3d0e4eebc")
-    )
-(global_label "SPI_SCK"
-        (shape input)
-        (at 34.29 129.54 0)
-        (effects (font (size 1.0 1.0)) (justify right bottom))
-        (uuid "ce6d84d1-7884-4fe4-ade2-069e19c03a9f")
-    )
+
+
+
+
+
+
 (wire
         (pts (xy 39.37 132.08) (xy 34.29 132.08))
         (stroke (width 0) (type default))
@@ -4057,7 +4030,7 @@
         (uuid "bbb84790-7d63-4296-8bcd-a85ea88b01c2")
     )
 (no_connect (at 39.37 134.62) (uuid "a516d6de-4f23-4889-9b40-7632faaad51e"))
-(no_connect (at 39.37 147.32) (uuid "15eb7085-8189-44b2-aa4d-2130c42941c2"))
+
 (no_connect (at 39.37 142.24) (uuid "0e0ed21e-1689-4e79-b516-964b1036cfe3"))
 (no_connect (at 39.37 121.92) (uuid "f15ffcff-a157-40d1-8cd0-15f665043f30"))
 (no_connect (at 39.37 111.76) (uuid "fd312625-8277-4b5e-8c00-44b918e2a411"))
@@ -6160,4 +6133,55 @@
         (path "/" (page "1"))
     )
     (embedded_fonts no)
+(wire
+  (pts (xy 39.37 80.01) (xy 34.29 80.01))
+  (stroke (width 0) (type default))
+  (uuid "f37e3ff0-077e-4d57-b974-9125c11c724a")
+)
+(global_label "SPI_MOSI"
+  (shape input)
+  (at 34.29 80.01 0)
+  (effects (font (size 1 1)) (justify right bottom))
+  (uuid "436ac89d-cbee-432f-8ed5-eed418d1897f")
+)
+
+(wire
+  (pts (xy 39.37 82.55) (xy 34.29 82.55))
+  (stroke (width 0) (type default))
+  (uuid "4b5629d9-1c31-406d-b8c3-49880fd7fe7b")
+)
+(global_label "SPI_MISO"
+  (shape input)
+  (at 34.29 82.55 0)
+  (effects (font (size 1 1)) (justify right bottom))
+  (uuid "ee96fc77-3079-49a0-819d-d59e96850ced")
+)
+
+(wire
+  (pts (xy 39.37 147.32) (xy 34.29 147.32))
+  (stroke (width 0) (type default))
+  (uuid "c5c2f919-68f4-4cb7-864d-1f6b533d4b3e")
+)
+(global_label "SPI_SCK"
+  (shape input)
+  (at 34.29 147.32 0)
+  (effects (font (size 1 1)) (justify right bottom))
+  (uuid "c814b1e6-98f0-48cc-9b8e-303677c4c9ae")
+)
+
+(no_connect
+  (at 39.37 124.46)
+  (uuid "7f9e69ab-62cc-4e88-aff6-91862c287320")
+)
+
+(no_connect
+  (at 39.37 127)
+  (uuid "a9feb358-0fff-40fb-97c8-e9af82d613a5")
+)
+
+(no_connect
+  (at 39.37 129.54)
+  (uuid "c5acd47d-a01a-456b-b90d-40159d6cd8af")
+)
+
 )

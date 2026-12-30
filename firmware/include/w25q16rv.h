@@ -9,7 +9,7 @@
  *
  * DEVICE COMPATIBILITY: Rev B2-J selects Winbond W25Q16RVCNJM (RV family). The implemented standard-SPI command subset and JEDEC identity are documented for W25Q16RV. Verify
  * purchased top-marking, exact datasheet revision and electrical limits before use:
- *   expected JEDEC ID: 0xEF 0x40 0x15 (EF 40 15)
+ *   expected JEDEC ID: 0xEF 0x70 0x15 (EF 70 15)
  *
  */
 
@@ -27,12 +27,15 @@
 #define W25Q16_CMD_PAGE_PROGRAM   0x02U
 #define W25Q16_CMD_SECTOR_ERASE   0x20U
 #define W25Q16_CMD_JEDEC_ID       0x9FU
+#define W25Q16_CMD_ENABLE_RESET   0x66U
+#define W25Q16_CMD_RESET_DEVICE   0x99U
 
 #define W25Q16_SR1_BUSY_MASK      0x01U
 #define W25Q16_SR1_WEL_MASK       0x02U
+#define W25Q16_SR1_BP_MASK        0x1CU /* BP2:BP0; any set bit protects part of array */
 
 #define W25Q16_JEDEC_MFG          0xEFU
-#define W25Q16_JEDEC_MEMTYPE      0x40U /* W25Q16RV 16-Mbit profile */
+#define W25Q16_JEDEC_MEMTYPE      0x70U /* W25Q16RV_DTR M-option: W25Q16RVCNJM */
 #define W25Q16_JEDEC_CAP          0x15U
 
 /* Selected MPN: W25Q16RVCNJM (RV DTR variant). This driver deliberately

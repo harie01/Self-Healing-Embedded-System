@@ -39,9 +39,16 @@ typedef struct {
     const char *manufacturer;
     const char *mpn;
     bool open_drain_reset;      /* true = TPS3828 (safe on shared Nucleo NRST), false = TPS3823 */
+    uint32_t vth_min_mv;
     uint32_t vth_nom_mv;
+    uint32_t vth_max_mv;
+    uint32_t vdd_hysteresis_mv;
+    uint32_t reset_delay_min_ms;
     uint32_t reset_delay_nom_ms;
+    uint32_t reset_delay_max_ms;
+    uint32_t wdi_timeout_min_ms;
     uint32_t wdi_timeout_nom_ms;
+    uint32_t wdi_timeout_max_ms;
     bool floating_wdi_inhibits_reset;
 } aegis_supervisor_profile_t;
 

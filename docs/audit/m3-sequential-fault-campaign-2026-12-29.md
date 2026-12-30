@@ -1,3 +1,7 @@
+> **Current-source supersession (2026-12-30):** Earlier 4,800- and 2,700-trial datasets are historical. The final source-locked campaign is results/m3_current_source_20261230_final (2,700 paired runs, k=1..9); its verifier passes and raw CSV SHA-256 is 5d862f26a617e9f7f16de7eda8b0bf0f28eaeb0824a6e2c0154f4814438675b1. See docs/final-benchmark-summary.md. The 9-fault case averages 3 relocations because of the three-event correction threshold. Host simulation only, not physical evidence.
+
+> **Superseded status correction (2026-12-30):** The M3 campaign recorded below is historical, not current-source acceptance evidence. Its harness did not drain every RECOVERY_PENDING transaction before injecting the next event and used raw-media equality instead of the AegisMem application read API as its success oracle. The corrected 4,800-trial campaign is results/m3_after_transaction_drain/ and is summarized in docs/final-benchmark-summary.md.
+
 # M3 sequential-fault campaign — provenance and interpretation
 
 **Date:** 2026-12-29  
@@ -13,7 +17,7 @@ The repository preserves `results/m3_sequential/raw_trials.csv` and `summary.jso
 - All scheduled faults were applied in the preserved dataset.
 - No silent-corruption observations were recorded in the 4,800 rows.
 - AegisMem recorded 100% verified task-0 recovery for (k=1..9); dual-bank recorded 100% at (k=1) and 0% at (k\ge2).
-- AegisMem did not count as recovered at (k\ge10). It entered flagged Golden Core safe mode in most trials and explicit fail-closed in the remainder. These are safe/diagnostic outcomes, not continued task-0 service.
+- AegisMem did not count as recovered at (k\ge10). It entered legacy state-5 misclassification (not a working application fallback) in most trials and explicit fail-closed in the remainder. These are safe/diagnostic outcomes, not continued task-0 service.
 
 Selected model-derived latency:
 - (k=1): AegisMem 92.886 ms p95 vs dual-bank 16.925 ms.

@@ -1,3 +1,7 @@
+> **Superseded by Rev B2-J (2026-12-30):** This B2i document describes the earlier PA5/PA6/PA7 SPI routing and SB16/SB18-off assembly constraint. Do not use it for the current B2-J carrier. The current design routes SPI1 on PB3/PB4/PB5; see docs/nucleo-l432kc-prototype.md and hardware/kicad/aegismem-nucleo-carrier-rev-b2j/README.md.
+
+> **M3 evidence update (2026-12-30):** Any earlier 4,800-trial M3 percentages in this report are superseded. The current-source campaign drains RECOVERY_PENDING, validates AegisMem through its ECC/CRC application read API, and reports raw-media cleanliness separately. See docs/final-benchmark-summary.md and results/m3_after_transaction_drain/.
+
 # AegisMem — Final Verification Report (Rev B2-I)
 
 **Date:** 2026-12-28  
@@ -50,7 +54,7 @@ The report still lists 4 ERC and 5 DRC check categories as ignored. They are not
 - NOR: **W25Q16RVCNJM**, 16-Mbit, 2.7–3.6 V, 150-mil SOP-8, industrial-plus temperature grade. The part is listed active but with a long lead time and no manufacturer longevity commitment. It replaces the discontinued W25Q16JV selection.
 - FRAM: **MB85RS64TPNF-G-AME2**, 64-Kbit SPI FeRAM, bare SOP-8 IC; not a six-pin module.
 - Supervisor: **TPS3828-33DBVR**, SOT-23-5, open-drain RESET# and watchdog input.
-- Firmware's NOR JEDEC check remains EF 40 15, matching the W25Q16RV device identification table.
+- Firmware's NOR JEDEC check is EF 70 15 for the selected W25Q16RV-M MPN W25Q16RVCNJM, as specified by the W25Q16RV_DTR datasheet.
 
 ## Existing software evidence retained
 
@@ -60,7 +64,7 @@ The report still lists 4 ERC and 5 DRC check categories as ignored. They are not
 - A/B boot metadata/profile tests: 4/4.
 - ARM target build: 15/15 steps.
 - Static stack review: 3,524 B reviewed worst-case path within 8,192 B reserved stack.
-- M3 campaign: 4,800 paired simulated trials; 48 groups; zero silent corruption and zero AegisMem Golden fallback.
+- M3 campaign: 4,800 paired simulated trials; 48 groups; zero silent corruption in the corrected current-source campaign; no application Golden fallback state exists.
 - Previous host/KiCad aggregate: 13/13.
 
 These results do not substitute for physical testing. The A/B module is not a reset-stage executable bootloader.

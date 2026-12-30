@@ -59,7 +59,7 @@ A 100% finite-sample success rate is not proof of universal reliability. Host ti
 
 ## 5. Circuit-level SPICE validation
 
-The B2-J carrier has an additional analogue validation layer in simulation/spice/. It is deliberately tied to the committed KiCad release netlist and BOM by verify_netlist.py, which checks the actual memory/supervisor part values, decoupling, WDI, reset and shared-SPI net membership. It also checks that the firmware uses the 2 MHz SPI profile and low GPIO speed on PA5/PA6/PA7.
+The B2-J carrier has an additional analogue validation layer in simulation/spice/. It is deliberately tied to the committed KiCad release netlist and BOM by verify_netlist.py, which checks the actual memory/supervisor part values, decoupling, WDI, reset and shared-SPI net membership. It also checks that the firmware uses the 2 MHz SPI profile and low GPIO speed on PB3/PB4/PB5 for NUCLEO-L432KC (legacy Rev A uses PA5/PA6/PA7).
 
 The reproducible matrix models:
 - 3V3 source impedance sweep and flash/FRAM/supervisor load envelope;

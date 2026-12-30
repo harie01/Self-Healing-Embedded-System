@@ -8,8 +8,8 @@
 
 - Carrier: AegisMem Rev B2-J, 2-layer PCB, CAD extents 62.1 x 48.1 mm.
 - Controller: separate ST NUCLEO-L432KC carrying the STM32L432KC.
-- NOR: Winbond W25Q16RVCNJM, 16 Mbit.
-- FRAM: RAMXEED MB85RS64TPNF-G-AME2, 64 Kbit.
+- NOR: Winbond W25Q16RVCNJM, 16 Mbit. Logical block n maps to 4-KiB sector 16n (64-KiB spacing; sectors 0, 16, 32, ... 240).
+- FRAM: RAMXEED MB85RS64TPNF-G-AME2, 64 Kbit. Journal slots occupy 0x0000..0x047F; dual-slot 80-byte wear metadata occupies 0x0500 and 0x0550.
 - Supervisor: TI TPS3828-33DBVR.
 - Firmware SPI profile: 2 MHz, low-speed STM32 GPIO output setting.
 - Interface: 3.3 V only. Do not apply 5 V to the carrier.
@@ -19,7 +19,7 @@
 
 - Record PCB revision, NUCLEO-L432KC revision, device top markings, MPNs and lot codes.
 - Confirm J1/J2 pin-1 orientation and mating height against the exact NUCLEO board revision.
-- Confirm SB16 and SB18 are OFF for the documented PA5/PA6 SPI routing; record all relevant solder-bridge states.
+- Confirm SPI1 continuity from CN3-14/CN3-15/CN4-15 to the memory devices (PB5/PB4/PB3). SB16/SB18 may remain factory-fitted because PA5/PA6/PA7 are disconnected from SPI. Record SB15 state and measure SCK edge quality with LD3 connected; open SB15 only if the measured load is unacceptable.
 - Inspect U1/U2/U3 orientation, C1 placement beside U1 VDD, solder joints, bridges, lifted pads and connector alignment.
 - Verify the four M2.5 mounting holes and mechanical clearance before installing hardware.
 - Check continuity and resistance for +3V3/GND, NRST, SPI, NOR_CS#, FRAM_CS#, WDI and J7.
@@ -40,12 +40,13 @@
 
 ## Gate 2 - SPI NOR characterization
 
-- Read JEDEC ID using command 0x9F; expected W25Q16RV bytes: `EF 40 15`.
+- Read JEDEC ID using command 0x9F; expected W25Q16RV-M bytes for BOM MPN W25Q16RVCNJM: `EF 70 15`.
 - Verify status-register reads and WP#/HOLD# inactive levels.
 - Erase a dedicated test sector, program deterministic and pseudorandom patterns, then read back and compare every byte.
 - Repeat at the configured 2 MHz SPI rate and at a conservative diagnostic rate.
 - Measure SCK/MOSI/MISO and NOR_CS# at the device pins; record overshoot, undershoot, ringing, rise/fall time and setup/hold margin.
 - Exercise J5 only under controlled fault-injection procedure; restore normal chip-select routing afterward.
+- Verify logical block addresses against the 64-KiB-spaced sector map; test sectors 0, 16, 32, 48, 64, 80, 96, 112, 128, 144, 160, 176, 192, 208, 224 and 240. Do not infer die-level independence from this spacing.
 
 **Pass criteria:** correct JEDEC ID, complete byte-for-byte readback, no unexplained timeout, no illegal voltage excursion and no unintended simultaneous chip-select assertion.
 

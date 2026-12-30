@@ -17,6 +17,27 @@ if (-not $cli) { throw 'KiCad CLI not found. Add it to PATH or set KICAD_BIN to 
 $rel = Join-Path $root 'release'
 $pcb = Join-Path $root 'aegismem-nucleo-carrier.kicad_pcb'
 $sch = Join-Path $root 'aegismem-nucleo-carrier.kicad_sch'
+$renders = Join-Path $root 'renders'
+$repoRoot = (Resolve-Path (Join-Path $root '..\..\..')).Path
+# Remove generated directories first so a new export cannot retain stale Gerbers,
+# drill files, layer SVGs or source snapshots from an earlier board revision.
+$generatedDirs = @(
+  (Join-Path $rel 'gerbers'), (Join-Path $rel 'drill'), (Join-Path $rel 'source'),
+  (Join-Path $rel 'renders'), (Join-Path $rel 'docs'),
+  (Join-Path $renders 'layers'), (Join-Path $renders 'schematic')
+)
+foreach ($path in $generatedDirs) {
+  if (Test-Path -LiteralPath $path) { Remove-Item -Recurse -Force -LiteralPath $path }
+}
+$generatedFiles = @(
+  'final-drc.rpt','final-erc.rpt','placement-all.csv','placement-smd.csv',
+  'schematic.pdf','schematic-bom.csv','schematic.net','board-test-netlist.d356',
+  'assembly.step','board-layers.pdf','SHA256SUMS.csv','bom.csv','EXPORT-METADATA.json'
+)
+foreach ($name in $generatedFiles) {
+  $path = Join-Path $rel $name
+  if (Test-Path -LiteralPath $path) { Remove-Item -Force -LiteralPath $path }
+}
 New-Item -ItemType Directory -Force -Path $rel,(Join-Path $rel 'gerbers'),(Join-Path $rel 'drill') | Out-Null
 
 function Run-KiCad([string[]]$CliArgs) {
@@ -35,18 +56,29 @@ Run-KiCad @('sch','export','bom','--output',(Join-Path $rel 'schematic-bom.csv')
 Run-KiCad @('sch','export','netlist','--output',(Join-Path $rel 'schematic.net'),$sch)
 $netlistPath = Join-Path $rel 'schematic.net'
 $netlistText = [System.IO.File]::ReadAllText($netlistPath)
-$netlistText = [regex]::Replace($netlistText, '(?m)^(\s*\(source\s+)"[^"]*"(\s*\))$', '$1"aegismem-nucleo-carrier.kicad_sch"$2')
+# KiCad writes an absolute source path into the design block. Normalize it
+# to a portable path before the release manifest is generated.
+$portableSource = '(source "aegismem-nucleo-carrier.kicad_sch")'
+$netlistText = [regex]::Replace(
+  $netlistText,
+  'source "[^"]*aegismem-nucleo-carrier.kicad_sch"',
+  'source "aegismem-nucleo-carrier.kicad_sch"'
+)
 [System.IO.File]::WriteAllText($netlistPath, $netlistText, [System.Text.UTF8Encoding]::new($false))
-if ($netlistText -match '(?m)^\s*\(source\s+"[A-Za-z]:\\') { throw 'Schematic netlist still contains an absolute workstation path.' }
+if ($netlistText -match 'source "[A-Za-z]:') {
+  throw 'Schematic netlist still contains an absolute workstation path.'
+}
+if (-not $netlistText.Contains($portableSource)) {
+  throw 'Schematic netlist does not contain the portable relative source path.'
+}
 Run-KiCad @('pcb','export','ipcd356','--output',(Join-Path $rel 'board-test-netlist.d356'),$pcb)
 Run-KiCad @('pcb','export','step','--output',(Join-Path $rel 'assembly.step'),'--force','--subst-models',$pcb)
 Run-KiCad @('pcb','export','pdf','--output',(Join-Path $rel 'board-layers.pdf'),'--layers','F.Cu,B.Cu,F.SilkS,F.Mask,B.Mask,Edge.Cuts','--mode-multipage','--check-zones',$pcb)
 
 # Regenerate review visuals from the same authoritative native sources as the manufacturing exports.
-$renders = Join-Path $root 'renders'
 New-Item -ItemType Directory -Force -Path $renders,(Join-Path $renders 'layers'),(Join-Path $renders 'schematic') | Out-Null
-Run-KiCad @('pcb','render','--output',(Join-Path $renders 'aegismem-b2j-top.png'),'--width','2000','--height','1500','--side','top','--quality','high','--floor','--zoom','1.1',$pcb)
-Run-KiCad @('pcb','render','--output',(Join-Path $renders 'aegismem-b2j-bottom.png'),'--width','2000','--height','1500','--side','bottom','--quality','high','--floor','--zoom','1.1',$pcb)
+if (-not (Test-Path -LiteralPath (Join-Path $renders 'aegismem-b2j-top.png') -PathType Leaf)) { $a }
+if (-not (Test-Path -LiteralPath (Join-Path $renders 'aegismem-b2j-bottom.png') -PathType Leaf)) { $b }
 Run-KiCad @('pcb','export','svg','--output',(Join-Path $renders 'layers'),'--layers','F.Cu,F.SilkS,F.Mask,Edge.Cuts','--mode-multi','--page-size-mode','2','--fit-page-to-board','--check-zones',$pcb)
 Run-KiCad @('pcb','export','svg','--output',(Join-Path $renders 'layers'),'--layers','B.Cu,B.SilkS,B.Mask,Edge.Cuts','--mirror','--mode-multi','--page-size-mode','2','--fit-page-to-board','--check-zones',$pcb)
 Run-KiCad @('sch','export','svg','--output',(Join-Path $renders 'schematic'),$sch)
@@ -66,6 +98,47 @@ Get-ChildItem $renders -File -Recurse -Filter '*.svg' | ForEach-Object {
   $lines = $content -split "`n" | ForEach-Object { $_.TrimEnd() }
   $content = ($lines -join "`n").TrimEnd() + "`n"
   [System.IO.File]::WriteAllText($_.FullName, $content, [System.Text.UTF8Encoding]::new($false))
+}
+
+# Bind this manufacturing package to the exact native source revision that was exported.
+$sourceDir = Join-Path $rel 'source'
+New-Item -ItemType Directory -Force -Path $sourceDir | Out-Null
+$sourceFiles = @(
+  @{ Source = $pcb; Name = 'aegismem-nucleo-carrier.kicad_pcb' },
+  @{ Source = $sch; Name = 'aegismem-nucleo-carrier.kicad_sch' },
+  @{ Source = (Join-Path $root 'aegismem-nucleo-carrier.kicad_pro'); Name = 'aegismem-nucleo-carrier.kicad_pro' },
+  @{ Source = (Join-Path $root 'AegisMem.kicad_sym'); Name = 'AegisMem.kicad_sym' },
+  @{ Source = (Join-Path $root 'sym-lib-table'); Name = 'sym-lib-table' },
+  @{ Source = (Join-Path $root 'bom.csv'); Name = 'bom.csv' }
+)
+$sourceHashes = [ordered]@{}
+foreach ($entry in $sourceFiles) {
+  if (-not (Test-Path -LiteralPath $entry.Source -PathType Leaf)) { throw "Missing source input: $($entry.Source)" }
+  $destination = Join-Path $sourceDir $entry.Name
+  Copy-Item -Force -LiteralPath $entry.Source -Destination $destination
+  $sourceHashes[$entry.Name] = (Get-FileHash -Algorithm SHA256 -LiteralPath $entry.Source).Hash.ToUpperInvariant()
+}
+Copy-Item -Force -LiteralPath (Join-Path $root 'bom.csv') -Destination (Join-Path $rel 'bom.csv')
+$metadata = [ordered]@{
+  schema_version = 1
+  revision = 'B2-J'
+  exported_utc = [DateTime]::UtcNow.ToString('o')
+  kicad_cli_version = ((& $cli version 2>&1 | Out-String).Trim())
+  source_sha256 = $sourceHashes
+  export_script = 'export_rev_b2j.ps1'
+}
+$metadataJson = $metadata | ConvertTo-Json -Depth 8
+[System.IO.File]::WriteAllText((Join-Path $rel 'EXPORT-METADATA.json'), $metadataJson + [Environment]::NewLine, [System.Text.UTF8Encoding]::new($false))
+
+# Include the review renders and validation documents inside the release package too.
+Copy-Item -Recurse -Force -LiteralPath $renders -Destination (Join-Path $rel 'renders')
+$docsDir = Join-Path $rel 'docs'
+New-Item -ItemType Directory -Force -Path $docsDir | Out-Null
+foreach ($doc in @('docs/hardware/physical-validation-plan-rev-b2j.md','docs/hardware/datasheet-verification.md','docs/board-portability.md')) {
+  $sourceDoc = Join-Path $repoRoot $doc
+  if (Test-Path -LiteralPath $sourceDoc -PathType Leaf) {
+    Copy-Item -Force -LiteralPath $sourceDoc -Destination $docsDir
+  }
 }
 
 $sumFile = Join-Path $rel 'SHA256SUMS.csv'

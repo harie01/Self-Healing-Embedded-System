@@ -1,3 +1,5 @@
+> **Historical baseline:** The PA5/PA6/PA7 mapping below describes the earlier Rev-A/B2i design. Rev B2-J supersedes it with PB3/PB4/PB5 SPI1 routing; do not treat this baseline pin list as the current NUCLEO carrier mapping.
+
 ﻿# AegisMem Independent Engineering Baseline
 
 Audit state: NOT READY

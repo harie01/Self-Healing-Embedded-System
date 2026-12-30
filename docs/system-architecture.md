@@ -50,8 +50,10 @@ The NOR and FRAM share the MCU, SPI bus, carrier PCB and power domain. They are 
 The current serialized journal is **192 bytes per slot**, encoded explicitly in fixed-endian fields; firmware does not persist a compiler-dependent C struct image.
 
 - Three logical replicas, each with two alternating slots: six slots total.
-- Six slots consume 1,152 bytes of the 8,192-byte MB85RS64T (14.06%).
-- The journal stores the recovery map, generation/sequence metadata, integrity fields and 16 saturating 32-bit erase-intent counters.
+- Six journal slots consume 1,152 bytes of the 8,192-byte MB85RS64T (14.06%).
+- Two additional 80-byte copy-on-write wear records live at FRAM offsets 0x0500 and 0x0550. Each NOR erase increments and verifies the inactive record before issuing the erase; factory re-provisioning imports the latest journal counters before clearing journal slots.
+- The journal stores the recovery map, generation/sequence metadata, integrity fields and 16 saturating 32-bit erase-intent counters.\n- When a task is durably shed, its backup pointer is set to 0xFF and the block returns to the free-spare pool; critical-task backups remain reserved. A shed task's active location is retained for diagnosis but is not treated as an assigned running block.
+- Physical NOR logical block n maps to sector 16n (64-KiB spacing). This separates local erase regions, not die/bus/power failure domains.
 - Journal commits require a 2-of-3 replica quorum. Each replica alternates between its two slots.
 - The commit marker is validated during decode; a torn/incomplete record is not accepted as committed.
 - NOR erase intent is persisted before an erase that may start. A power cut after the journal commit but before the NOR erase can conservatively over-count one erase intent; the policy must not under-count an erase that may have started.
@@ -104,7 +106,7 @@ The 80-byte Golden Core is an integrity anchor, not an executable bootloader or 
 
 | Signal | NUCLEO-L432KC | Device |
 |---|---|---|
-| SPI SCK / MISO / MOSI | PA5 / PA6 / PA7 | Shared NOR + FRAM |
+| SPI SCK / MISO / MOSI | NUCLEO: PB3 / PB4 / PB5; legacy Rev A: PA5 / PA6 / PA7 | Shared NOR + FRAM |
 | NOR CS# | PA4 | W25Q16RVCNJM |
 | FRAM CS# | PB0 | MB85RS64T |
 | Watchdog WDI | PB1 | TPS3828 pin 4 |

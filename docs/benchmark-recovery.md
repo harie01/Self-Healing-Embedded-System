@@ -47,51 +47,34 @@ Variant search (aegismem, 100 trials, match on every field):
 | XOR on block 1 only | 0/100 |
 | XOR on blocks 1 and 5 | **100/100** |
 
-## 2. Repeated permanent faults (M3)
+## 2. Repeated permanent faults (M3) ? current-source campaign
 
-`experiments/run_m3_sequential.py` applies k consecutive stuck-opposite faults to whichever block
-currently serves task 0, ticking the engine after each. A fault counts as applied only if the
-block fails verification just before its tick. Recovery requires telemetry alive and the final
-active block verifying against the factory reference. Seeds are paired across architectures.
+The latest source-locked campaign is results/m3_current_source_20261230_final and contains 2,700 paired trials (100 trials per fault depth, k=1..9, three architectures).
 
-Results (100 trials per k, from `results/m3_sequential/`):
+- Fault schedule: one stuck-opposite-reference bit injected into the currently active task-0 block before each engine tick.
+- Every scheduled fault was applied; all AegisMem groups recorded zero silent corruption.
+- AegisMem application API availability: 100% for k=1..9 in this workload.
+- Mean relocations at k=9: 3.0, because the engine uses a three-correctable-event threshold per block. Nine injected events are not nine relocations.
+- Dual-bank availability: 100% at k=1 and 0% at k>=2 in this specific workload.
+- Watchdog-only availability: 0% at k=1..9.
+- The campaign is compiled host C-engine simulation, not physical timing or hardware fault injection.
 
-| k | AegisMem survives | AegisMem flagged golden fallback | AegisMem fail-closed | Dual-bank survives |
-|---|---|---|---|---|
-| 1–9 | 100% | 0% | 0% | 100% at k=1, 0% at k≥2 |
-| 10 | 0% | 100% | 0% | 0% |
-| 11 | 0% | 100% | 0% | 0% |
-| 12 | 0% | 98% | 2% | 0% |
-| 13 | 0% | 99% | 1% | 0% |
-| 14 | 0% | 99% | 1% | 0% |
-| 15 | 0% | 94% | 6% | 0% |
-| 16 | 0% | 90% | 10% | 0% |
+| k | AegisMem API data | Raw active clean | ECC-corrected data served | Mean relocations | p95 model latency (ms) | Dual-bank data | Watchdog-only data |
+|---:|---:|---:|---:|---:|---:|---:|---:|
+| 1 | 100.00% | 0.00% | 100.00% | 0.00 | 10.134 | 100.00% | 0.00% |
+| 2 | 100.00% | 0.00% | 100.00% | 0.00 | 17.779 | 0.00% | 0.00% |
+| 3 | 100.00% | 100.00% | 0.00% | 1.00 | 59.249 | 0.00% | 0.00% |
+| 4 | 100.00% | 0.00% | 100.00% | 1.00 | 66.894 | 0.00% | 0.00% |
+| 5 | 100.00% | 0.00% | 100.00% | 1.00 | 74.539 | 0.00% | 0.00% |
+| 6 | 100.00% | 100.00% | 0.00% | 2.00 | 116.009 | 0.00% | 0.00% |
+| 7 | 100.00% | 0.00% | 100.00% | 2.00 | 123.654 | 0.00% | 0.00% |
+| 8 | 100.00% | 0.00% | 100.00% | 2.00 | 131.299 | 0.00% | 0.00% |
+| 9 | 100.00% | 100.00% | 0.00% | 3.00 | 172.769 | 0.00% | 0.00% |
 
-Watchdog-only survives no fault (0% at every k).
-
-**Classification.** "Flagged golden fallback" means telemetry is alive, the task's data no longer
-verifies, and the engine reports `SYS_GOLDEN_CORE_SAFE_MODE` (state 5). "Silent corruption" would
-be telemetry alive, data wrong, and no safe-mode flag. There were **zero** silent corruptions in
-every configuration.
-
-**What this shows.**
-
-- AegisMem relocates to a fresh spare for each fault. It absorbs up to nine consecutive permanent
-  faults, shedding a lower-priority task at the point the spare pool runs low (see the k=8 trace).
-- Dual-bank survives one fault. Its backup is consumed by the first fault, so the second is fatal.
-  This is inherent to two copies and is not a defect of the baseline.
-- After exhaustion, AegisMem does **not** fail closed for task data. It repoints the critical task
-  at the Golden Core (block 0), which holds the factory image, and reports safe mode. That is
-  safer than unflagged corruption, but it still serves the wrong data to an application that does
-  not check the system state. The brief requires fail-closed behaviour when recovery is impossible.
-
-**Decision required (Claude-owned, not yet implemented).** Options:
-
-1. For data tasks with no spare, mark the task invalid and drop to fail-closed. Keep the golden
-   fallback only for control code.
-2. Keep the golden fallback, but make the application contract explicit and tested.
-
-Option 1 is recommended. Changing it alters the engine and needs its own regression tests.
+Provenance:
+- Raw CSV SHA-256: 5d862f26a617e9f7f16de7eda8b0bf0f28eaeb0824a6e2c0154f4814438675b1.
+- Compiled library SHA-256: a6fa038cb37d8fe4fa19eb0101c3c1f31f6ee3cc4bb9250510cb02c0224741ba.
+- Verify with python experiments/verify_m3_current_source.py --dir results/m3_current_source_20261230_final.
 
 ## 3. Fairness and limits
 

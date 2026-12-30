@@ -1,0 +1,15 @@
+{
+    "schema_version": 1,
+    "revision": "B2-J",
+    "exported_utc": "2026-12-30T07:05:18.754454+00:00",
+    "kicad_cli_version": "10.0.6",
+    "source_sha256": {
+        "aegismem-nucleo-carrier.kicad_pcb": "48F72AEAA5A977A495B50E8694720A524946398C315E10755F81D5105C39E7D1",
+        "aegismem-nucleo-carrier.kicad_sch": "E9FC01D1A0566B34A061792C559FC5E47B4179437DCE5173F015276B814DC6AD",
+        "aegismem-nucleo-carrier.kicad_pro": "39F28112D93AA91B742503FE3744E8BEDC630FC23976B88D437F5D1588B160F6",
+        "AegisMem.kicad_sym": "A0FBFD107FF129DABBDB0882FA1712DE3BE5C672B4EB495AB41F44ACD2395195",
+        "sym-lib-table": "ACF88F2522D9E45E7D0E1435D9994410B0BA635626C3C6EBE9C30B0533676097",
+        "bom.csv": "624CAD54E10709F086CC0572443ED1E2707F71455E034B3C5CF848CCAC75D786"
+    },
+    "export_script": "export_rev_b2j.ps1"
+}

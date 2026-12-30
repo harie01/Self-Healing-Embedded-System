@@ -46,7 +46,7 @@ littlefs already provides power-loss-safe copy-on-write updates, dynamic wear le
 - STM32L432 firmware profile and physical SPI NOR/FRAM drivers.
 - Host-side deterministic corruption and power-cut injection.
 
-This is a fixed-size demonstrator, not a production storage controller. It maps 16 NOR sectors to 16 logical blocks and uses a small fixed task set.
+This is a fixed-size demonstrator, not a production storage controller. It maps 16 logical blocks to 4-KiB NOR sectors spaced 64 KiB apart and uses a small fixed task set.
 
 ## Important limitations and non-claims
 

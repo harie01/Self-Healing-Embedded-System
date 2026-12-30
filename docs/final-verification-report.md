@@ -1,3 +1,5 @@
+> **M3 evidence update (2026-12-30):** Any earlier 4,800-trial M3 percentages in this report are superseded. The current-source campaign drains RECOVERY_PENDING, validates AegisMem through its ECC/CRC application read API, and reports raw-media cleanliness separately. See docs/final-benchmark-summary.md and results/m3_after_transaction_drain/.
+
 # AegisMem — Final Verification Report
 
 **Date:** 2026-12-28  
@@ -29,7 +31,7 @@ See [final-test-matrix.md](final-test-matrix.md) for the authoritative per-test 
 | Page-aware physical NOR/FRAM layout (`aegismem_phys_layout.c`) | **PASS (host)** | 4/4 tests in `tests/test_phys_layout.c` + C/Python differential tests |
 | ARM Cortex-M4F build & static stack safety | **PASS (target build / static)** | `firmware/build-stack-audit/aegismem_stm32l432.elf` (`.text` 11,472 B, `.golden_core` 80 B, `.data` 0 B, `.bss` 8 B, 8 KiB MSP reserved, 3,524 B worst-case static path, zero heap/syscalls) |
 | Device profiles, 2nd MCU config (`STM32F411CEU6`), boot-state machine | **PASS (host / config)** | 4/4 tests in `tests/test_boot_and_profiles.c` |
-| M3 sequential fault campaign (`4,800` trials) | **PASS (simulated)** | [final-benchmark-summary.md](final-benchmark-summary.md) — 0 mismatches, 0 silent corruption, 0% Golden fallback |
+| M3 sequential fault campaign (`4,800` trials) | **PASS (simulated)** | [final-benchmark-summary.md](final-benchmark-summary.md) — current-source campaign: 100% AegisMem application data availability for k=1..16; zero silent corruption; no Golden application fallback |
 | M2 archive preservation | **Preserved** | `c_core/libaegismem.dll` untouched; `results/m2/` unchanged |
 | Interactive browser demo (`demo/aegismem_demo.html`) | **Verified (simulated)** | Matches engine semantics for normal tick, 1-bit SEU, permanent fault, spare exhaustion → `SYS_FAIL_CLOSED`, FRAM power-cut, cold boot; clearly badged **`SIMULATED HOST MODEL — NOT PHYSICAL HARDWARE`** |
 | 12-slide technical presentation | **Ready** | `docs/presentation/aegismem-12-slide-deck.md` |

@@ -25,19 +25,19 @@ static int g_cur_fail = 0;
 } while (0)
 
 static void test_device_profiles(void) {
-    const uint8_t nor_iq[3] = { 0xEFU, 0x40U, 0x15U };
-    const uint8_t nor_im[3] = { 0xEFU, 0x70U, 0x15U };
+    const uint8_t nor_rv_m[3] = { 0xEFU, 0x70U, 0x15U };
+    const uint8_t nor_jv[3] = { 0xEFU, 0x40U, 0x15U };
     const uint8_t nor_32[3] = { 0xEFU, 0x40U, 0x16U };
     const uint8_t fram_t[4] = { 0x04U, 0x7FU, 0x23U, 0x03U };
     const uint8_t fram_v[4] = { 0x04U, 0x7FU, 0x03U, 0x02U };
     const uint8_t bad_id[4] = { 0xFFU, 0xFFU, 0xFFU, 0xFFU };
 
-    const aegis_mem_profile_t *p = aegis_find_nor_profile_by_id(nor_iq);
+    const aegis_mem_profile_t *p = aegis_find_nor_profile_by_id(nor_rv_m);
     CHECK(p && p->approved_for_default && p->capacity_bytes == 2U * 1024U * 1024U &&
           strcmp(p->mpn, "W25Q16RVCNJM") == 0 && p->t_pp_max_us == 2000U && p->t_se_max_ms == 240U,
           "W25Q16RVCNJM profile and RV timing limits");
-    p = aegis_find_nor_profile_by_id(nor_im);
-    CHECK(p && !p->approved_for_default, "W25Q16JV-IM requires explicit reel approval");
+    p = aegis_find_nor_profile_by_id(nor_jv);
+    CHECK(p && !p->approved_for_default, "W25Q16JV EF 40 15 requires explicit reel approval");
     p = aegis_find_nor_profile_by_id(nor_32);
     CHECK(p && p->capacity_bytes == 4U * 1024U * 1024U, "W25Q32JV-IQ 4 MiB");
     p = aegis_find_fram_profile_by_id(fram_t);

@@ -39,7 +39,7 @@ The current hardware reference is the **Rev B2-J NUCLEO-L432KC carrier**. The ST
 | SPI | Shared SCK/MOSI/MISO, separate chip-selects, 2 MHz firmware profile |
 | Carrier | 2 copper layers; 62.1 x 48.1 mm CAD extents; 31 footprints; 4 M2.5 NPTH mounting holes |
 | CAD | KiCad 10.0.6 |
-| Board status | CAD-verified candidate; not assembled or physically qualified |
+| Board status | CAD-verified candidate; NOT fabrication-ready; not assembled or physically qualified |
 
 ## Recovery method
 
@@ -69,16 +69,21 @@ The engineering workflow separates software, target-build, CAD and circuit-model
 
 | Evidence | Result | Interpretation |
 |---|---:|---|
-| M3 sequential-fault campaign | 4,800 paired trials; 100 per fault depth k=1..16 across three architectures | Compiled host C-engine simulation |
-| M2 complete-health-cycle campaign | 1,800 trials; AegisMem verified recovery in all recoverable scenarios; active-plus-backup corruption explicitly unrecoverable | Current-source host C-engine simulation |
-| AegisMem task-0 recovery | 100% in tested trials for k=1..9 | One task-0 sequential-fault workload, not a hardware guarantee |
-| AegisMem at k=10..16 | 100% explicit fail-closed | Safe rejection, not successful task-data recovery |
-| Silent corruption | 0 observed in the 4,800-trial M3 dataset | Limited to the tested model and schedules |
-| Current-source M3 model p95 | 39.825 ms at k=1; 455.673 ms at k=9 | Simulated engine time, not measured board latency |
+| M3 current-source sequential-fault campaign | 2,700 paired trials; 100 per fault depth k=1..9 across three architectures | Compiled host C-engine simulation; source/library/raw CSV hashes verified |
+| AegisMem application API availability | 100% in tested k=1..9 workload | One task-0 sequential-fault schedule, not a hardware guarantee |
+| Mean relocations at k=9 | 3.0 | Three-correctable-event per-block threshold; nine injected events do not mean nine relocations |
+| Silent corruption | 0 observed in the 2,700-trial M3 campaign | Limited to tested model, task and schedules |
+| Current-source M3 model p95 | 10.134 ms at k=1; 172.769 ms at k=9 | Simulated engine time, not measured board latency |
+| M2 complete-health-cycle campaign | 1,800 trials; verified recovery in recoverable scenarios; active-plus-backup corruption explicitly unrecoverable | Current-source host C-engine simulation |
+| Static target stack analysis | 3,788 B worst reviewed chain; 4,404 B margin in 8 KiB reservation | Static ELF/.su analysis; runtime watermark still requires hardware measurement |
 | Circuit simulation | 17/17 cases passed | Behavioural models with stated parasitic assumptions |
-| Full local validation | 16/16 steps passed; zero skipped | KiCad and SPICE checks enabled |
+| Full local validation | 18/18 steps passed; zero skipped | Clang host tests, virtual HIL, KiCad ERC/DRC, connector map and SPICE |
 
-The comparison is deliberately not framed as a speed win: dual-bank was faster at k=1 in the same model, while its verified task-0 recovery fell to 0% from k>=2. At k>=10, AegisMem's result is fail-closed rather than continued service. Full methodology and provenance are in [the M3 audit](docs/audit/m3-sequential-fault-campaign-2026-12-29.md) and [M2 benchmark audit](docs/audit/m2-current-source-benchmark-2026-12-29.md).
+The comparison is deliberately not framed as a speed win: dual-bank was faster at k=1 in the same model, while its verified task-0 recovery fell to 0% from k>=2. At k>=10, the earlier campaign reports explicit fail-closed rather than continued service; those historical results are not mixed into the current k=1..9 campaign. See [the current M3 benchmark](docs/final-benchmark-summary.md), [the M3 audit history](docs/audit/m3-sequential-fault-campaign-2026-12-29.md) and [the M2 benchmark audit](docs/audit/m2-current-source-benchmark-2026-12-29.md).
+
+### Grok 47-finding audit
+
+The latest closure register records **28 closed, 15 partial and 4 open** findings. It is not a 100% closure. The open Rev B2-J hardware items are the WDI debug-isolation jumper, bulk-capacitor/SPI-probe/MISO-bias additions, J7 protection, and routing/placement simplification. See [the full finding-by-finding closure register](docs/audit/grok-fixes-closure.md) and [the engineering stage ledger](docs/engineering-stage-ledger.md).
 
 ## Feasibility and limitations
 
@@ -91,8 +96,8 @@ No carrier has been assembled or electrically validated. Connector mating, solde
 From the repository root:
 
 ```powershell
-python scripts/run_all_tests.py --json-out results/data/local-verification.json
-python scripts/run_all_tests.py --with-kicad --with-spice --json-out results/data/full-verification.json
+python scripts/run_all_tests.py --cc clang --json-out results/data/local-verification.json
+python scripts/run_all_tests.py --cc clang --with-kicad --with-spice --json-out results/data/full-verification.json
 ```
 
 Open the current design with `hardware/kicad/aegismem-nucleo-carrier-rev-b2j/aegismem-nucleo-carrier.kicad_pro`. Re-run CAD checks and exports after any schematic, footprint, net, track, zone, silkscreen or board-outline change.

@@ -26,7 +26,32 @@ hw_status_t w25q16_init(w25q16_t *dev, const aegis_hw_ops_t *hw, uint8_t cs_port
      * 4 KiB erase/page-program operations, so 240 ms is the relevant maximum.
      * A device still busy after that limit is rejected, not read speculatively. */
     hw->delay_ms(hw->ctx, W25Q16_TPUW_MIN_MS);
-    return w25q16_wait_ready(dev, W25Q16_BOOT_BUSY_TIMEOUT_MS);
+    hw_status_t st = w25q16_wait_ready(dev, W25Q16_BOOT_BUSY_TIMEOUT_MS);
+    if (st != HW_OK) return st;
+
+    /* Reset only after BUSY/SUS-safe readiness; Winbond requires two separate
+     * CS-framed instructions, 66h then 99h. Allow tRST >= 30 us. */
+    uint8_t reset_cmd = W25Q16_CMD_ENABLE_RESET;
+    cs_low(dev);
+    st = hw->spi_transfer(hw->ctx, &reset_cmd, NULL, 1U);
+    cs_high(dev);
+    if (st != HW_OK) return st;
+    reset_cmd = W25Q16_CMD_RESET_DEVICE;
+    cs_low(dev);
+    st = hw->spi_transfer(hw->ctx, &reset_cmd, NULL, 1U);
+    cs_high(dev);
+    if (st != HW_OK) return st;
+    hw->delay_ms(hw->ctx, 1U); /* 1 ms > datasheet tRST(max) 30 us */
+    st = w25q16_wait_ready(dev, W25Q16_BOOT_BUSY_TIMEOUT_MS);
+    if (st != HW_OK) return st;
+
+    uint8_t sr1 = 0U;
+    st = w25q16_read_sr1(dev, &sr1);
+    if (st != HW_OK) return st;
+    if ((sr1 & W25Q16_SR1_BP_MASK) != 0U) {
+        return HW_ERR_UNSUPPORTED; /* do not silently run with protected sectors */
+    }
+    return HW_OK;
 }
 
 bool w25q16_is_approved_jedec_id(const uint8_t id[3]) {

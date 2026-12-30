@@ -185,18 +185,22 @@ is never left pointing at a half-written block. The test
 
 ---
 
-## 9. Graceful degradation and the Golden Core
+## 9. Graceful degradation and fail-closed operation
 
-If damage keeps growing, healthy spare blocks run out. Instead of dying, the
-system **degrades gracefully**:
+If damage keeps growing, healthy spare blocks run out. The controller does not invent data or
+map an application task onto the reserved Golden reference block:
 
-1. **Shed optional tasks first.** Optional tasks (priority OPTIONAL, like extra
-   logging or science data) are switched off, and their healthy blocks become
-   new spares for critical tasks.
-2. **Golden Core safe mode.** If even the critical telemetry task cannot be
-   restored, the system runs a tiny, protected emergency program called the
-   **Golden Core**. It keeps sending minimal health reports and can receive
-   small repair instructions from the ground, using very little bandwidth.
+1. Shed optional tasks first. Their blocks can be reclaimed only after the shed decision is
+   durably committed to the FRAM journal.
+2. Continue verified relocation while a healthy spare and verified backup exist.
+3. If critical data has no verified replacement, mark the task TASK_FAILED_CLOSED and the
+   controller SYS_FAIL_CLOSED. The task stops serving data while telemetry remains available
+   for diagnosis.
+
+The MCU Golden Core section is currently an 80-byte CRC-checked integrity anchor, not an
+executable emergency program or independent recovery bootloader. The external NOR Golden
+sector is a repairable reference cache, not application task data. Do not describe it as a
+fallback application image.
 
 ---
 
@@ -207,7 +211,7 @@ system **degrades gracefully**:
 | **1. Detect** | Recompute CRC32 of each block and compare with the stored value | Memory block + stored CRC32 |
 | **2. Isolate** | Run the 0xAA/0x55 test; if permanent, mark the block DEAD | Fault Map (3 copies) |
 | **3. Relocate** | Copy clean backup to a healthy spare, verify, then switch | Relocation Table |
-| **4. Recover** | Continue telemetry; shed optional tasks or enter Golden Core if needed | Relocation Table + Golden Core |
+| **4. Recover** | Continue telemetry; shed optional tasks or fail closed if critical data is unrecoverable | Relocation Table + FRAM journal |
 
 ---
 

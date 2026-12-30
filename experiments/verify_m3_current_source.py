@@ -68,8 +68,21 @@ def main() -> int:
         errors.append(f"campaign is incomplete: expected {expected_total} rows, found {len(rows)}")
 
     for row in rows:
-        if row["faults_applied"] != row["faults_k"]:
-            errors.append(f"fault not applied as scheduled: k={row['faults_k']} seed={row['seed']}")
+        # Baselines terminate early by design: watchdog-only stops after its
+        # first fatal event; dual-bank stops after its second copy is lost.
+        # AegisMem must accept every scheduled event for this <=16-event campaign.
+        mode = row["mode_id"]
+        expected_applied = (
+            row["faults_k"] if mode == M3.MODE_AEGISMEM
+            else min(row["faults_k"], 2) if mode == M3.MODE_DUAL_BANK
+            else min(row["faults_k"], 1)
+        )
+        if row["faults_applied"] != expected_applied:
+            errors.append(
+                f"fault application count mismatch: architecture={row['architecture']} "
+                f"k={row['faults_k']} applied={row['faults_applied']} expected={expected_applied} "
+                f"seed={row['seed']}"
+            )
             break
         if row["silent_corruption"]:
             errors.append(f"silent corruption observed: k={row['faults_k']} seed={row['seed']}")

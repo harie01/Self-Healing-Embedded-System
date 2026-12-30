@@ -16,6 +16,12 @@ hw_status_t mb85rs64v_init(mb85rs64v_t *dev, const aegis_hw_ops_t *hw, uint8_t c
     dev->cs_port = cs_port;
     dev->cs_bit = cs_bit;
     cs_high(dev);
+    uint8_t status = 0U;
+    hw_status_t st = mb85rs64v_read_status(dev, &status);
+    if (st != HW_OK) return st;
+    if ((status & MB85RS64V_SR_BP_MASK) != 0U) {
+        return HW_ERR_UNSUPPORTED; /* fail closed if any FRAM array region is protected */
+    }
     return HW_OK;
 }
 
@@ -39,6 +45,17 @@ hw_status_t mb85rs64v_read_id(mb85rs64v_t *dev, uint8_t out_id[4]) {
     return HW_OK;
 }
 
+hw_status_t mb85rs64v_read_status(mb85rs64v_t *dev, uint8_t *out_status) {
+    uint8_t tx[2] = { MB85RS64V_CMD_RDSR, 0U };
+    uint8_t rx[2] = { 0U, 0U };
+    if (dev == NULL || out_status == NULL) return HW_ERR_INVALID;
+    cs_low(dev);
+    hw_status_t st = dev->hw->spi_transfer(dev->hw->ctx, tx, rx, sizeof(tx));
+    cs_high(dev);
+    if (st == HW_OK) *out_status = rx[1];
+    return st;
+}
+
 bool mb85rs64v_is_supported_id(const uint8_t id[4]) {
     if (!id || id[0] != MB85RS64V_ID_BYTE0 || id[1] != MB85RS64V_ID_BYTE1) {
         return false;
@@ -56,7 +73,11 @@ hw_status_t mb85rs64v_write_enable(mb85rs64v_t *dev) {
     cs_low(dev);
     st = dev->hw->spi_transfer(dev->hw->ctx, &cmd, NULL, 1U);
     cs_high(dev);
-    return st;
+    if (st != HW_OK) return st;
+    uint8_t status = 0U;
+    st = mb85rs64v_read_status(dev, &status);
+    if (st != HW_OK) return st;
+    return ((status & MB85RS64V_SR_WEL_MASK) != 0U) ? HW_OK : HW_ERR_BUS;
 }
 
 hw_status_t mb85rs64v_read(mb85rs64v_t *dev, uint16_t addr, uint8_t *out_buf, size_t len) {
@@ -104,5 +125,9 @@ hw_status_t mb85rs64v_write(mb85rs64v_t *dev, uint16_t addr, const uint8_t *data
         st = dev->hw->spi_transfer(dev->hw->ctx, data, NULL, len);
     }
     cs_high(dev);
-    return st;
+    uint8_t disable_cmd = MB85RS64V_CMD_WRDI;
+    cs_low(dev);
+    hw_status_t disable_st = dev->hw->spi_transfer(dev->hw->ctx, &disable_cmd, NULL, 1U);
+    cs_high(dev);
+    return (st != HW_OK) ? st : disable_st;
 }

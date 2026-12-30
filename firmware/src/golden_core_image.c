@@ -51,9 +51,12 @@ uint32_t aegis_golden_core_compute_crc(void) {
 }
 
 bool aegis_golden_core_header_valid(void) {
-    return (g_aegis_golden_core.magic == GOLDEN_CORE_MAGIC &&
-            g_aegis_golden_core.version == GOLDEN_CORE_VERSION &&
-            g_aegis_golden_core.payload_len == GOLDEN_CORE_PAYLOAD_LEN);
+    /* The header is a flash-resident trust anchor. Volatile loads prevent the
+     * compiler from constant-folding this check to true and deleting the guard. */
+    const volatile aegis_golden_core_img_t *image = &g_aegis_golden_core;
+    return (image->magic == GOLDEN_CORE_MAGIC &&
+            image->version == GOLDEN_CORE_VERSION &&
+            image->payload_len == GOLDEN_CORE_PAYLOAD_LEN);
 }
 
 bool aegis_golden_core_verify_crc(void) {

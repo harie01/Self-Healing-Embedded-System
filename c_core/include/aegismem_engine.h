@@ -8,6 +8,7 @@
 #endif
 
 #define AEGIS_FAULT_LEDGER_CAPACITY 8U
+#define AEGIS_RECORD_BYTES (AEGIS_BLOCK_WORDS * 8U)
 enum { AEGIS_EVIDENCE_ECC_CORRECTED=0x01U, AEGIS_EVIDENCE_BLOCK_CRC_MATCH=0x02U, AEGIS_EVIDENCE_TASK_CRC_MATCH=0x04U, AEGIS_EVIDENCE_BACKUP_VERIFIED=0x08U, AEGIS_EVIDENCE_REPLACEMENT_READBACK=0x10U, AEGIS_EVIDENCE_PERSISTED_SUSPECT=0x20U };
 typedef enum { AEGIS_CONFIDENCE_OBSERVED=1U, AEGIS_CONFIDENCE_CORROBORATED=2U } aegis_fault_confidence_t;
 typedef enum {
@@ -31,6 +32,7 @@ typedef struct {
     uint8_t             last_fault_block;
     uint8_t             last_fault_type;
     uint16_t            telemetry_seq;
+    uint8_t             background_scrub_cursor;
     uint32_t            golden_ref_crc;
 #ifndef AEGIS_TARGET_NO_SIM
     aegis_fault_event_t fault_ledger[AEGIS_FAULT_LEDGER_CAPACITY];
@@ -53,6 +55,11 @@ aegis_err_t aegis_engine_cold_boot_storage(aegis_engine_t *eng, aegis_engine_mod
 aegis_err_t aegis_engine_factory_init_storage(aegis_engine_t *eng, aegis_engine_mode_t mode,
                                               const aegis_storage_t *storage);
 aegis_err_t aegis_engine_boot_recover(aegis_engine_t *eng);
+/* Fixed-size application record API. Writes use a verified spare-backed two-copy commit. */
+aegis_err_t aegis_engine_read_record(aegis_engine_t *eng, uint8_t task_id,
+                                     uint8_t out_record[AEGIS_RECORD_BYTES]);
+aegis_err_t aegis_engine_write_record(aegis_engine_t *eng, uint8_t task_id,
+                                      const uint8_t record[AEGIS_RECORD_BYTES]);
 uint32_t aegis_engine_default_golden_crc(void);
 aegis_err_t aegis_engine_check_invariants(const aegis_engine_t *eng);
 const aegis_fault_event_t *aegis_engine_fault_event_get(const aegis_engine_t *eng, uint8_t newest_index);

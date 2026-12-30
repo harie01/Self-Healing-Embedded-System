@@ -132,6 +132,28 @@ int aegis_ffi_verify_task_block(uint8_t task_id, uint8_t block_id) {
     return 1;
 }
 
+
+/* Verify the application-visible record through the real ECC/CRC read path.
+ * This is the correct integrity oracle for AegisMem when a raw stored bit is
+ * correctable. Baseline comparisons continue to use the raw verifier above. */
+int aegis_ffi_verify_task_data(uint8_t task_id) {
+    uint8_t record[AEGIS_RECORD_BYTES];
+    if (task_id >= AEGIS_MAX_TASKS ||
+        aegis_engine_read_record(&g_engine, task_id, record) != AEGIS_OK) {
+        return 0;
+    }
+    for (uint8_t word = 0U; word < AEGIS_BLOCK_WORDS; ++word) {
+        uint64_t reference = g_engine.task_ref_images[task_id][word];
+        for (uint8_t byte = 0U; byte < 8U; ++byte) {
+            uint8_t expected = (uint8_t)(reference >> (8U * byte));
+            if (record[(size_t)word * 8U + byte] != expected) {
+                return 0;
+            }
+        }
+    }
+    return 1;
+}
+
 uint64_t aegis_ffi_get_task_reference_word(uint8_t task_id, uint8_t word_idx) {
     if (task_id >= AEGIS_MAX_TASKS || word_idx >= AEGIS_BLOCK_WORDS) {
         return 0ULL;

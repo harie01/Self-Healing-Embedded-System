@@ -46,7 +46,7 @@ These are CAD rule checks, not proof of physical mating, assembly quality or ele
 
 ## BOM / driver naming reconciliation
 
-The Rev B2-I procurement BOM remains authoritative at `hardware/kicad/aegismem-nucleo-carrier-rev-b2i/bom.csv` and selects Winbond `W25Q16RVCNJM`. The generic `hardware/bom.csv` is explicitly marked as a legacy Rev A estimate and points to the Rev B2-I BOM. The legacy driver filename and API remain `w25q16jv.*` for source compatibility, but the header now describes a W25Q16JV-compatible command driver and records the Rev B2-I RV-family selection / expected EF 40 15 JEDEC identity. Actual received part markings and supplier traceability are not verified.
+The Rev B2-I procurement BOM remains authoritative at `hardware/kicad/aegismem-nucleo-carrier-rev-b2i/bom.csv` and selects Winbond `W25Q16RVCNJM`. The generic `hardware/bom.csv` is explicitly marked as a legacy Rev A estimate and points to the Rev B2-I BOM. The legacy driver filename and API remain `w25q16jv.*` for source compatibility, but the header now describes a W25Q16JV-compatible command driver and records the Rev B2-I RV-M-family selection / expected EF 70 15 JEDEC identity. Actual received part markings and supplier traceability are not verified.
 
 ## Remaining non-software gates
 
@@ -55,7 +55,7 @@ The Rev B2-I procurement BOM remains authoritative at `hardware/kicad/aegismem-n
 | Physical assembly and inspection | Pending | No fabricated board, components or physical inspection equipment |
 | Physical hardware-in-the-loop | Pending | No actual NUCLEO-L432KC and carrier attached |
 | Runtime stack high-water measurement | Pending | Requires running instrumented firmware on the real MCU under worst-case workload |
-| Mechanical mating / SB16-SB18 inspection | Pending | Requires the exact NUCLEO revision in hand |
+| Mechanical mating / SB15 LED-load inspection | Pending | Requires the exact NUCLEO revision in hand; PB3/PB4/PB5 SPI routing is now DRC-verified |
 | Electrical validation | Pending | Requires real board, controlled supply and measurement equipment |
 
 ## Repository preservation

@@ -105,6 +105,10 @@ def load_lib():
     lib.aegis_ffi_is_telemetry_alive.restype = ctypes.c_int
     lib.aegis_ffi_get_task_active_block.argtypes = [ctypes.c_uint8]
     lib.aegis_ffi_get_task_active_block.restype = ctypes.c_uint8
+    lib.aegis_ffi_get_task_mode.argtypes = [ctypes.c_uint8]
+    lib.aegis_ffi_get_task_mode.restype = ctypes.c_uint8
+    lib.aegis_ffi_verify_task_block.argtypes = [ctypes.c_uint8, ctypes.c_uint8]
+    lib.aegis_ffi_verify_task_block.restype = ctypes.c_int
     lib.aegis_ffi_get_metrics.argtypes = [ctypes.POINTER(AegisMetrics)]
     lib.aegis_ffi_get_metrics.restype = None
     lib.aegis_ffi_get_sizeof_engine.argtypes = []
@@ -273,10 +277,34 @@ def run_exp3_and_4_power_and_tmr(lib, seed=20260402):
         lib.aegis_ffi_inject_stuck(1, 0, 0xFF, 0)
         lib.aegis_ffi_arm_power_cut(cut_op)
         lib.aegis_ffi_tick()
-        rc = lib.aegis_ffi_cold_boot()
-        lib.aegis_ffi_tick()
+        boot_rc = lib.aegis_ffi_cold_boot()
+        # -12 is RECOVERY_PENDING: the journal contains a durable transaction
+        # and the next health cycle is required to finish it. It is not a brick.
+        # Drive the transaction to a terminal state before scoring the trial.
+        terminal_rc = boot_rc
+        for _ in range(8):
+            if terminal_rc == 0:
+                break
+            if terminal_rc != -12:
+                break
+            terminal_rc = lib.aegis_ffi_tick()
+
         m = get_metrics(lib)
-        if rc == 0 and m.brick_events == 0 and lib.aegis_ffi_is_telemetry_alive():
+        sys_state = lib.aegis_ffi_get_sys_state()
+        telemetry_alive = bool(lib.aegis_ffi_is_telemetry_alive())
+        tasks_verified = True
+        for task_id in range(4):
+            if lib.aegis_ffi_get_task_mode(task_id) == 2:  # TASK_SHED
+                continue
+            active = lib.aegis_ffi_get_task_active_block(task_id)
+            if active == 0xFF or not lib.aegis_ffi_verify_task_block(task_id, active):
+                tasks_verified = False
+                break
+        # Survival requires completed recovery, no crash/fail-closed state,
+        # live telemetry, and valid data for every non-shed task.
+        if (boot_rc in (0, -12) and terminal_rc == 0 and
+                sys_state not in (5, 6, 7) and telemetry_alive and
+                tasks_verified and m.brick_events == 0):
             power_survived += 1
         else:
             power_bricks += 1
@@ -284,6 +312,8 @@ def run_exp3_and_4_power_and_tmr(lib, seed=20260402):
     rows.append({
         "stress_test": "Power-Loss Torn Write (ops 1..15)",
         "trials": power_trials,
+        "survived_trials": power_survived,
+        "brick_trials": power_bricks,
         "integrity_retained_pct": round(100.0 * power_survived / power_trials, 2),
         "brick_rate_pct": round(100.0 * power_bricks / power_trials, 2),
         "mean_blocks_isolated": None,
@@ -322,12 +352,14 @@ def run_exp3_and_4_power_and_tmr(lib, seed=20260402):
             lib.aegis_ffi_inject_transient(blk, 0, 1, 0)
             lib.aegis_ffi_tick()
         m = get_metrics(lib)
-        if lib.aegis_ffi_is_telemetry_alive() and m.permanent_blocks_isolated >= 1:
+        if (lib.aegis_ffi_is_telemetry_alive() and m.transient_repairs >= 1 and m.permanent_blocks_isolated == 0):
             wear_survived += 1
             wear_isolated += m.permanent_blocks_isolated
     rows.append({
-        "stress_test": "NOR Wear-Out Stress (8-cycle limit)",
+        "stress_test": "Repeated transient-correction threshold (12 injected events; not a physical wear-out test)",
         "trials": wear_trials,
+        "survived_trials": wear_survived,
+        "brick_trials": wear_trials - wear_survived,
         "integrity_retained_pct": round(100.0 * wear_survived / wear_trials, 2),
         "brick_rate_pct": round(100.0 * (wear_trials - wear_survived) / wear_trials, 2),
         "mean_blocks_isolated": round(wear_isolated / wear_trials, 2),

@@ -16,6 +16,10 @@
 static uint32_t s_sysclk_hz = 4000000U;
 static uint32_t s_reset_cause = 0U;
 
+#if defined(__arm__) || defined(__thumb__)
+static bool s_adc_ready = false;
+#endif
+
 uint32_t stm32l432_get_sysclk_hz(void) {
     return s_sysclk_hz;
 }
@@ -35,6 +39,22 @@ uint32_t stm32l432_get_reset_cause(void) {
 #define RCC_APB1ENR1    (*(volatile uint32_t *)(RCC_BASE + 0x58UL))
 #define RCC_APB2ENR     (*(volatile uint32_t *)(RCC_BASE + 0x60UL))
 #define RCC_CSR         (*(volatile uint32_t *)(RCC_BASE + 0x94UL))
+
+#define IWDG_BASE       0x40003000UL
+#define IWDG_KR         (*(volatile uint32_t *)(IWDG_BASE + 0x00UL))
+#define IWDG_PR         (*(volatile uint32_t *)(IWDG_BASE + 0x04UL))
+#define IWDG_RLR        (*(volatile uint32_t *)(IWDG_BASE + 0x08UL))
+#define IWDG_SR         (*(volatile uint32_t *)(IWDG_BASE + 0x0CUL))
+
+#define ADC1_BASE       0x50040000UL
+#define ADC_ISR         (*(volatile uint32_t *)(ADC1_BASE + 0x00UL))
+#define ADC_CR          (*(volatile uint32_t *)(ADC1_BASE + 0x08UL))
+#define ADC_CFGR        (*(volatile uint32_t *)(ADC1_BASE + 0x0CUL))
+#define ADC_SMPR1       (*(volatile uint32_t *)(ADC1_BASE + 0x14UL))
+#define ADC_SMPR2       (*(volatile uint32_t *)(ADC1_BASE + 0x18UL))
+#define ADC_SQR1        (*(volatile uint32_t *)(ADC1_BASE + 0x30UL))
+#define ADC_DR          (*(volatile uint32_t *)(ADC1_BASE + 0x40UL))
+#define ADC_CCR         (*(volatile uint32_t *)(ADC1_BASE + 0x308UL))
 
 #define GPIOA_BASE      0x48000000UL
 #define GPIOB_BASE      0x48000400UL
@@ -66,9 +86,11 @@ uint32_t stm32l432_get_reset_cause(void) {
 #define SPI_BYTE_TIMEOUT_MS  10U
 
 static volatile uint32_t s_tick_ms = 0U;
+static volatile uint64_t s_tick_ms64 = 0ULL;
 
 void SysTick_Handler(void) {
     s_tick_ms++;
+    s_tick_ms64++;
 }
 
 static uint32_t port_base(uint8_t port) {
@@ -80,10 +102,34 @@ static uint32_t hw_get_tick_ms(void *ctx) {
     return s_tick_ms;
 }
 
+static uint64_t hw_get_time_us(void *ctx) {
+    uint32_t primask;
+    uint32_t current;
+    uint32_t reload;
+    uint64_t elapsed_ms;
+    (void)ctx;
+
+    /* Snapshot the epoch and SysTick phase atomically; preserve prior PRIMASK. */
+    __asm volatile("mrs %0, primask" : "=r"(primask) :: "memory");
+    __asm volatile("cpsid i" ::: "memory");
+    elapsed_ms = s_tick_ms64;
+    current = SYST_CVR;
+    reload = SYST_RVR;
+    if ((primask & 1U) == 0U) {
+        __asm volatile("cpsie i" ::: "memory");
+    }
+
+    if (reload == 0U || current > reload) return elapsed_ms * 1000ULL;
+    uint32_t sub_ms_us = ((reload - current) * 1000UL) / (reload + 1UL);
+    if (sub_ms_us > 999U) sub_ms_us = 999U;
+    return (elapsed_ms * 1000ULL) + (uint64_t)sub_ms_us;
+}
+
 static void hw_delay_ms(void *ctx, uint32_t ms) {
     uint32_t start = hw_get_tick_ms(ctx);
     while ((hw_get_tick_ms(ctx) - start) < ms) {
-        /* bounded wait on SysTick */
+        /* SysTick wakes WFI every 1 ms; avoid burning cycles in delay paths. */
+        __asm volatile("wfi" ::: "memory");
     }
 }
 
@@ -110,6 +156,40 @@ static void hw_gpio_set_output(void *ctx, uint8_t port, uint8_t pin_bit, bool is
     if (is_output) {
         GPIO_MODER(base) |= (1UL << shift);
     }
+}
+
+static hw_status_t hw_iwdg_init(void *ctx, uint32_t timeout_ms) {
+    uint32_t start = hw_get_tick_ms(ctx);
+    uint32_t reload;
+    if (timeout_ms < 100U || timeout_ms > 32000U) return HW_ERR_INVALID;
+
+    /* STM32L432 LSI is 29.5-34 kHz; IWDG uses LSI independently of SYSCLK.
+     * PR=6 selects /256. At 400 ms nominal, RLR=49 gives ~376-434 ms. */
+    RCC_CSR |= 1UL; /* LSION */
+    while ((RCC_CSR & (1UL << 1)) == 0UL) {
+        if ((hw_get_tick_ms(ctx) - start) >= 100U) return HW_ERR_TIMEOUT;
+    }
+
+    reload = ((timeout_ms * 32UL) + 255UL) / 256UL;
+    if (reload == 0UL) reload = 1UL;
+    if (reload > 4096UL) reload = 4096UL;
+    reload -= 1UL;
+
+    IWDG_KR = 0x5555UL;
+    IWDG_PR = 6UL;
+    IWDG_RLR = reload;
+    start = hw_get_tick_ms(ctx);
+    while ((IWDG_SR & 3UL) != 0UL) {
+        if ((hw_get_tick_ms(ctx) - start) >= 100U) return HW_ERR_TIMEOUT;
+    }
+    IWDG_KR = 0xAAAAUL;
+    IWDG_KR = 0xCCCCUL;
+    return HW_OK;
+}
+
+static void hw_iwdg_refresh(void *ctx) {
+    (void)ctx;
+    IWDG_KR = 0xAAAAUL;
 }
 
 static hw_status_t hw_spi_transfer(void *ctx, const uint8_t *tx, uint8_t *rx, size_t len) {
@@ -175,10 +255,65 @@ static int hw_uart_read_byte(void *ctx, uint8_t *out_byte) {
     return 0;
 }
 
-static hw_status_t hw_adc_unimpl(void *ctx, uint16_t *out_raw) {
-    (void)ctx;
-    (void)out_raw;
-    return HW_ERR_UNSUPPORTED;
+static __attribute__((noinline, noclone)) hw_status_t hw_adc_init(void *ctx) {
+    uint32_t start;
+    if (s_adc_ready) return HW_OK;
+
+    RCC_AHB2ENR |= (1UL << 13); /* ADCEN */
+    (void)RCC_AHB2ENR;
+
+    /* Enable the ADC regulator, then perform single-ended calibration. */
+    ADC_CR &= ~1UL; /* ADEN=0 */
+    ADC_CR = (ADC_CR & ~(3UL << 28)) | (1UL << 28); /* ADVREGEN=01 */
+    hw_delay_ms(ctx, 1U); /* comfortably exceeds tADCVREG_STUP */
+
+    ADC_CR |= (1UL << 31); /* ADCAL, single-ended (ADCALDIF=0) */
+    start = hw_get_tick_ms(ctx);
+    while ((ADC_CR & (1UL << 31)) != 0UL) {
+        if ((hw_get_tick_ms(ctx) - start) >= 20U) return HW_ERR_TIMEOUT;
+    }
+
+    /* HCLK/1 is valid because AHB prescaler is 1. Enable VREFINT and TS. */
+    ADC_CCR = (ADC_CCR & ~(3UL << 16)) |
+              (1UL << 16) | (1UL << 22) | (1UL << 23);
+    ADC_SMPR1 = (ADC_SMPR1 & ~7UL) | 7UL; /* channel 0 VREFINT: 640.5 cycles */
+    ADC_SMPR2 = (ADC_SMPR2 & ~(7UL << 21)) | (7UL << 21); /* channel 17 TS */
+    ADC_CFGR = 0UL; /* 12-bit, right aligned, single conversion */
+
+    ADC_CR |= 1UL; /* ADEN */
+    start = hw_get_tick_ms(ctx);
+    while ((ADC_ISR & 1UL) == 0UL) { /* ADRDY */
+        if ((hw_get_tick_ms(ctx) - start) >= 20U) return HW_ERR_TIMEOUT;
+    }
+    hw_delay_ms(ctx, 1U); /* internal sources settle */
+    s_adc_ready = true;
+    return HW_OK;
+}
+
+static __attribute__((noinline, noclone)) hw_status_t hw_adc_read_channel(void *ctx, uint8_t channel, uint16_t *out_raw) {
+    uint32_t start;
+    hw_status_t status;
+    if (out_raw == NULL || (channel != 0U && channel != 17U)) return HW_ERR_INVALID;
+    status = hw_adc_init(ctx);
+    if (status != HW_OK) return status;
+
+    ADC_SQR1 = ((uint32_t)channel << 6); /* one regular conversion, SQ1=channel */
+    ADC_ISR = (1UL << 2) | (1UL << 4); /* clear stale EOC/OVR */
+    ADC_CR |= (1UL << 2); /* ADSTART */
+    start = hw_get_tick_ms(ctx);
+    while ((ADC_ISR & (1UL << 2)) == 0UL) { /* EOC */
+        if ((hw_get_tick_ms(ctx) - start) >= 20U) return HW_ERR_TIMEOUT;
+    }
+    *out_raw = (uint16_t)(ADC_DR & 0x0FFFUL);
+    return HW_OK;
+}
+
+static hw_status_t hw_adc_read_vrefint(void *ctx, uint16_t *out_raw) {
+    return hw_adc_read_channel(ctx, 0U, out_raw); /* ADC1_INP0 */
+}
+
+static hw_status_t hw_adc_read_temp(void *ctx, uint16_t *out_raw) {
+    return hw_adc_read_channel(ctx, 17U, out_raw); /* internal temperature sensor */
 }
 
 static hw_status_t hw_shunt_unsupported(void *ctx, int32_t *out_mv) {
@@ -220,19 +355,24 @@ hw_status_t stm32l432_board_init(aegis_hw_ops_t *ops) {
 
     /* PA0/PA1/PA4 outputs; PA5/PA6/PA7 AF5 SPI1. UART pins are board-profile specific. */
 #if defined(AEGIS_BOARD_NUCLEO_L432KC)
-    /* Nucleo VCP: PA2 AF7 USART2_TX, PA15 AF3 USART2_RX (SB2/SB3 must be ON). */
+    /* Nucleo VCP: PA2 AF7 USART2_TX, PA15 AF3 USART2_RX (SB2/SB3 must be ON).
+     * PA5/PA6/PA7 remain inputs; SPI1 is routed through PB3/PB4/PB5. */
     GPIO_MODER(GPIOA_BASE) &= ~((3UL << 0) | (3UL << 2) | (3UL << 8) |
                                 (3UL << 10) | (3UL << 12) | (3UL << 14) |
                                 (3UL << 4) | (3UL << 30));
     GPIO_MODER(GPIOA_BASE) |=  (1UL << 0) | (1UL << 2) | (1UL << 8) |
-                               (2UL << 10) | (2UL << 12) | (2UL << 14) |
                                (2UL << 4) | (2UL << 30);
-    /* 2 MHz SPI1 only needs low GPIO speed; slower edges reduce ringing/EMI on the shared memory bus. */
-    GPIO_OSPEEDR(GPIOA_BASE) &= ~((3UL << 10) | (3UL << 12) | (3UL << 14));
     GPIO_AFRL(GPIOA_BASE) &= ~((0xFUL << 20) | (0xFUL << 24) | (0xFUL << 28) | (0xFUL << 8));
-    GPIO_AFRL(GPIOA_BASE) |=  (5UL << 20) | (5UL << 24) | (5UL << 28) | (7UL << 8);
+    GPIO_AFRL(GPIOA_BASE) |=  (7UL << 8);
     GPIO_AFRH(GPIOA_BASE) &= ~(0xFUL << 28);
     GPIO_AFRH(GPIOA_BASE) |=  (3UL << 28);
+
+    /* PB3=SCK, PB4=MISO, PB5=MOSI (AF5); PB3 shares LD3 via SB15. */
+    GPIO_MODER(GPIOB_BASE) &= ~((3UL << 6) | (3UL << 8) | (3UL << 10));
+    GPIO_MODER(GPIOB_BASE) |=  ((2UL << 6) | (2UL << 8) | (2UL << 10));
+    GPIO_OSPEEDR(GPIOB_BASE) &= ~((3UL << 6) | (3UL << 8) | (3UL << 10));
+    GPIO_AFRL(GPIOB_BASE) &= ~((0xFUL << 12) | (0xFUL << 16) | (0xFUL << 20));
+    GPIO_AFRL(GPIOB_BASE) |=  ((5UL << 12) | (5UL << 16) | (5UL << 20));
 #else
     /* Rev A: PA9/PA10 AF7 USART1 on the dedicated J2 UART header. */
     GPIO_MODER(GPIOA_BASE) &= ~((3UL << 0) | (3UL << 2) | (3UL << 8) |
@@ -264,6 +404,7 @@ hw_status_t stm32l432_board_init(aegis_hw_ops_t *ops) {
 
     ops->ctx = NULL;
     ops->get_tick_ms = hw_get_tick_ms;
+    ops->get_time_us = hw_get_time_us;
     ops->delay_ms = hw_delay_ms;
     ops->gpio_write = hw_gpio_write;
     ops->gpio_read = hw_gpio_read;
@@ -271,11 +412,11 @@ hw_status_t stm32l432_board_init(aegis_hw_ops_t *ops) {
     ops->spi_transfer = hw_spi_transfer;
     ops->uart_write = hw_uart_write;
     ops->uart_read_byte = hw_uart_read_byte;
-    ops->adc_read_temp_raw = hw_adc_unimpl;
-    ops->adc_read_vrefint_raw = hw_adc_unimpl;
+    ops->adc_read_temp_raw = hw_adc_read_temp;
+    ops->adc_read_vrefint_raw = hw_adc_read_vrefint;
     ops->adc_read_shunt_mv = hw_shunt_unsupported;
-    ops->iwdg_init = NULL;
-    ops->iwdg_refresh = NULL;
+    ops->iwdg_init = hw_iwdg_init;
+    ops->iwdg_refresh = hw_iwdg_refresh;
     return HW_OK;
 }
 

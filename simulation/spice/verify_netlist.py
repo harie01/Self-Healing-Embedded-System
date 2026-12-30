@@ -104,9 +104,10 @@ def main() -> int:
 
     fw = FW_SOURCE.read_text(encoding="utf-8-sig")
     pins = BOARD_PINS.read_text(encoding="utf-8-sig")
-    low_speed = "GPIO_OSPEEDR(GPIOA_BASE) &= ~((3UL << 10) | (3UL << 12) | (3UL << 14));"
-    if fw.count(low_speed) != 2:
-        raise SystemExit("SPI1 PA5/PA6/PA7 must be explicitly configured to low GPIO speed in both board profiles")
+    nucleo_low_speed = "GPIO_OSPEEDR(GPIOB_BASE) &= ~((3UL << 6) | (3UL << 8) | (3UL << 10));"
+    rev_a_low_speed = "GPIO_OSPEEDR(GPIOA_BASE) &= ~((3UL << 10) | (3UL << 12) | (3UL << 14));"
+    if fw.count(nucleo_low_speed) != 1 or fw.count(rev_a_low_speed) != 1:
+        raise SystemExit("SPI1 must use low GPIO speed on PB3/PB4/PB5 for NUCLEO and PA5/PA6/PA7 for legacy Rev A")
     if "BOARD_SPI1_SCK_HZ              2000000U" not in pins:
         raise SystemExit("expected the validated 2 MHz SPI1 clock profile")
 

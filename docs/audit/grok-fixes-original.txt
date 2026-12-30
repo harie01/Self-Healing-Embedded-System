@@ -1,0 +1,680 @@
+Don't order the PCB yet, and don't expect the current firmware to run on the real board. The recovery logic works in simulation, but I found 47 issues, and 6 of them are blockers. My earlier 6/10 for feasibility was too generous.
+
+All six sections you asked for are here: [AegisMem challenge branch: engineering audit](https://cursor.com/canvas/store-46a2d6fc-4e19-4d49-accc-a32c77919af4/bebc32cc-ad93-438d-9be1-e30ac544d708)
+
+The six blockers
+
+The firmware would reject the flash chip on your parts list because it expects a different chip ID.
+The firmware never turns on the processor's floating-point unit, and startup crashed in emulation.
+Error checking looks too slow at 4 MHz, so the watchdog would probably reset even a healthy board. I calculated this; it hasn't been measured on hardware.
+The watchdog is only fed every second loop because of a signalling bug.
+The sockets for the NUCLEO board are mirrored for the way your 3D design mounts it.
+First-time setup can fail permanently if the FRAM chip starts out all zeros or power is cut early on.
+Requirements: 2 of 10 are met and 8 are partly met.
+
+Do the tests prove the claims? Only partly. Of 21 claims, 3 are proven and 5 are contradicted by the evidence. I also broke the code on purpose in 25 ways, and your tests caught 18. On the plus side, it recovered in all 38 of my power-cut tests.
+Here's the full audit as a .md file, with all 47 issues, the requirement gaps and the roadmap. Each issue has its own heading, so you can search for an ID like P0-1 and see the files, evidence and fix together.
+
+The survival and timing charts are now tables. The NUCLEO socket diagram is the one thing not in the file, but there's a link to it in the online report.
+
+In PyCharm, open the file and switch to the preview view to see the tables properly. I haven't added it to your GitHub repo.
+# AegisMem challenge branch: engineering audit
+
+An independent check of the AegisMem self-healing memory project against the Design Hacks 2026 EC-02 brief, with the defects found and the order in which to fix them.
+
+## Contents
+
+- [Verdict](#verdict)
+- [What was audited](#what-was-audited)
+- [Issues](#issues)
+- [Why the P0 and P1 fixes matter](#why-the-p0-and-p1-fixes-matter)
+- [How good the tests are](#how-good-the-tests-are)
+- [Claims versus evidence](#claims-versus-evidence)
+- [Hackathon requirements](#hackathon-requirements)
+- [Improvements](#improvements)
+- [Compatibility](#compatibility)
+- [Further verification](#further-verification)
+- [Roadmap](#roadmap)
+- [Changes from the earlier review](#changes-from-the-earlier-review)
+- [Sources](#sources)
+
+## Verdict
+
+> **Promising design, not ready for hardware.** The recovery logic works in simulation, but the firmware as built should not run on the chosen hardware, and the PCB should not be fabricated yet. For Round 1, which judges reasoning rather than a finished prototype, the project is usable once the claims are trimmed and the idea is made more distinctive.
+
+AegisMem keeps four small data records in external flash memory. When one is damaged, it copies a backup to a spare block and records the move in a journal, a log kept in FRAM (a fast, durable memory chip). A watchdog is a timer chip that resets the processor if the firmware stops signalling.
+
+| P0 blockers | P1 serious | P2 moderate | P3 minor |
+|---|---|---|---|
+| 6 | 12 | 17 | 12 |
+
+- **P0-1: The firmware expects the wrong NOR flash ID, so it rejects the chip on its own parts list.** (Verified)
+- **P0-2: The floating-point unit (FPU) is never switched on, so the first FPU instruction crashes boot.** (Verified)
+- **P0-3: Error-correction maths is so slow at 4 MHz that the watchdog should reset even a healthy node.** (Inferred)
+- **P0-4: The watchdog is fed only every second loop.** (Verified)
+- **P0-5: The NUCLEO socket rows are mirrored for the way the CAD mounts them.** (Verified)
+- **P0-6: Factory provisioning can fail permanently, with no way to recover.** (Verified)
+
+What is good: the code has no heap allocation, the journal design is careful, my independent power-cut sweep found no failures, and most current documents are honest that nothing has been tested on hardware.
+
+## What was audited
+
+- **Repository:** harie01/Self-Healing-Embedded-System, branch challenge
+- **Commit:** 89eaffa4f03b60bc89e4bfd78e3d61a33a725018112351a1d27073992c94b03f
+- **Committed:** 29 Dec 2026, 7:31 PM IST. Unchanged since the earlier review.
+- **CI on this commit:** Runs 52536641156 and 52536641044 succeeded
+- **Method:** All work ran in a disposable copy. The repository was not modified.
+- **Labels:** Verified: observed by running or reading the code or datasheet. Inferred: reasoned from evidence but not observed on hardware. Recommendation: a suggested change.
+
+| Check I ran | Tool | Result |
+|---|---|---|
+| C core tests, with and without sanitizers | GCC 14.2 | 41/41 each; 87.08% line coverage |
+| Python tests | Python 3.13 | 76 run, 1 skipped |
+| Combined runner | scripts/run_all_tests.py | 12 passed, 1 skipped |
+| Virtual SPI board | GCC | 29/29 |
+| M2 and M3 campaigns | Repo harnesses | 1,800 and 4,800 trials; verifiers pass |
+| Fault campaign | run_fault_campaign.py | 4,940 cases pass |
+| Firmware build, runtime and factory | arm-none-eabi-gcc 14.2.1 | 15,760 B and 15,652 B flash; 164 B RAM |
+| Static analysis | cppcheck 2.17 | 3 warnings, all benign |
+| Boot and instruction counting | QEMU 10.0 (Cortex-M4 model) | HardFault reproduced; timing estimated |
+| ERC and DRC with parity | KiCad 10.0.9 | 0 violations |
+| Netlist, BOM, placement, Gerbers | kicad-cli | Match the release, apart from drill marks |
+| Circuit simulation | ngspice 44.2 | 17/17 |
+| Web console build | npm, Vite | Builds |
+
+### Laptop tools, judged from the repository
+
+The laptop was offline, so its installation was not inspected. The repository shows xPack Arm GCC 15.2.1 with Ninja, MSYS2 UCRT64 GCC, KiCad 10.0.6, ngspice, PowerShell export scripts, Unicorn with Capstone, a Tkinter lab GUI and a WebAssembly harness. CI uses different, unpinned versions, and several scripts are Windows-only.
+
+### Not checked
+
+- Any physical hardware. None exists according to the repository.
+- The full firmware on STM32L432 peripherals. QEMU ran the startup code and engine with RAM-backed storage. Renode was not installed.
+- A build with GCC 15.2.1, the version used on the laptop.
+- The WebAssembly harness, the Tkinter GUI, the HTML demo and the web console in a browser.
+- Archived Rev A and Rev B2-I boards, and a line-by-line read of every one of the roughly 5,500 lines of documentation.
+- clang-tidy, current part prices and stock, and the STM32 datasheet and reference manual themselves.
+
+This list of issues is not exhaustive.
+
+## Issues
+
+P0 blocks bring-up or fabrication. P1 undermines a core requirement. P2 is a real weakness. P3 is cleanup. Terms: ECC or SECDED is extra bits that fix one flipped bit and detect two. CRC is a checksum that detects damage. A probe is a small test program I wrote against the unmodified engine.
+
+### P0: blocks bring-up or fabrication (6)
+
+#### P0-1. The firmware expects the wrong NOR flash ID, so it rejects the chip on its own parts list.
+
+- **Files:** `firmware/include/w25q16rv.h:35`, `firmware/src/w25q16rv.c:32-39`, `firmware/src/main.c:60-61,74`, `firmware/src/device_profiles.c:8`, `docs/hardware/datasheet-verification.md:127`
+- **Evidence:** Firmware accepts only EF 40 15. Winbond's W25Q16RV_DTR Rev F gives EF 70 15 for the M option. The cited Rev J datasheet covers the Q option and points M parts to the DTR datasheet.
+- **Status:** Verified
+- **Fix:** Change the BOM to W25Q16RVCNJQ, or accept EF 70 15 for the JM part. Update the profile, mocks, HIL runner and docs together.
+
+#### P0-2. The floating-point unit (FPU) is never switched on, so the first FPU instruction crashes boot.
+
+- **Files:** `firmware/CMakeLists.txt:54,63`, `firmware/src/startup_stm32l432kc.c:46-60`
+- **Evidence:** Hard-float build emits FPU instructions in verify_golden_block_storage and read_verified_task_backup. In QEMU, cold boot hit a HardFault (NOCP). Enabling the FPU fixed it. check_elf.py still passed.
+- **Status:** Verified
+- **Fix:** Build with -mfloat-abi=soft, since the code uses no floating point, or enable CPACR in Reset_Handler. Add an emulator boot test to CI.
+
+#### P0-3. Error-correction maths is so slow at 4 MHz that the watchdog should reset even a healthy node.
+
+- **Files:** `c_core/src/aegismem_ecc.c:32-44,81-117`, `firmware/src/system_stm32l432.c:16`, `firmware/src/watchdog.c:50`
+- **Evidence:** QEMU counted about 13,500 instructions per ECC decode and 1.73 million per healthy tick: at least 431 ms at 4 MHz. Two loops plus delays need at least 1.36 s; the watchdog minimum is 0.9 s.
+- **Status:** Inferred
+- **Fix:** Replace the nested bit loops with XOR parity masks and a table-driven CRC. Raise the CPU clock if needed. Check one block per tick.
+
+#### P0-4. The watchdog is fed only every second loop.
+
+- **Files:** `firmware/src/watchdog.c:50`, `firmware/src/main.c:133-136`
+- **Evidence:** Each kick flips the pin once. TI says the TPS3828 timer clears only on a falling edge, so the gap is two loops: at least 500 ms before any work.
+- **Status:** Verified
+- **Fix:** Send one full pulse (high then low, each at least 100 ns) on every healthy kick.
+
+#### P0-5. The NUCLEO socket rows are mirrored for the way the CAD mounts them.
+
+- **Files:** `hardware/kicad/aegismem-nucleo-carrier-rev-b2j/aegismem-nucleo-carrier.kicad_pcb` (J1, J2), `hardware/kicad/aegismem-nucleo-carrier-rev-b2j/verify_carrier_pin_map.py`, `hardware/kicad/aegismem-nucleo-carrier-rev-b2j/verify_step_assembly.py:82`
+- **Evidence:** Sockets sit on F.Cu with pin 1 on the left and CN3 above CN4. A face-up NUCLEO rotated the same way has CN4 above CN3 (UM1956 Fig. 3). The checker compares only net names.
+- **Status:** Verified
+- **Fix:** Decide which side the NUCLEO mounts on. For a face-up NUCLEO on top of the carrier, swap the rows. Add a geometry check and a 1:1 paper fit test.
+
+#### P0-6. Factory provisioning can fail permanently, with no way to recover.
+
+- **Files:** `c_core/src/aegismem_journal.c:271-277,497-517`, `firmware/src/aegismem_phys_hal.c:205`, `firmware/src/main.c:80-81`
+- **Evidence:** Probe: FRAM filled with 0x00, or a power cut during the first two journal writes, makes every later provisioning attempt fail with -7. Both mocks start FRAM at 0xFF.
+- **Status:** Verified
+- **Fix:** In the factory image only, wipe all six journal slots to 0xFF before provisioning.
+
+### P1: undermines a core requirement (12)
+
+#### P1-1. A fixable one-bit error crashes a critical task if its backup is damaged.
+
+- **Files:** `c_core/src/aegismem_engine.c:922-930,576-578,556-559`
+- **Evidence:** Probe: one flipped bit in block 1 plus a damaged block 5 gives SYS_CRASHED, and every reboot fails again. The optional task is shed the same way.
+- **Status:** Verified
+- **Fix:** When the corrected active data matches the expected CRC, use it as the recovery source.
+
+#### P1-2. Every temporary one-bit glitch permanently uses up a spare block.
+
+- **Files:** `c_core/src/aegismem_engine.c:952-966,328,1070`
+- **Evidence:** Probe: ten single-bit glitches on task 0 exhausted all spares, shed two tasks and reached fail-closed. README.md:157 confirms this is intended.
+- **Status:** Verified
+- **Fix:** Count glitches per block. Rewrite in place or keep serving corrected data, and retire a block only after repeated failures.
+
+#### P1-3. One failed read marks a healthy block dead forever.
+
+- **Files:** `c_core/src/aegismem_engine.c:502-504,967-968,792-793,654-655`
+- **Evidence:** Probe: a single injected timeout left the block DEAD. The same path applies to candidate spares.
+- **Status:** Verified
+- **Fix:** Retry bus errors and timeouts. Mark DEAD only for repeatable data or write-verify failures.
+
+#### P1-4. Damage to the single golden block destroys all spares and stops the node.
+
+- **Files:** `c_core/src/aegismem_engine.c:102,200-202,654-655,742-746`
+- **Evidence:** Probe: with block 0 damaged, the next relocation marked every spare DEAD, shed two tasks and crashed. Any reboot then fails.
+- **Status:** Verified
+- **Fix:** Separate invariant errors from bad-spare errors. Drop the external golden dependency, or keep a second copy in MCU flash.
+
+#### P1-5. Several failures end in an endless reset loop with no telemetry.
+
+- **Files:** `firmware/src/main.c:87,97-99,110,132`, `firmware/src/health_policy.c:59-64`, `c_core/src/aegismem_engine.c:556-559,928-930`
+- **Evidence:** A failed boot or critical crash stops watchdog kicks, so the supervisor resets forever. The UART shows only ENGINE BOOT: FAIL.
+- **Status:** Verified
+- **Fix:** Enter a minimal safe mode that keeps feeding the watchdog and reports the error code. Count resets in retained memory.
+
+#### P1-6. One permanently bad FRAM slot eventually blocks all journal writes.
+
+- **Files:** `c_core/src/aegismem_journal.c:421-441,483-489`
+- **Evidence:** Probe: the first fault was handled, but a later commit and the following reboot failed with -8 although two replicas were healthy.
+- **Status:** Verified
+- **Fix:** Let commits continue on two good replicas, try the other slot, or retire the bad replica.
+
+#### P1-7. No application can read or write the protected data.
+
+- **Files:** `c_core/include/aegismem_engine.h:51-71`, `c_core/src/aegismem_engine.c:155-162,402`
+- **Evidence:** The four 'tasks' are fixed pseudo-random 256-byte patterns. The API has no read or write call, and nothing executes or uses the data.
+- **Status:** Verified
+- **Fix:** Add read and atomic write calls, and run one real task that depends on the stored data.
+
+#### P1-8. There is no way to inject a block fault on real hardware.
+
+- **Files:** `firmware/src/main.c`, `docs/hardware/physical-validation-plan-rev-b2i.md:66-70`, `docs/hardware-bring-up-guide.md:104`
+- **Evidence:** The firmware never reads UART input. Jumpers J5/J6 only disconnect a whole chip, which leads to a reset loop.
+- **Status:** Verified
+- **Fix:** Add a test-only UART command set that flips bits and emulates stuck bits in the storage layer.
+
+#### P1-9. Damaged backups and the golden block go unnoticed while running.
+
+- **Files:** `c_core/src/aegismem_engine.c:859-877,1024-1025`
+- **Evidence:** Probe: with a backup and the golden block corrupted, five ticks reported OK and NORMAL.
+- **Status:** Verified
+- **Fix:** Scrub one backup per tick in the background and rebuild a damaged backup from the good active copy.
+
+#### P1-10. Boot and provisioning run with no watchdog service.
+
+- **Files:** `firmware/src/main.c:46-106`, `firmware/src/w25q16rv.c:28-29`
+- **Evidence:** Estimated CPU time alone is at least 960 ms for provisioning and 549 ms for a healthy boot. The boot wait can add 240 ms.
+- **Status:** Inferred
+- **Fix:** Split long boot work into steps with progress-gated kicks between them.
+
+#### P1-11. The timing model badly understates recovery time.
+
+- **Files:** `c_core/src/aegismem_engine.c:509,526`, `c_core/include/aegismem_hal.h:25-26`
+- **Evidence:** The engine charges 2 µs per ECC word and 25 µs per CRC. The 40 µs and 500 µs constants are unused. Emulation gives at least 3.4 ms per word. M2 reports 42.6 ms; CPU time alone is at least 573 ms.
+- **Status:** Inferred
+- **Fix:** Calibrate the model from measured target timings and charge every ECC and CRC call.
+
+#### P1-12. The legacy experiment script is broken, and CI accepts its output.
+
+- **Files:** `experiments/run_experiments.py:279,319-325`, `.github/workflows/challenge-model.yml:89-95`
+- **Evidence:** Rerun reports 53.33% bricking and 100% wear-out failure. The committed CSV says 0% for both. The script counts the normal -12 result as bricking. CI only checks that files exist.
+- **Status:** Verified
+- **Fix:** Fix or retire the script. Make CI assert outcomes.
+
+### P2: real weakness (17)
+
+#### P2-1. One flipped bit in the stored CRC field condemns good data.
+
+- **Files:** `c_core/src/aegismem_engine.c:313,529,713`
+- **Evidence:** Probe: a CRC-field flip killed an active block. On a backup, it crashed the node when the active block failed.
+- **Status:** Verified
+- **Fix:** Trust data whose computed CRC matches the journal's expected CRC.
+
+#### P2-2. Boot saves the quarantine before checking the backup.
+
+- **Files:** `c_core/src/aegismem_engine.c:784-804`
+- **Evidence:** Probe: after a failed boot, the journal held SYS_RELOCATING and a DEAD block.
+- **Status:** Verified
+- **Fix:** Check the backup first, as the runtime path does.
+
+#### P2-3. Losing both copies of a critical task is a hard crash, not fail-closed.
+
+- **Files:** `c_core/src/aegismem_engine.c:556-559`
+- **Evidence:** All 100 M2 trials of active_and_backup_corrupt ended in SYS_CRASHED.
+- **Status:** Verified
+- **Fix:** Use the fail-closed path so diagnostics stay alive.
+
+#### P2-4. Backups of shed tasks are never reused.
+
+- **Files:** `c_core/src/aegismem_engine.c:89,175`
+- **Evidence:** Probe: at exhaustion, blocks 7 and 8 were still healthy and reserved.
+- **Status:** Verified
+- **Fix:** Release them when their task is shed.
+
+#### P2-5. Golden safe mode is unreachable.
+
+- **Files:** `c_core/src/aegismem_engine.c:1025,1134`, `docs/lesson1-basics.md:196`
+- **Evidence:** No code assigns SYS_GOLDEN_CORE_SAFE_MODE or TASK_GOLDEN_FALLBACK.
+- **Status:** Verified
+- **Fix:** Remove the dead states or implement a real safe mode.
+
+#### P2-6. Telemetry is a repeating full status, with some fields that cannot work on target.
+
+- **Files:** `c_core/include/aegismem_types.h:21`, `c_core/src/aegismem_engine.c:1166-1174`, `firmware/src/aegismem_phys_hal.c:207`, `firmware/src/main.c:126`
+- **Evidence:** 22 bytes go out every loop. The power-cut counter needs a simulator-only error. Suspect blocks are not counted. Ledger timestamps are always 0.
+- **Status:** Verified
+- **Fix:** Send on change plus a slow heartbeat. Wire get_time_us. Count resets persistently.
+
+#### P2-7. CPU faults hang silently and there is no internal watchdog.
+
+- **Files:** `firmware/src/startup_stm32l432kc.c:62-65`, `firmware/src/system_stm32l432.c:277-278`, `firmware/src/main.c:46`
+- **Evidence:** Fault handlers spin. IWDG hooks are NULL.
+- **Status:** Verified
+- **Fix:** Save the fault cause in retained RAM and reset. Enable the IWDG as a second layer.
+
+#### P2-8. The golden header check was optimised away.
+
+- **Files:** `firmware/src/golden_core_image.c:53-63`
+- **Evidence:** In the built binary the function just returns 1. The payload CRC is still computed.
+- **Status:** Verified
+- **Fix:** Read the image through a volatile pointer.
+
+#### P2-9. All copies share one chip, one bus and one 64 KiB region.
+
+- **Files:** `firmware/include/aegismem_phys_hal.h:24-27`
+- **Evidence:** 16 adjacent sectors of 512. The repo admits the shared-die risk.
+- **Status:** Verified
+- **Fix:** Spread active and backup copies across distant 64 KiB blocks now. Consider a second device later.
+
+#### P2-10. Drivers skip reset and protection checks.
+
+- **Files:** `firmware/src/w25q16rv.c:11-30`, `firmware/src/mb85rs64v.c:11-20,50-60`
+- **Evidence:** No software reset (66h/99h), no check of block-protect bits, no WEL check on FRAM.
+- **Status:** Verified
+- **Fix:** Issue a software reset at init and verify protection bits.
+
+#### P2-11. The HIL runner rejects the selected FRAM and can pass without telemetry.
+
+- **Files:** `tools/hil/hil_runner.py:23-24,134-146`
+- **Evidence:** It expects the legacy FRAM ID 0x047F0302. A missing frame leaves the result PASS.
+- **Status:** Verified
+- **Fix:** Load expected IDs from one shared profile and require a valid frame.
+
+#### P2-12. The external watchdog cannot be disabled for debugging.
+
+- **Files:** `hardware/kicad/aegismem-nucleo-carrier-rev-b2j/aegismem-nucleo-carrier.kicad_sch` (WDI, R2)
+- **Evidence:** WDI is wired directly with a fixed 1 kΩ pull-down. A breakpoint will trigger a reset.
+- **Status:** Inferred
+- **Fix:** Add a jumper that isolates WDI and R2 so the pin floats.
+
+#### P2-13. SPI uses pins that need solder-bridge surgery.
+
+- **Files:** `firmware/include/board_pins.h:33-43`
+- **Evidence:** SB16 and SB18 are ON by default in UM1956 Table 8. The design requires them OFF.
+- **Status:** Verified
+- **Fix:** Move SPI1 to PB3/PB4/PB5 (CN3/CN4 pins D13, D12, D11).
+
+#### P2-14. Benchmarks flatter the design.
+
+- **Files:** `experiments/run_m3_sequential.py`, `c_core/src/aegismem_engine.c:889-918`, `docs/benchmark-recovery.md:96-103`
+- **Evidence:** Faults hit only task 0's active block. AegisMem has 16 blocks in total while dual-bank uses 2 per task. The dual-bank baseline has no ECC. All 100 trials in each group had the same outcome.
+- **Status:** Verified
+- **Fix:** Add an equal-storage N-copy baseline with ECC and random fault placement.
+
+#### P2-15. Tests miss several safety checks.
+
+- **Files:** `tests/test_c_core.c`, `firmware/tests/test_firmware_drivers.c`, `tools/hil/virtual_board_hil.c`
+- **Evidence:** 7 of 25 deliberate code breaks went unnoticed. The virtual HIL never calls the engine.
+- **Status:** Verified
+- **Fix:** Add the negative tests listed under test quality.
+
+#### P2-16. Re-provisioning forgets wear and leaves spares dirty.
+
+- **Files:** `c_core/src/aegismem_engine.c:373,401-427`
+- **Evidence:** Probe: erase counts reset to 0 and used spares kept old data.
+- **Status:** Verified
+- **Fix:** Erase spares in the factory image and preserve wear counts.
+
+#### P2-17. Old documentation contradicts the code.
+
+- **Files:** `docs/evidence-report.md:11-30`, `docs/known-issues.md:10`
+- **Evidence:** Claims 100% survival at 12 faults and a stuck-at probe that no longer exists. AEG-001 says the physical backend is missing.
+- **Status:** Verified
+- **Fix:** Move historical files to docs/archive with a banner.
+
+### P3: cleanup (12)
+
+#### P3-1. Stale numbers in current docs.
+
+- **Files:** `README.md:161,167,172-175`, `docs/target-timing-budget.md:57`, `docs/presentation-brief.md:52,59`, `docs/board-portability.md:38,58`, `docs/validation-plan.md:20`, `web/public/data/evidence.json:42`
+- **Evidence:** Test counts 32/34/36 vs 41; 600 ms vs 300 ms; 128/160-byte vs 192-byte slots; 0.1064 W vs 0.1089 W. README says later commits are docs only; 20 touched code.
+- **Status:** Verified
+- **Fix:** Generate these figures from CI output.
+
+#### P3-2. Supervisor hysteresis is wrong in docs and SPICE.
+
+- **Files:** `docs/target-timing-budget.md:15`, `simulation/spice/README.md:27,45`
+- **Evidence:** 50 mV is the TPS382x-50 value. TI gives 30 mV for the -33.
+- **Status:** Verified
+- **Fix:** Use 30 mV.
+
+#### P3-3. No bulk capacitor, SPI test points or MISO pull resistor.
+
+- **Files:** `hardware/kicad/aegismem-nucleo-carrier-rev-b2j/aegismem-nucleo-carrier.kicad_sch`
+- **Evidence:** Only three 100 nF capacitors. Test points cover 3V3, GND, NRST, WDI. MISO floats when no chip is selected.
+- **Status:** Verified
+- **Fix:** Add 4.7–10 µF bulk, a 6-pin SPI header and a weak MISO pull-up.
+
+#### P3-4. J7 has no protection, and CS_AUX has no SPI pins beside it.
+
+- **Files:** `hardware/kicad/aegismem-nucleo-carrier-rev-b2j/bom.csv` (J7)
+- **Evidence:** Bare 3V3 and GPIO. No I²C pull-ups.
+- **Status:** Verified
+- **Fix:** Add series resistors, ESD diodes and optional I²C pull-ups.
+
+#### P3-5. Long detours and awkward assembly.
+
+- **Files:** `hardware/kicad/aegismem-nucleo-carrier-rev-b2j/aegismem-nucleo-carrier.kicad_pcb`
+- **Evidence:** NOR CS totals 77 mm and 3V3 122.5 mm, all at 0.2 mm or less. 0402 capacitors are hard to hand-solder. Gerbers include drill marks.
+- **Status:** Verified
+- **Fix:** Put jumpers near the chips, widen 3V3, use 0603, disable drill marks.
+
+#### P3-6. The BOM is not orderable as written.
+
+- **Files:** `hardware/kicad/aegismem-nucleo-carrier-rev-b2j/bom.csv`
+- **Evidence:** Passives, LEDs and connectors have no part numbers. LED colours are not assigned to D1/D2.
+- **Status:** Verified
+- **Fix:** Add manufacturer part numbers.
+
+#### P3-7. Default build targets the old Rev A board.
+
+- **Files:** `firmware/CMakeLists.txt:9`
+- **Evidence:** AEGIS_BOARD_NUCLEO_L432KC defaults to OFF, which uses USART1.
+- **Status:** Verified
+- **Fix:** Default to ON.
+
+#### P3-8. Busy-waiting and unused features.
+
+- **Files:** `firmware/src/system_stm32l432.c:83-88,169-182`, `firmware/src/main.c:138`
+- **Evidence:** The delay spins, ADC is unimplemented, and the stack watermark result is discarded.
+- **Status:** Verified
+- **Fix:** Sleep with WFI, implement VREFINT, report the watermark.
+
+#### P3-9. Unfinished or orphaned modules.
+
+- **Files:** `firmware/src/aegismem_boot.c`, `firmware/src/device_profiles.c`, `firmware/include/board_pins_f411.h`, `c_core/include/aegismem_phys_layout.h:21`
+- **Evidence:** Not used by the firmware. The layout model still uses 128-byte slots.
+- **Status:** Verified
+- **Fix:** Wire them in or remove them.
+
+#### P3-10. The Unicorn emulation script cannot be reused.
+
+- **Files:** `tools/hil/run_unicorn_stm32l432.py:5,15,39`
+- **Evidence:** Hard-coded D:\ path and fixed addresses.
+- **Status:** Verified
+- **Fix:** Take the ELF path as an argument and look up symbols.
+
+#### P3-11. CI gaps.
+
+- **Files:** `.github/workflows/challenge-model.yml`, `.github/workflows/web-console.yml:40`
+- **Evidence:** No KiCad ERC/DRC, no factory-image build, unpinned ARM GCC, no npm lockfile. Two standalone tests are not wired in.
+- **Status:** Verified
+- **Fix:** Add these jobs and pin versions.
+
+#### P3-12. Minor documentation and drawing errors.
+
+- **Files:** `hardware/kicad/aegismem-nucleo-carrier-rev-b2j/README.md:34,39`, `docs/hardware-bring-up-guide.md:102`, `web/public/data/evidence.json:23`, `docs/design-overview.md:51`
+- **Evidence:** Listed files are missing; J4/J5 should be J5/J6; 'both polarities' overstates 64 cases; 'repeated readback failure' is not implemented.
+- **Status:** Verified
+- **Fix:** Correct the text.
+
+## Why the P0 and P1 fixes matter
+
+- **P0-1 Wrong flash ID**: Winbond publishes two datasheets for this family. Rev J lists 4015h for W25Q16RV-Q and says in a note that the M option is covered by W25Q16RV_DTR. That datasheet lists 7015h and names W25Q16RVCNJM as a valid part. The driver test at firmware/tests/test_firmware_drivers.c:297 even uses EF 70 15 as its example of a rejected ID. Switching to the JQ part is the smallest change. Accepting both IDs is more forgiving. Either way, confirm on a real chip.
+- **P0-2 FPU disabled**: Cortex-M4 starts with its FPU off. With -mfloat-abi=hard the compiler may borrow FPU registers even in integer code, and it did here. The resulting HardFault lands in an endless loop. Whether such instructions appear depends on the compiler version; this was seen with GCC 14.2.1, the version README.md:175 cites. A soft-float build removes the risk entirely.
+- **P0-3 Slow ECC**: For each set bit, data_bit_to_pos rescans up to 71 positions. I ran the ARM build in QEMU and calibrated its timer against a 2-million-instruction loop. Times assume one instruction per cycle, so real hardware will be slower. SPI and flash time come on top. Standard Hamming parity needs about seven masked XOR reductions per word.
+- **P0-4 Watchdog toggling**: The comment in watchdog.c correctly says TI requires a negative edge, but the code still toggles. Fixing P0-3 alone is not enough: a 240 ms worst-case erase plus two 250 ms delays is already 740 ms of the 900 ms budget.
+- **P0-5 Mirrored headers**: The NUCLEO's male pins point down. If it plugs face-up into sockets on top of the carrier, the layout must match ST's top view. The current layout only mates if the sockets are underneath and the carrier sits above the NUCLEO, which contradicts the F.Cu placement and the STEP check. No document states the intended mounting. ERC and DRC cannot catch this.
+- **P0-6 Provisioning**: Refusing to overwrite unknown data is right for runtime firmware and wrong for a factory image. The FRAM datasheet I read gives no shipment contents for the memory array, so a fresh chip may not be all 0xFF. An interrupted first provisioning is enough on its own to cause the lockout.
+- **P1-1 and P1-2 Glitch policy**: SECDED exists so that one-bit errors are survivable. Here the corrected data is thrown away. Keeping it when its CRC matches the journal removes a needless crash. A per-block error count, using the existing fail_count field, separates glitches from weak cells.
+- **P1-3 and P1-4 Over-eager quarantine**: Any non-zero error except a simulated power cut is treated as proof of a dead block. Classify errors into transport, policy and media. Only media errors should retire a block. The golden block adds a single point of failure without providing a recovery path.
+- **P1-5 Reset loop**: The EC-02 brief names the endless crash-reboot loop as the problem to avoid. A safe mode that lives in MCU flash, needs no external memory and keeps reporting is the direct answer.
+- **P1-6 Journal healing**: The 2-of-3 design tolerates one failed write once. The mandatory repair step before the next commit turns that tolerance off. Skipping an unrepairable replica keeps the two-vote rule intact.
+- **P1-7 and P1-8 Usability**: Without an application interface or on-target fault injection, judges and testers cannot see recovery happen on hardware. A writable record needs a two-phase update so that a power cut leaves either the old or the new value.
+- **P1-9 Scrubbing**: A backup that is checked only in an emergency hides latent faults. Reading one extra block per cycle costs little once ECC is fast.
+- **P1-10 and P1-11 Timing**: The watchdog budget has to be computed from the whole interval between falling edges, including boot. The simulated latencies come from constants that were never measured.
+- **P1-12 Legacy harness**: Commit-era results and today's rerun disagree. The wear test also expects permanent isolation from single-bit faults, which the engine now marks SUSPECT.
+
+### Estimated minimum CPU time at 4 MHz
+
+*Milliseconds, from QEMU instruction counts at one cycle per instruction. The watchdog minimum is 900 ms.*
+
+| Operation | Minimum time |
+|---|---|
+| Two healthy loops with delays | 1,363 ms |
+| Factory provisioning | 960 ms |
+| Relocation needing an erase | 616 ms |
+| Relocation to a blank spare | 573 ms |
+| Healthy cold boot | 549 ms |
+| One healthy tick | 431 ms |
+
+### Header orientation (P0-5)
+
+*Diagram: Diagram comparing the Rev B2-J header rows with the NUCLEO rows, showing CN3 and CN4 swapped. [View it in the online report](https://cursor.com/canvas/store-46a2d6fc-4e19-4d49-accc-a32c77919af4/bebc32cc-ad93-438d-9be1-e30ac544d708).*
+
+### Hardware that checked out
+
+- Chip pinouts for U1, U2 and U3 match their datasheets, and firmware GPIO assignments match the netlist.
+- Both memories use the correct 150-mil package. The FRAM ID 04 7F 23 03 is correct.
+- The open-drain TPS3828 suits the shared reset line. The 1 kΩ WDI pull-down is what TI recommends.
+- Chip-select, WP and HOLD lines have pull-ups. Decoupling capacitors are 1.6–2.6 mm from their pins.
+- SPI traces are 25–30 mm, which is undemanding at 2 MHz. SWD and BOOT0 are handled on the NUCLEO.
+- 0.15 mm minimum track, 0.2 mm clearance and 0.3 mm vias are within common low-cost fab limits.
+
+## How good the tests are
+
+| Question | Finding |
+|---|---|
+| Is the oracle independent? | Mostly no. The campaign checker in c_core/src/aegismem_cli.c:113-133 uses the engine's own reference images and ECC encoder. Differential tests cover only flash geometry. |
+| Are checks circular? | Some are. Mocks return the ID and blank pattern the firmware expects. The pin checker compares against its own table. Verifiers mainly confirm internal consistency. |
+| Is the fault model realistic? | Weakly. Faults are mostly one or two bits in chosen places. Power cuts tear exactly half a write. There are no burst errors, weak bits or bus faults in the campaigns. |
+| Do 6,600 trials add confidence? | Little. Seeds change only which bit flips, and every group had a single outcome. |
+| Is the comparison fair? | No. Storage is unequal and baselines lack ECC. docs/benchmark-recovery.md:96-103 admits this. |
+| Are failure branches covered? | Partly. Branches taken at least once: 73.6% engine, 68.3% journal. |
+| Mutation check | 18 of 25 deliberate breaks were caught by the core, driver or virtual HIL suites. |
+
+### Breaks the tests missed
+
+- Journal commit succeeds with one replica (aegismem_journal.c:564)
+- Backup payload CRC not checked (aegismem_engine.c:314)
+- Relocation not committed immediately (aegismem_engine.c:680); the next tick still saves it
+- Telemetry CRC always accepted (aegismem_engine.c:1199)
+- NOR readback compare removed (aegismem_phys_hal.c:137); the engine repeats this check
+- FRAM readback compare removed (aegismem_phys_hal.c:172); the journal repeats this check
+- NOR write-enable check removed (w25q16rv.c:122)
+
+### Survival when faults land on random blocks
+
+*Percent of 100 simulated trials per point, from the legacy harness. Survival means telemetry is alive, which includes fail-closed.*
+
+| Faults | AegisMem (%) | Dual-bank (%) | Watchdog only (%) |
+|---|---|---|---|
+| 1 | 100 | 100 | 86 |
+| 2 | 99 | 98 | 79 |
+| 3 | 97 | 93 | 61 |
+| 4 | 89 | 84 | 48 |
+| 5 | 85 | 74 | 38 |
+| 6 | 82 | 71 | 30 |
+| 7 | 69 | 59 | 26 |
+| 8 | 68 | 50 | 16 |
+| 9 | 49 | 38 | 16 |
+| 10 | 45 | 26 | 7 |
+| 11 | 32 | 17 | 7 |
+| 12 | 14 | 9 | 0 |
+
+## Claims versus evidence
+
+| Claim | Status | Evidence |
+|---|---|---|
+| SECDED corrects single-bit and detects double-bit errors | Proven | 2,304 single-bit and 2,556 double-bit cases pass. The logic is sound; only its speed is a problem. |
+| Relocation survives power loss | Simulated only | 15 repo cut points and my 38 independent cut points recovered. Torn writes are simple half-writes in a model. |
+| Survives nine consecutive faults (M3) | Simulated only | Reproduced. The result follows from 7 spares plus 2 shed tasks, with faults only on task 0. |
+| Zero silent corruption | Simulated only | Reproduced within the tested scenarios. |
+| Better than dual-bank redundancy | Partly proven | Ties in M2 and is slower there. Wins in M3 with more storage and no equal-storage baseline. |
+| Recovery takes 42.6 ms | Contradicted | Model output. Emulated CPU cost alone is at least 573 ms. |
+| Separates transient from permanent faults | Partly proven | Labels differ, but both kinds permanently retire the block. |
+| Fails closed when safe recovery is impossible | Partly proven | True for spare exhaustion. Losing both copies of a critical task is a hard crash. |
+| Verifies the source before destructive action | Partly proven | Holds at runtime. Boot commits quarantine first (P2-2). |
+| One corrupt journal replica is tolerated | Partly proven | True for a one-off corruption. A stuck slot blocks later commits. |
+| Firmware builds and fits in memory | Proven | 15,760 B flash, 164 B static RAM, 3,996 B estimated stack of 8,192 B. |
+| Firmware is ready for target bring-up | Contradicted | P0-1 to P0-4. |
+| Watchdog servicing is progress-gated | Partly proven | The policy logic is tested. The edge timing is wrong. |
+| Virtual HIL exercises recovery components (README.md:187) | Contradicted | The engine is compiled in but never called. |
+| Clean ERC and DRC | Proven | Reproduced: 0 errors, 0 warnings, 0 parity issues. |
+| Connector map matches UM1956 | Partly proven | Pin numbers match. Physical orientation does not for top-side mounting. |
+| 17/17 SPICE checks | Simulated only | Behavioural models with assumed parasitics. The watchdog case assumes a 500 ms edge. |
+| Power within 2 W | Unproven | 0.109 W is a partial sum. 1.65 W is a USB allowance, not a measurement. The repo says so itself. |
+| Compact delta telemetry | Partly proven | Compact, but a full status repeated every loop. |
+| 12 of 13 stages complete (stage ledger) | Contradicted | Driver, target-build and regression stages marked PASS contain P0 defects. |
+| 100% survival at 12 faults (docs/evidence-report.md) | Contradicted | Rerun gives 14%. |
+
+## Hackathon requirements
+
+| Requirement | Exact wording | Status | Gap |
+|---|---|---|---|
+| Platform & Power | “Resource-constrained microcontroller or FPGA node on a tight ≤ 2 W power budget with slow, intermittent comms.” | Partial | STM32L432KC is a suitable small MCU. Power is likely far below 2 W but unmeasured. The link is a 115200-baud UART with no model of slow or intermittent comms. |
+| Autonomous Self-Healing | “Automatically detect permanent memory-region faults (beyond single-bit glitches), isolate bad blocks, and keep core telemetry/control alive in safe degraded mode.” | Partial | Detection, isolation and shedding work in simulation. Glitches and bus errors are treated like permanent faults. There is no real telemetry or control task, and several cases end in a reset loop. |
+| Anti-Bricking Safety | “Recovery must need minimal ground-operator bandwidth and never permanently brick the node during code/state relocation.” | Partial | Recovery is autonomous and survived modelled power cuts. Only fixed data moves, never code. P0-6, P1-1, P1-4 and P1-6 can leave the node unusable. |
+| Accessible Hardware | “Must use commercially available (COTS) chips or synthesizable digital/firmware architectures.” | Met | All parts are commercial and the firmware is plain C. The ID mismatch is an integration bug, not a COTS gap. |
+| 1. Problem Analysis & Root Cause Identification | “Understand the problem, identify its underlying causes, and analyse its impact.” | Partial | The reset-loop symptom is explained. I found little analysis of physical causes such as wear, retention loss or radiation, and the Voyager case appears mainly in a superseded doc. |
+| 2. Objectives & Scope | “Clearly define the objectives, scope, requirements, and constraints of the proposed solution.” | Partial | Scope limits are clear. The only traceability matrix I found is marked historical, and measurable targets are missing. |
+| 3. Proposed Solution | “Present a technically sound solution. Multiple approaches may exist for a given problem; teams are encouraged to demonstrate their own thinking and approach rather than follow conventional solutions.” | Partial | The transaction design is thoughtful. It largely follows the brief's own example of ECC, scrubbing and task shedding. |
+| 4. Methodology & Technical Representation | “Explain the proposed methodology using relevant schematics, block diagrams, CAD models, circuit diagrams, or other applicable technical representations.” | Met | Architecture figures, a recovery sequence, schematic, PCB and STEP model exist. The schematic is label-only and has parts overlapping the title block. |
+| 5. Novelty & Feasibility | “Highlight the innovative aspects of the solution and evaluate its technical and practical feasibility.” | Partial | Prior art is acknowledged honestly, but the claimed novelty is integration. Feasibility rests on timing and bring-up assumptions that fail here. I found no current priced BOM. |
+| 6. Testing & Validation Plan | “Explain how the proposed solution will be tested, evaluated, and validated against the defined objectives.” | Partial | Plans and campaigns exist. The plan cites journal v2, the physical plan is for Rev B2-I, and there is no means to inject faults on target. |
+
+> Round 1 will primarily assess problem understanding, engineering approach, technical reasoning, innovation, and feasibility rather than expecting a fully developed or validated prototype.
+>
+> *Design Hacks 2026, page 2*
+
+## Improvements
+
+*Everything in this section is a Recommendation.*
+
+### Architecture and features
+
+| Change | What it involves | Priority |
+|---|---|---|
+| Real application interface | aegis_read and aegis_write over named records, with a generation number in each record so a torn update falls back to the previous one. | High |
+| Graded fault classification | Retry, re-read, then test an already-retired block with patterns. Keep per-block error counts and retire only on confirmed failure. | High |
+| Minimal safe mode in MCU flash | A small loop that needs no external memory, keeps the watchdog fed and sends a status code. Limit reboot attempts. | High |
+| Promote instead of copy | Make the verified backup the active copy at once, then rebuild a backup later. This removes most of the latency gap seen in M2. | Medium |
+| Fewer journal writes | Each relocation took 9 slot writes. Merge the final state update into the mapping commit. | Medium |
+| Executable code relocation | Store one small position-independent routine in two places and run it from SRAM, choosing a healthy slot. This matches the Voyager story best. | Medium |
+| Self-describing records | Store task ID and generation in each record so the map can be rebuilt if the journal is lost. | Medium |
+| Command and delta telemetry | On-change reports, a slow heartbeat, and a few authenticated commands such as clear-block or upload-patch. | Medium |
+| Smaller memory use | Stream CRC and ECC instead of holding several 512-byte word arrays on the stack. Pack more than 292 bytes into each 4 KiB sector. | Later |
+| Health trend reporting | Track rising correction counts per block to warn before failure. | Later |
+
+### PCB
+
+| Change | What it involves |
+|---|---|
+| Breadboard first | Use breakout modules on a breadboard to prove firmware before ordering a PCB. |
+| Correct, keyed mounting | Use one combined NUCLEO-32 footprint, mark the USB end and revision on the silkscreen. |
+| Default-friendly SPI pins | Use PB3/PB4/PB5 so no solder bridges need changing. PB3 also drives the NUCLEO LED. |
+| Debug access | WDI disable jumper, SPI logic-analyser header, and a jumper or 0 Ω link in the 3V3 feed for current measurement. |
+| Power and protection | Bulk capacitor, wider 3V3 trace, series resistors and ESD protection on exposed headers. |
+| Useful fault injection | Replace whole-chip disconnects with firmware injection, or add a MOSFET-switched supply for power-cut tests. |
+| Compact layout | The three ICs and passives occupy a small part of 62 × 48 mm. Place them beside the SPI pins and drop unused area. |
+| Separate failure domain (later) | Keep a second copy in the MCU's internal flash, which costs nothing, before adding more chips. |
+
+## Compatibility
+
+No target other than the host PC and the Cortex-M4 build has been run. The storage interface in c_core/include/aegismem_storage.h is a good base. A portability layer needs three parts: a board layer for pins, clock, SPI, UART and watchdog; a storage descriptor for size, erase unit and whether in-place writes work; and compile-time settings for block count and size, which are fixed in aegismem_types.h and baked into the journal layout.
+
+| Target | Evidence | Obstacle in current code | Suggested path |
+|---|---|---|---|
+| STM32L432KC (current) | Built; engine run in QEMU on a Cortex-M4 model | P0-1 to P0-4. | Fix those first. |
+| Newer STM32 (G4, U5, H5) | Core compiled for Cortex-M33 only | Register-level code in system_stm32l432.c and the fixed linker map are L4-specific. | Write a board layer on STM32 LL or HAL. Use on-chip flash ECC events as extra evidence. |
+| ESP32-C3 / S3 | Not tested | main.c owns an endless loop. ESP-IDF runs FreeRTOS with its own watchdog and flash partitions. | Run the engine as one task. Back storage with esp_partition. |
+| RP2040 / RP2350 | Core compiled for Cortex-M0+ and M33 only | Needs a new board layer. Internal flash access must pause execute-in-place. | Pico SDK adapter; external SPI or a reserved flash region. |
+| STM32F1 / F4 | Core compiled for Cortex-M3 only | F1 GPIO and SPI registers differ. board_pins_f411.h is unused. About 4 KB of stack is heavy for 20 KB parts. | New board layer and shared static buffers. |
+| 8-bit AVR (ATmega328P) | Not tested | 2 KB RAM is below the current stack use. 64-bit maths and 16-bit int are costly or risky. | Not practical as is. Needs a cut-down design with byte-wide CRC. |
+| Small-RAM MCUs (8–16 KB) | Not tested | One journal commit frame is 1,336 B. Linker asserts at least 8 KB stack. | One shared workspace and fewer, smaller blocks. |
+| No FRAM | Not tested | The journal overwrites 192-byte slots in place and assumes 0xFF means blank. NOR cannot do that. | Append-only log across two or more flash sectors. |
+| MRAM or FRAM as main storage | Not tested | phys_hal hard-codes 256-byte pages and three program steps. Wear logic assumes NOR. | Describe geometry and capabilities in a storage descriptor. |
+| Other SPI NOR parts | Not tested | One accepted ID and fixed timeouts. device_profiles.c is not linked. | Drive the driver from the profile table or read SFDP. |
+
+## Further verification
+
+| Tool, simulation or test | What it would prove |
+|---|---|
+| QEMU or Renode boot test in CI | The real binary reaches its main loop without faulting. |
+| Cycle counting with the DWT counter on target | Actual tick, boot and relocation times against the 900 ms limit. |
+| Logic analyser on SPI, WDI and NRST | Correct IDs, bus timing and falling-edge spacing. |
+| Negative unit tests for the 7 surviving mutants | Each safety check is really exercised. |
+| Engine running on the virtual SPI board | Recovery works through the real drivers, including non-0xFF FRAM. |
+| Randomised fault and power-cut fuzzing | Behaviour under combined faults, random tear points and nested cuts. |
+| Equal-storage benchmark | Whether the policy beats plain N-copy redundancy with ECC. |
+| Independent reference model for the engine | Results are checked by something other than the engine's own tables. |
+| MOSFET power-cut rig, hundreds of cycles | Recovery on real flash during erase and program. |
+| Brownout sweep with a programmable supply | Supervisor thresholds and flash behaviour near 2.9 V. |
+| USB power meter or INA226 logging | Whole-node power in idle, normal and recovery. |
+| 1:1 print and 3D fit with a NUCLEO model | Mechanical mating before fabrication. |
+| Long soak test with periodic injected faults | No leaks, lockups or slow drift over days. |
+| Datasheet-derived mock IDs | Mocks stop copying the firmware's assumptions. |
+
+## Roadmap
+
+*Effort figures are rough estimates for a small student team.*
+
+| Step | Work | Depends on | Effort (estimate) | Pass criterion |
+|---|---|---|---|---|
+| 1 | Make the firmware bootable: fix the flash ID, FPU and watchdog pulse (P0-1, P0-2, P0-4, P0-6). | None | 1–2 days | Emulated cold boot passes, EF 70 15 is handled consistently, and provisioning succeeds on 0x00 FRAM. |
+| 2 | Speed up ECC and CRC and re-measure timing (P0-3, P1-10, P1-11). | 1 | 2–3 days | All ECC cases still pass and the worst-case gap between falling edges is under 600 ms including a 240 ms erase. |
+| 3 | Settle mounting and correct the header layout; freeze fabrication until then (P0-5). | None | 1–3 days | A geometry check passes and a 1:1 print lines up with a real NUCLEO. |
+| 4 | Write the Round 1 submission: root causes, measurable goals, one distinctive idea, honest evidence. | Can start now | 2–4 days | Every slide claim links to a current artifact. |
+| 5 | Repair recovery policy (P1-1 to P1-6, P1-9, P2-1 to P2-4). | 1 | 4–6 days | Each probe in this audit becomes a passing regression test. |
+| 6 | Add the application interface, one real task and test-only fault injection. | 5 | 4–6 days | A command corrupts a block and the task keeps running on relocated data. |
+| 7 | Bring up on a breadboard. | 1, 2, 6 | 3–5 days | IDs read correctly, 100 clean boots, measured watchdog margin. |
+| 8 | Strengthen tests and CI; retire the legacy harness. | 5 | 3–4 days | All 25 mutants caught; equal-storage results published. |
+| 9 | Revise and order the PCB. | 3, 7 | 1 week plus fab lead time | Independent review signed off. |
+| 10 | Physical validation: power cuts, brownout, power, soak. | 9 | 1–2 weeks | Recorded measurements replace simulated figures. |
+| 11 | Clean up docs and add one portability target. | 10 | 1 week | One current status page; the same test suite passes on a second board. |
+
+If the Round 1 deadline is close, do step 4 first alongside steps 1 and 2.
+
+## Changes from the earlier review
+
+- Watchdog timing is worse than a one-loop view suggests: the effective interval is two loops, and CPU cost dominates.
+- The 53.3% bricking figure comes from rerunning the legacy script. The committed results file says 0%.
+- The committed legacy sweep shows 49% and 19% at 10 and 12 faults; the rerun shows 45% and 14%.
+- The Unicorn script also hard-codes instruction addresses, not only a Windows D: drive path.
+- The earlier feasibility score of 6/10 was given before the firmware and PCB were examined with tools. It is too generous for the current implementation.
+- Confirmed again: the glitch-plus-bad-backup crash, spare exhaustion by glitches, unnoticed backup damage, missing application API and fault injection, reset loops, stale docs and the power figures.
+
+## Sources
+
+- [AegisMem repository at the audited commit](https://github.com/harie01/Self-Healing-Embedded-System/tree/89eaffa4f03b60bc89e4bfd78e3d61a33a725018112351a1d27073992c94b03f), GitHub
+- [Design Hacks 2026 problem statement bank (pages 2 and 14)](https://d8it4huxumps7.cloudfront.net/uploads/attachements/files/f979ab4a-efbb-4dd9-9142-f04122b9151f.pdf), Design Hacks
+- [W25Q16RV_DTR datasheet, Rev F](https://www.winbond.com/hq/search-resource-file.jsp?partNo=W25Q16RVXHJM&type=datasheet), Winbond
+- [W25Q16RV datasheet, Rev J](https://mm.digikey.com/Volume0/opasdata/d220001/medias/docus/8919/W25Q16RV.pdf), Winbond via DigiKey
+- [MB85RS64T datasheet DS501-00051-3v2-E](https://www.ramxeed.com/assets/images/products/datasheet/FeRAM/s3/MB85RS64T-DS3v2-E.pdf), RAMXEED
+- [TPS382x datasheet SLVS165O](https://www.ti.com/lit/ds/symlink/tps3828.pdf), Texas Instruments
+- [UM1956 STM32 Nucleo-32 user manual, Rev 6](https://www.st.com/resource/en/user_manual/dm00231744-stm32-nucleo32-boards-mb1180-stmicroelectronics.pdf), STMicroelectronics
+Here's the full audit as a .md file, with all 47 issues, the requirement gaps and the roadmap. Each issue has its own heading, so you can search for an ID like P0-1 and see the files, evidence and fix together.
+
+The survival and timing charts are now tables. The NUCLEO socket diagram is the one thing not in the file, but there's a link to it in the online report.
+
+In PyCharm, open the file and switch to the preview view to see the tables properly. I haven't added it to your GitHub repo.

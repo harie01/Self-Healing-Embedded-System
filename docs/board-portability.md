@@ -6,7 +6,7 @@ AegisMem is portable at the C99 recovery-engine and storage-interface layers. Th
 
 | Platform | Status | Work required |
 |---|---|---|
-| NUCLEO-L432KC | Board profile added; host profile test and clean runtime/factory ARM builds pass; physical bring-up not performed | Verify SB16/SB18 OFF and SB2/SB3 ON, connect NOR/FRAM/supervisor, then run physical bring-up and HIL |
+| NUCLEO-L432KC | Board profile added; host profile test and clean runtime/factory ARM builds pass; physical bring-up not performed | Verify SB2/SB3 ON, inspect PB3/D13 LD3 loading through SB15, connect NOR/FRAM/supervisor, then run physical bring-up and HIL |
 | STM32L432KC custom Rev A board | Target build exists; physical bring-up not performed; fabrication not approved | Optional integrated carrier-board path; resolve DFM and component sign-off before fabrication |
 | Other STM32L4 boards | Not validated | Confirm MCU peripheral/register compatibility, pin map, clock tree, memory layout and watchdog wiring |
 | STM32F0/F4/G0/G4/H7 and other STM32 families | Not validated | Implement and verify a family-specific MCU HAL and linker/startup configuration |
@@ -17,9 +17,9 @@ AegisMem is portable at the C99 recovery-engine and storage-interface layers. Th
 
 ## NUCLEO-L432KC profile
 
-The NUCLEO-L432KC uses the same STM32L432KC MCU family and can reuse the current PA5/PA6/PA7 SPI1, PA4 NOR chip-select, PB0 FRAM chip-select, PB1 watchdog-input and PA0/PA1 status-output assignments. The Nucleo profile changes only the UART route: USART2 on PA2/PA15 connects to the onboard ST-LINK virtual COM port through SB2/SB3. Build with `-DAEGIS_BOARD_NUCLEO_L432KC=ON`.
+The NUCLEO-L432KC uses the same STM32L432KC MCU family. Rev B2-J routes SPI1 to PB3/PB4/PB5 (D13/D12/D11); PA5/PA6/PA7 are disconnected from the carrier SPI nets. PA4 NOR chip-select, PB0 FRAM chip-select, PB1 watchdog-input and PA0/PA1 status-output remain unchanged. The Nucleo profile changes only the UART route: USART2 on PA2/PA15 connects to the onboard ST-LINK virtual COM port through SB2/SB3. Build with `-DAEGIS_BOARD_NUCLEO_L432KC=ON`.
 
-PA5 and PA6 are also routed through the Nucleo A4/A5 connector positions. SB16 and SB18 must be OFF so the board's PB6/PB7 I²C routing does not load those SPI signals. Check the actual board revision and bridge state before wiring. The Nucleo manual documents the pin table, VCP bridges and A4/A5 solder-bridge interactions: [ST UM1956](https://www.st.com/resource/en/user_manual/dm00231744-stm32-nucleo32-boards-mb1180-stmicroelectronics.pdf). MCU alternate-function assignments are in [ST DS11451](https://www.st.com/resource/en/datasheet/stm32l432kc.pdf).
+NUCLEO SPI1 on PB3/PB4/PB5 does not depend on SB16/SB18; those bridges affect the separate PA5/PA6 Arduino/I2C routes and should not be changed solely for the B2-J SPI connection. PB3/SCK shares the onboard LD3 LED through SB15. Measure SCK at the carrier under the fitted LED load; open SB15 only if the measured edge or ringing fails the signal-integrity limit. Check the exact board revision before changing bridges.
 
 This profile is a compile-time board selection, not proof that the physical board has been tested. No board-specific support claim is complete until flash, UART, SPI, watchdog and reset behavior are measured on the actual Nucleo assembly.
 

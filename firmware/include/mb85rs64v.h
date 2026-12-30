@@ -28,6 +28,9 @@
 #define MB85RS64T_ID_BYTE2         0x23U
 #define MB85RS64T_ID_BYTE3         0x03U
 
+#define MB85RS64V_SR_WEL_MASK      0x02U
+#define MB85RS64V_SR_BP_MASK       0x0CU /* BP1:BP0; any set bit protects array region */
+
 typedef struct {
     const aegis_hw_ops_t *hw;
     uint8_t cs_port;
@@ -36,6 +39,7 @@ typedef struct {
 
 hw_status_t mb85rs64v_init(mb85rs64v_t *dev, const aegis_hw_ops_t *hw, uint8_t cs_port, uint8_t cs_bit);
 hw_status_t mb85rs64v_read_id(mb85rs64v_t *dev, uint8_t out_id[4]);
+hw_status_t mb85rs64v_read_status(mb85rs64v_t *dev, uint8_t *out_status);
 bool mb85rs64v_is_supported_id(const uint8_t id[4]);
 hw_status_t mb85rs64v_write_enable(mb85rs64v_t *dev);
 hw_status_t mb85rs64v_read(mb85rs64v_t *dev, uint16_t addr, uint8_t *out_buf, size_t len);

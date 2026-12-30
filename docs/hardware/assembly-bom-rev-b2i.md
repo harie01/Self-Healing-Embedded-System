@@ -1,3 +1,5 @@
+> **Superseded by Rev B2-J (2026-12-30):** This B2i document describes the earlier PA5/PA6/PA7 SPI routing and SB16/SB18-off assembly constraint. Do not use it for the current B2-J carrier. The current design routes SPI1 on PB3/PB4/PB5; see docs/nucleo-l432kc-prototype.md and hardware/kicad/aegismem-nucleo-carrier-rev-b2j/README.md.
+
 # AegisMem - Assembly and BOM Notes (Rev B2-I)
 
 ## Board and power
@@ -17,7 +19,7 @@ Critical manufacturer part numbers:
 - U2: W25Q16RVCNJM - 16-Mbit SPI NOR, 2.7-3.6 V, -40 to +105 C, SOP-8 150 mil.
 - U3: MB85RS64TPNF-G-AME2 - 64-Kbit SPI FeRAM, 1.8-3.6 V, -40 to +85 C, SOP-8 150 mil, bare IC.
 
-The NOR selection was updated from W25Q16JV to W25Q16RV after the manufacturer product-termination notice. W25Q16RVCNJM is listed active, but supplier lead time and exact order suffix must be confirmed; the manufacturer lists no longevity commitment. Firmware's JEDEC check EF 40 15 is the W25Q16RV device ID.
+The NOR selection was updated from W25Q16JV to W25Q16RV after the manufacturer product-termination notice. W25Q16RVCNJM is listed active, but supplier lead time and exact order suffix must be confirmed; the manufacturer lists no longevity commitment. Firmware's JEDEC check EF 70 15 is the W25Q16RV-M device ID for the selected W25Q16RVCNJM MPN. The non-M/Q variant returns EF 40 15.
 
 The FRAM is a bare IC, not a six-pin breakout module. Observe its pin-1 marking and use the board's SOP-8 footprint. Verify the exact suffix and received top marking.
 

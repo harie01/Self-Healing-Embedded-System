@@ -1,3 +1,5 @@
+> **M3 evidence update (2026-12-30):** Any earlier 4,800-trial M3 percentages in this report are superseded. The current-source campaign drains RECOVERY_PENDING, validates AegisMem through its ECC/CRC application read API, and reports raw-media cleanliness separately. See docs/final-benchmark-summary.md and results/m3_after_transaction_drain/.
+
 # AegisMem — Final Verification Report (Rev B2 Engineering Pass)
 
 **Date:** 2026-12-28  
@@ -38,7 +40,7 @@
 - Physical memory layout/power-cut host tests: 4/4.
 - Python test suite: 51/51.
 - Device profile and A/B boot-state tests: 4/4.
-- M3 sequential campaign: 4,800 paired simulated trials, 48 groups, zero summary/CSV mismatches, zero silent corruption and zero AegisMem Golden fallback.
+- M3 sequential campaign: 4,800 paired simulated trials, 48 groups, zero summary/CSV mismatches, zero silent corruption in the corrected current-source campaign; no application Golden fallback state exists.
 - M2 archived evidence and original DLL remain preserved.
 
 ## Hardware readiness limits

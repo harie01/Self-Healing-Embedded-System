@@ -74,3 +74,5 @@ tools/freerouting-2.6.0/
 results/local_validation/
 results/power_budget_rev_b2j.json
 results/spice/
+/build/
+**/~*.kicad_pro.lck

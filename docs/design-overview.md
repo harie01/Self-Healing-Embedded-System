@@ -38,7 +38,7 @@ The recovery sequence is:
 | Supervisor | TI TPS3828-33DBVR | Active-low reset and watchdog supervision |
 | Carrier | KiCad Rev B2-J | Connects external storage and supervisor to the NUCLEO |
 
-The carrier uses a shared SPI bus with separate NOR and FRAM chip-selects. The latest firmware profile uses a 2 MHz SPI clock and low GPIO speed on PA5/PA6/PA7. The carrier itself does not contain a separate MCU or a second independent storage die.
+The carrier uses a shared SPI bus with separate NOR and FRAM chip-selects. The latest firmware profile uses a 2 MHz SPI clock and low GPIO speed on PB3/PB4/PB5 for NUCLEO-L432KC (legacy Rev A uses PA5/PA6/PA7). The carrier itself does not contain a separate MCU or a second independent storage die.
 
 The three logical journal replicas share one FRAM package, power rail, SPI bus and controller. They are record-level redundancy, not independent physical failure domains. The active data, backup data and Golden Core also share one NOR die.
 
@@ -48,7 +48,7 @@ The project does not claim to invent ECC, CRC, bad-block management, wear levell
 
 The defensible innovation is their integration into a small, explainable embedded recovery workflow:
 
-- **Evidence-based fault classification:** correctable ECC evidence, CRC mismatch, repeated readback failure and verified backup state are treated as different evidence, not collapsed into one generic memory error.
+- **Evidence-based fault classification:** correctable ECC evidence, CRC mismatch, verified readback result and verified backup state are treated as different evidence, not collapsed into one generic memory error.
 - **Recovery before remapping:** the system verifies that a usable source exists before it erases or overwrites a destination.
 - **Transactional relocation:** recovery intent is persisted before destructive NOR operations; the replacement is read back and verified before the logical mapping changes.
 - **Cold-boot reconstruction:** after power loss, the firmware resolves the persisted transaction rather than assuming the last RAM state was committed.

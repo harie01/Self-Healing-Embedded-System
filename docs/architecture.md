@@ -53,16 +53,16 @@ The target engine context is 240 bytes under the ARM target ABI. The host simula
 
 The physical adapter maps the engine storage interface onto:
 
-- W25Q16JV-compatible SPI NOR: 256-byte pages, 4-KiB erase sectors.
+- Winbond W25Q16RV-M (W25Q16RVCNJM) SPI NOR: 256-byte pages, 4-KiB erase sectors.
 - MB85RS64V SPI FRAM: 8-KiB persistent metadata storage.
 
-The current board allocates 16 dedicated NOR sectors to 16 logical blocks. Each record stores 256 payload bytes, 32 bytes of SECDED and 4 bytes of CRC32C. The one-sector-per-block policy prioritises simple fault isolation and erase semantics over density.
+A task that is durably marked SHED releases its backup mapping (0xFF sentinel) back to the spare allocator; the mapping is not released until the shed decision has a journal quorum. This prevents shed-task backups from remaining permanently reserved while preserving power-cut ordering.\n\nThe physical backend maps 16 logical blocks to 4-KiB NOR sectors spaced 16 sectors (64 KiB) apart: logical block *n* maps to physical sector *16n*. This places each logical block in a distinct 64-KiB erase region and reduces local erase-region common-mode exposure. All copies still share one NOR die, SPI bus, MCU and supply; this is not independent-die redundancy. Each record stores 256 payload bytes, 32 bytes of SECDED and 4 bytes of CRC32C.
 
 ### Layer 3 ? MCU and board HAL
 
 Location: firmware/
 
-The implemented target is STM32L432KC. The board HAL owns clock and SysTick setup, SPI transactions with bounded waits, chip-select handling, UART diagnostics, GPIO, reset-cause capture and external TPS3823 WDI control.
+The implemented target is STM32L432KC. The board HAL owns clock and SysTick setup, SPI transactions with bounded waits, chip-select handling, UART diagnostics, GPIO, reset-cause capture and external TPS3828-33 WDI control.
 
 Only the STM32L432KC target is implemented. Other MCU families require a board HAL, startup/linker setup, pin mapping and hardware validation.
 
@@ -81,7 +81,7 @@ The active block is not overwritten as a diagnostic. The backup is not reused as
 
 ## Persistent metadata
 
-The target journal uses three replicas with two alternating 128-byte slots per replica: six slots, 768 bytes total. A replica contributes one vote; its two slots are generations, not independent votes. The load path requires an exact two-of-three quorum. A corrupt nonblank journal is not treated as virgin media.
+The target journal uses three replicas with two alternating 192-byte wire slots per replica: six slots, 1,152 bytes total. A replica contributes one vote; its two slots are generations, not independent votes. The load path requires an exact two-of-three quorum. A corrupt nonblank journal is not treated as virgin media.
 
 ## Golden Core boundary
 

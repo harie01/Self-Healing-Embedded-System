@@ -27,7 +27,7 @@ Source: Winbond W25Q16JV family datasheet. The official documentation portal cur
 Verified:
 - 16 Mbit = 2 MiB; 256-byte pages; 4-KiB sector erase; supply 2.7–3.6 V.
 - Page Program must not cross a 256-byte page boundary.
-- Earlier Rev G inspection recorded JEDEC EF 40 15 for -IQ/-JQ and EF 70 15 for -IM/-JM. Confirm this against the exact approved suffix/revision before release.
+- Verified against the manufacturer datasheets: W25Q16RV non-M/Q (-IQ/-JQ) returns EF 40 15; W25Q16RV-M (-IM/-JM) returns EF 70 15. The selected W25Q16RVCNJM is the M option, so the approved firmware profile must expect EF 70 15. Sources: [Winbond W25Q16RVCNJM product page](https://winbond.com/hq/product/code-storage-flash/qspi-nor/w25q-rv/?__locale=en&partNo=W25Q16RVCNJM), [W25Q16RV standard datasheet Rev J](https://mm.digikey.com/Volume0/opasdata/d220001/medias/docus/8919/W25Q16RV.pdf), [W25Q16RV_DTR datasheet Rev B](https://www.marthel.pl/katalog/W25Q16RV_DTR%20RevB%2005092024.pdf).
 - BOM entry W25Q16JVSS is not a complete orderable MPN.
 
 Open:
@@ -124,13 +124,13 @@ Do **not** substitute TPS3823-33DBVR on the Nucleo shared NRST line: TI specifie
 
 The Rev B2-J BOM selects **Winbond W25Q16RVCNJM**. Winbond's product page identifies this exact orderable part as a 16-Mbit W25Q-RV device, 2.7?3.6 V, ?40 ?C to +105 ?C, SOP-8, 150-mil. The 150-mil package is consistent with the B2-J `SOIC-8_3.9x4.9mm_P1.27mm` footprint; the earlier concern that this exact MPN might require a 208-mil footprint is not supported by the manufacturer's part page.
 
-The W25Q16RV datasheet Revision J (published 2026-04-01) specifies 2 MiB capacity, 256-byte page programming, 4-KiB sector erase and standard SPI commands used by the driver. Its JEDEC-ID table specifies device ID `0x4015` for the `9Fh` JEDEC-ID command, with Winbond manufacturer ID `0xEF`; this matches the firmware driver's expected three-byte response `EF 40 15`. The driver module retains the historical `w25q16jv` filename, but the implemented command subset is compatible with the selected RV part and the header now documents that scope.
+The standard W25Q16RV datasheet Revision J (2026-04-01) specifies the non-M/Q device ID 0x4015 and explicitly directs M-option devices to the separate DTR datasheet. The W25Q16RV_DTR datasheet Revision B (2024-04-09) lists W25Q16RV-M device ID 0x7015. The selected W25Q16RVCNJM ordering code is the M option, so its expected three-byte JEDEC response is EF 70 15. The firmware RV-M profile and HIL fixture require EF 70 15; EF 40 15 is the non-M/Q response and is deliberately rejected for this BOM. The driver module retains the historical w25q16jv filename for source compatibility, but the selected profile is explicitly RV-M.
 
 Verified from manufacturer documentation:
 - Exact MPN and package: `W25Q16RVCNJM`, SOP-8, 150 mil.
 - Supply and temperature: 2.7?3.6 V; ?40 ?C to +105 ?C.
 - Capacity and geometry: 16 Mbit / 2 MiB; 256-byte pages; 4-KiB sectors.
-- Standard-SPI JEDEC ID: `EF 40 15` using opcode `9Fh`.
+- Selected RV-M JEDEC ID: `EF 70 15` using opcode `9Fh`; non-M/Q RV option: `EF 40 15`.
 - Driver command subset: JEDEC ID (`9Fh`), read status (`05h`), write enable (`06h`), read (`03h`), page program (`02h`) and sector erase (`20h`).
 
 Still open:

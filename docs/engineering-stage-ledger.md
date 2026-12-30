@@ -1,59 +1,78 @@
-# AegisMem — Engineering Stage Ledger (Rev B2-I)
+# AegisMem engineering stage ledger — Rev B2-J
 
-**Snapshot:** 2026-12-28  
-**Branch:** challenge  
-**Expected HEAD:** bd2b4393c2cb5402609cff39f4bcc4c858cde7e722fd85ff5bf9aa8ebc00e403  
-**Repository policy:** preserve existing work; no commit, push, reset, clean, deletion, deployment, or Actions trigger.
+**Snapshot:** 2026-12-30
+**Branch:** challenge
+**Base commit:** 244ff39892ce9734994de94edfe088b79d420e8f718ffad8e81b783f22819dee
+**Working tree:** modified; no commit or push has been performed in this continuation.
+**Release status:** software and CAD checks pass locally; hardware design still has open Rev B2-J changes and physical validation is not complete.
 
 ## Overall status
 
-- **12 of 13 engineering stages complete.**
-- **Stage 13 is partially complete:** native carrier schematic, routing and active KiCad verification are complete; physical inspection, HIL and runtime stack measurement remain open.
-- The six requested closure tasks: **2 complete, 2 partial, 2 blocked by physical hardware availability.**
+- Software/host validation, ARM runtime and factory cross-builds, and current B2-J KiCad ERC/DRC are passing.
+- The Grok 47-finding register is 28 CLOSED, 15 PARTIAL, 4 OPEN. This is not a 100% closure.
+- Do not order/fabricate Rev B2-J until the open hardware changes and physical-fit review are resolved.
 
 ## Stage ledger
 
 | # | Stage | Status | Evidence / limitation |
 |---:|---|---|---|
-| 1 | Architecture and requirements | PASS | system architecture and recovery flow documented |
-| 2 | C99 recovery engine and fail-closed policy | PASS | 29/29 C-core tests; explicit fail-closed when critical spare capacity is exhausted |
-| 3 | NOR/FRAM geometry and power-cut host model | PASS | 4/4 layout tests; host model, not physical power-cut evidence |
-| 4 | Firmware drivers and physical-storage adapter | PASS (host) | driver mocks and end-to-end adapter tests |
-| 5 | NUCLEO-L432KC device profile | PASS (configuration) | PA5/PA6/PA7 SPI; PA4 NOR CS; PB0 FRAM CS; PB1 WDI |
-| 6 | A/B boot metadata policy | PASS (module only) | host tests and target compile coverage; not an executable bootloader |
-| 7 | ARM Cortex-M4F target build | PASS | xPack GCC 15.2.1; 15/15 build steps |
-| 8 | Static stack/ELF analysis | PASS (static only) | 8,192 B reserved; 3,524 B reviewed static worst-case path; 4,668 B static margin |
-| 9 | M2 archived reproduction | PASS / preserved | archived 900- and 1,800-trial evidence and original DLL preserved |
-| 10 | M3 sequential fault campaign | PASS (simulated) | 4,800 trials, 48 groups; zero summary/CSV mismatches, zero silent corruption, zero AegisMem Golden fallback |
-| 11 | Automated regression | PASS | prior fresh host/KiCad aggregate: 13/13; 0 failures |
-| 12 | Demo and presentation content | PASS (simulated/documentary) | browser demo explicitly labelled simulated host model; 12-slide content updated |
-| 13 | Native carrier PCB + physical HIL | PARTIAL | native schematic, routed PCB and active KiCad checks pass; physical assembly/HIL and runtime stack watermark not run |
+| 1 | Architecture and requirements | PASS / PARTIAL | Current architecture and failure domains documented; historical documents still need a repository-wide consistency sweep. |
+| 2 | C99 recovery engine and fail-closed policy | PASS | Current host suite passes; explicit SYS_FAIL_CLOSED path and durable journal ordering covered. |
+| 3 | NOR/FRAM geometry and power-cut host model | PASS (model only) | FRAM wire slot 192 B; six slots consume 1,152 B of 8 KiB; power-cut model is not physical HIL. |
+| 4 | Firmware drivers and physical-storage adapter | PASS (compile + host) | NOR reset/BP/WEL checks; FRAM BP/WEL checks; physical adapter and progress callback; no target-device transaction trace yet. |
+| 5 | NUCLEO-L432KC device profile | PASS (configuration + CAD) | PB3/PB4/PB5 SPI1; PA4 NOR CS; PB0 FRAM CS; PB1 WDI; legacy PA5/PA6/PA7 pads explicit no-connect. |
+| 6 | A/B boot metadata policy | PARTIAL | Versioned metadata and fault capture exist; .golden_core is not a standalone immutable recovery bootloader and Flash WRP is not programmed. |
+| 7 | ARM Cortex-M4 target builds | PASS (cross-build only) | Runtime and factory images built with Arm GNU 15.2.rel1; both ELF checks pass; no physical flash/execute performed. |
+| 8 | Static stack/ELF analysis | PASS (static only) | 8,192 B MSP stack reserved; worst reviewed path 3,788 B including conservative exception frame; 4,404 B static margin; runtime watermark not measured. |
+| 9 | M2 archived reproduction | PARTIAL / historical | Original archived DLL and campaign artifacts are not fully available for replay; do not cite as current-source reproduction. |
+| 10 | M3 sequential fault campaign | PASS (simulation only) | Fresh 2,700 paired trials, 100 per k=1..9 × 3 architectures; source/library/raw CSV hashes verified; task-0 sequential workload only. |
+| 11 | Automated regression | PASS (host) | Integrated runner 18/18 steps with KiCad ERC/DRC and SPICE; Python suite 83 passed, one historical skip. Re-run after final release metadata refresh. |
+| 12 | SPICE feasibility | PASS (behavioural model only) | 17/17 checks; TPS3828 total hysteresis corrected to 30 mV. No transistor-level model or physical electrical proof. |
+| 13 | Native carrier PCB + physical HIL | PARTIAL | ERC 0; DRC 0 violations, 0 unconnected, 0 schematic parity issues; connector map and STEP structure pass. Physical fit, assembly, scope measurements and HIL remain open. |
 
-## Latest Rev B2-I CAD verification
+## Current CAD verification — Rev B2-J
 
-- Native KiCad schematic: `hardware/kicad/aegismem-nucleo-carrier-rev-b2i/aegismem-nucleo-carrier.kicad_sch`.
-- Routed PCB: `hardware/kicad/aegismem-nucleo-carrier-rev-b2i/aegismem-nucleo-carrier.kicad_pcb`.
-- Board: 2 layers, 62 × 48 mm, 31 footprints.
-- Design rules: 0.15 mm minimum trace width; 0.20 mm clearance.
-- ERC: **0 errors, 0 warnings**.
-- DRC with schematic parity: **0 DRC violations, 0 unconnected pads, 0 footprint errors, 0 schematic-parity issues**.
-- KiCad still lists 4 ERC and 5 DRC rule categories as ignored by project defaults. No violations were reported in active checks; ignored categories are not claimed as tested.
+- Schematic: hardware/kicad/aegismem-nucleo-carrier-rev-b2j/aegismem-nucleo-carrier.kicad_sch.
+- PCB: hardware/kicad/aegismem-nucleo-carrier-rev-b2j/aegismem-nucleo-carrier.kicad_pcb.
+- Board outline: 62.1 × 48.1 mm; two copper layers.
+- KiCad CLI 10.0: ERC 0 violations.
+- PCB DRC with severity-all, zone refill and schematic parity: 0 violations, 0 unconnected items, 0 parity issues.
+- Connector verifier: 16 NUCLEO assignments pass; J1/CN3 upper, J2/CN4 lower, USB-right mating orientation; PB3/PB4/PB5 SPI1.
+- Legacy J2.6/J2.7/J2.8 pads are explicit KiCad no-connect nets. The verifier accepts KiCad's synthetic unconnected net names rather than incorrectly requiring net-code zero.
+- STEP structural verifier passes; it does not prove the socket-to-NUCLEO mating fit.
+- PB3/D13 shares LD3 through SB15. SCK edge quality with the populated LED load remains a physical measurement.
 
-## Six closure tasks
+## Current firmware target verification
 
-| Task | Status | Evidence / remaining work |
-|---|---|---|
-| 1. Capture native Rev B2 schematic | COMPLETE | native `.kicad_sch`, project-local memory symbols and project settings |
-| 2. Route all remaining connections | COMPLETE | routed Rev B2-I PCB; 0 unconnected pads |
-| 3. Zero DRC/ERC and resolve ignored checks | PARTIAL | active checks: 0 violations/errors/warnings and 0 parity issues; 9 check categories remain ignored by KiCad defaults and need engineering review |
-| 4. Verify header orientation and BOM | PARTIAL | ST connector mapping and SB16/SB18 isolation requirement checked; exact part package/MPN checked; physical board orientation and received part markings not inspected |
-| 5. Assemble and run SPI/reset/watchdog/power-cut/fault HIL | BLOCKED | requires the actual NUCLEO board, assembled carrier and components |
-| 6. Measure runtime stack watermark | BLOCKED | static analysis exists; runtime measurement requires executing the firmware on the target under representative worst-case load |
+- Runtime ELF: build/arm-nucleo/aegismem_stm32l432.elf.
+- Factory ELF: build/arm-factory/aegismem_stm32l432.elf.
+- Both compile and pass firmware/tools/check_elf.py.
+- Runtime .text: 21,624 B; factory .text: 22,024 B; .golden_core: 80 B; .bss: 176 B; .data: 0 B.
+- MSP stack reservation: 8,192 B; conservative worst-case call chain: 3,788 B; static margin: 4,404 B.
+- No heap allocation/syscall symbols; soft-float target; no VFP/FPU instructions.
+- ADC1 VREFINT (channel 0) and temperature sensor (channel 17) are implemented with calibration and timeout; conversion scaling still uses nominal sensor constants and needs factory-calibrated accuracy verification.
+- Stack high-water reporting is implemented, but runtime high-water must be measured on hardware.
 
-## BOM correction
+## M3 current-source campaign
 
-The Rev B2-I NOR selection is now **Winbond W25Q16RVCNJM**, the current W25Q16RV replacement family in 150-mil SOP-8. The earlier W25Q16JV family is subject to a manufacturer product-termination notice. The W25Q16RV JEDEC ID is EF 40 15, matching the firmware's current ID check. Procurement still needs supplier lead-time and exact-order-code confirmation; the listed lead time is long and Winbond does not commit longevity for this product.
+- Evidence: results/m3_current_source_20261230_final/.
+- 2,700 paired trials: 100 trials × 9 fault depths × 3 architectures.
+- AegisMem application API data availability: 100% for k=1..9; zero silent corruption.
+- Nine injected faults average three relocations because the engine relocates at the three-correctable-event threshold. This is expected and is not a nine-relocation result.
+- The benchmark is deterministic host simulation, not MCU timing or physical fault injection.
+- Dual-bank comparator is not equal-storage N-copy+ECC; random all-task fault placement is not yet covered.
 
-## Release boundary
+## Open hardware and validation gates
 
-AegisMem now has a **CAD-verified, fully routed NUCLEO carrier design and software-verified recovery prototype**. It is **not physically validated, not production-qualified and not cleared for fabrication release** until ignored-check review, physical inspection, BOM procurement sign-off and HIL pass.
+1. Add a WDI debug-isolation jumper correctly: the TPS3828 watchdog disables only when WDI is high impedance; the fitted 1 kOhm pulldown must remain on the MCU side of the series jumper.
+2. Add reviewed bulk capacitance, six-signal SPI probe access and weak MISO bias.
+3. Add appropriate ESD/series protection and optional pull-ups for the J7 expansion interface, or remove/depopulate J7 for the prototype.
+4. Rework long CS/3V3 routes and dense 0402 placement, then rerun DRC, DFM and signal-integrity analysis.
+5. Complete a 1:1 print overlay and actual NUCLEO mating-fit inspection.
+6. Measure SPI waveforms, VDD ripple/current, TPS3828 WDI/RESET timing, internal IWDG reset, worst-case boot/relocation latency and runtime stack high-water.
+7. Run physical power-cut, brownout, retention, endurance and fault-injection tests on recoverable media.
+8. Add KiCad ERC/DRC to CI and pin the ARM compiler/toolchain and web dependency lockfile.
+
+## Release decision
+
+**Rev B2-J is not fabrication-ready.** The present software and CAD evidence supports a reviewed prototype design, not a physically qualified board. Do not describe the 47 Grok findings as fully closed until the open hardware items and physical gates above are completed.

@@ -302,7 +302,7 @@ The latest root README's evidence boundary is appropriately cautious. Preserve t
 - Assemble and inspect the B2-J board.
 - Current-limited first power-up; measure rail voltage, ripple and current.
 - Scope SPI clock/data/CS and watchdog/reset signals.
-- Verify exact NUCLEO revision and SB16/SB18 states.
+- Verify exact NUCLEO revision, PB3/D13 LD3 bridge SB15 state, and measured 2 MHz SCK edge.
 - Confirm temperature rise and power budget.
 
 ### Gate D — Physical fault-injection HIL
@@ -494,7 +494,7 @@ The v2-era regressions for pre-erase durable task shedding and persistent wear-a
 
 ## 21. Device-profile and timing consistency update
 
-The runtime device profile previously labelled JEDEC ID `EF 40 15` as `W25Q16JVSSIQ` and retained JV timing limits (3 ms page program / 400 ms sector erase), while the current Rev B2-J BOM names `W25Q16RVCNJM`. This was a genuine manufacturer-profile inconsistency.
+The runtime device profile previously labelled JEDEC ID `EF 40 15` as `W25Q16JVSSIQ` and retained JV timing limits (3 ms page program / 400 ms sector erase), while the current Rev B2-J BOM names `W25Q16RVCNJM`. This was a genuine manufacturer-profile inconsistency. It is resolved by distinguishing the two RV options: the standard non-M/Q RV device returns EF 40 15, while the RV-M option returns EF 70 15. The selected W25Q16RVCNJM is the M option; device_profiles.c and the HIL mock now select EF 70 15 for that BOM MPN. JEDEC ID still does not prove the full order code or lot.
 
 The profile now names the current BOM part and uses W25Q16RV Rev J limits: 2 ms maximum page program and 240 ms maximum 4-KiB sector erase. The target-integration profile test now asserts the exact profile MPN and both timing fields.
 
@@ -707,7 +707,7 @@ The rail result uses three 100 nF capacitors, a 5 mA assumed background load, a 
 
 ### Firmware adjustment from the circuit review
 
-The firmware previously selected high GPIO speed (OSPEEDR=10) on PA5/PA6/PA7 despite the 2 MHz SPI1 clock. The local revision now selects low GPIO speed (OSPEEDR=00) for those pins in both board profiles. ST DS11451 Rev 4 Table 59 specifies low-speed I/O up to 5 MHz at 50 pF and up to 25 ns rise/fall at 50 pF. The 2 MHz bus is within that specification. The SPICE test uses a 25 ns edge envelope.
+The firmware selects low GPIO speed (OSPEEDR=00) for the 2 MHz SPI1 bus. Rev A uses PA5/PA6/PA7; the B2-J NUCLEO profile uses PB3/PB4/PB5 and leaves the legacy PA pins disconnected from SPI. ST DS11451 Rev 4 Table 59 specifies low-speed I/O up to 5 MHz at 50 pF and up to 25 ns rise/fall at 50 pF. The 2 MHz bus is within that specification. The SPICE test uses a 25 ns edge envelope.
 
 This is a datasheet-supported firmware configuration improvement. It is not a measured physical waveform. The change still needs target build/CI review and oscilloscope verification at both memory pins.
 

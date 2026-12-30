@@ -43,9 +43,9 @@ NOR and FRAM share SPI clock/data lines but have independent chip-selects. The t
 
 | Function | MCU | NUCLEO connector |
 |---|---|---|
-| SPI SCK | PA5 | CN4-8 |
-| SPI MISO | PA6 | CN4-7 |
-| SPI MOSI | PA7 | CN4-6 |
+| SPI SCK | PB3 / D13 | CN4-15 |
+| SPI MISO | PB4 / D12 | CN3-15 |
+| SPI MOSI | PB5 / D11 | CN3-14 |
 | NOR CS# | PA4 | CN4-9 |
 | FRAM CS# | PB0 | CN3-6 |
 | WDI | PB1 | CN3-9 |
@@ -55,7 +55,9 @@ NOR and FRAM share SPI clock/data lines but have independent chip-selects. The t
 | GND | - | CN3-4 / CN4-2 |
 | NRST | - | CN3-3 / CN4-3 |
 
-**Assembly constraint:** SB16 and SB18 must be OFF for this SPI routing. Confirm the exact NUCLEO board revision, header orientation and solder-bridge state before fitting. Do not apply 5 V.
+**Mating orientation (mandatory):** Fit the NUCLEO-L432KC face-up on top of the carrier with its USB connector pointing to the **right**. In this clockwise-rotated orientation, CN3 is the upper row and CN4 is the lower row; J1 mates with CN3 and J2 mates with CN4. Do not mount USB-left: that orientation reverses the rows and misaligns power and signal pins. A 1:1 paper overlay and physical sample-fit check are still required before fabrication.
+
+**SPI assembly note:** SPI1 is now routed on PB3/PB4/PB5 (D13/D12/D11). The legacy PA5/PA6/PA7 connector pads J2.8/J2.7/J2.6 are disconnected from the SPI nets, so SB16/SB18 may remain in their factory state; no bridge surgery is required for SPI. PB3/D13 shares the LD3 user LED through SB15. Check the 2 MHz SCK rise/fall time on the assembled NUCLEO. If the LED load degrades the edge, open SB15 and repeat the measurement. Do not apply 5 V.
 
 ### J7 expansion header pin order
 
@@ -75,7 +77,7 @@ These labels are printed beside the J7 pads on the front silkscreen. J7 has no e
 - Routed C1 VDD directly on F.Cu and returned GND through a local via to the B.Cu plane.
 - Relocated the TPS3828 front silkscreen label.
 - Added a mirrored product/revision legend to B.SilkS in B2-J.
-- No electrical nets, component values, memory devices, connector assignments or watchdog resistor values changed.
+- Moved NUCLEO SPI1 routing from PA5/PA6/PA7 to PB3/PB4/PB5 and updated connector pads J1.14/J1.15/J2.15; the old PA pads are disconnected.
 
 ## CAD and release checks
 

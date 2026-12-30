@@ -1,28 +1,45 @@
-# AegisMem — Final Benchmark Summary (M2 & M3)
+# M3 sequential-fault campaign ? current source (2026-12-30)
 
-**Evidence class:** Compiled host C-engine simulation — **not** physical hardware measurements or field reliability claims.
+**Evidence class: SIMULATION ONLY**
 
-## 1. M3 Sequential Permanent-Fault Campaign Audit (`results/m3_after_fail_closed/`)
+## Reproducibility
 
-Direct verification of `results/m3_after_fail_closed/raw_trials.csv`:
-- **Total trials:** `4,800` (`k = 1..16` × 3 architectures × `100` trials/k)
-- **Unique `(k, architecture)` groups:** `48`
-- **Paired seed consistency (`seed = 20270101 + k*100000 + trial_index`):** **Verified (`True` across all 16 fault counts and 3 architectures)**
-- **Summary vs raw CSV mismatches:** **`0`**
-- **Total `silent_corruption` across all 4,800 trials:** **`0`**
-- **Total `aegismem` `flagged_golden_fallback` across all 1,600 AegisMem trials:** **`0`**
+- Evidence class: compiled host C-engine simulation; not physical measurement.
+- Trials: **2,700 paired runs** (100 trials ? 9 fault depths ? 3 architectures).
+- Seed base: 20261230; each architecture receives the same seed and word/bit schedule.
+- Fault model: one stuck-opposite-reference bit is injected into the currently active task-0 block before each engine tick.
+- Fault schedule conformance: 100% in all groups.
+- Silent-corruption count: 0 in all AegisMem groups.
+- Library SHA-256: a6fa038cb37d8fe4fa19eb0101c3c1f31f6ee3cc4bb9250510cb02c0224741ba.
+- Raw CSV SHA-256: 5d862f26a617e9f7f16de7eda8b0bf0f28eaeb0824a6e2c0154f4814438675b1.
+- Manifest: results/m3_current_source_20261230_final/summary.json.
+- Verification: python experiments/verify_m3_current_source.py --dir results/m3_current_source_20261230_final.
 
-| Faults `k` | `watchdog_only` Survival | `dual_bank` Survival | `aegismem` Survival | `aegismem` Explicit Fail-Closed | `aegismem` Golden Fallback | Silent Corruption |
-| :-: | :-: | :-: | :-: | :-: | :-: | :-: |
-| 1 | 0.00% | 100.00% | **100.00%** | 0.00% | 0.00% | 0 |
-| 2–9 | 0.00% | 0.00% | **100.00%** | 0.00% | 0.00% | 0 |
-| 10–16 | 0.00% | 0.00% | 0.00% | **100.00%** | **0.00%** (down from 90–100% pre-fix) | 0 |
+## Results
 
-### Reproducibility Command
-```powershell
-python experiments\run_m3_sequential.py --trials 100 --max-faults 16 --seed 20270101 --lib results\m3_after_fail_closed\libaegismem_fail_closed.dll --out results\m3_after_fail_closed
-```
+| k | AegisMem API data | Raw active clean | ECC-corrected data served | Mean relocations | p95 model latency (ms) | Dual-bank data | Watchdog-only data |
+|---:|---:|---:|---:|---:|---:|---:|---:|
+| 1 | 100.00% | 0.00% | 100.00% | 0.00 | 10.134 | 100.00% | 0.00% |
+| 2 | 100.00% | 0.00% | 100.00% | 0.00 | 17.779 | 0.00% | 0.00% |
+| 3 | 100.00% | 100.00% | 0.00% | 1.00 | 59.249 | 0.00% | 0.00% |
+| 4 | 100.00% | 0.00% | 100.00% | 1.00 | 66.894 | 0.00% | 0.00% |
+| 5 | 100.00% | 0.00% | 100.00% | 1.00 | 74.539 | 0.00% | 0.00% |
+| 6 | 100.00% | 100.00% | 0.00% | 2.00 | 116.009 | 0.00% | 0.00% |
+| 7 | 100.00% | 0.00% | 100.00% | 2.00 | 123.654 | 0.00% | 0.00% |
+| 8 | 100.00% | 0.00% | 100.00% | 2.00 | 131.299 | 0.00% | 0.00% |
+| 9 | 100.00% | 100.00% | 0.00% | 3.00 | 172.769 | 0.00% | 0.00% |
 
-## 2. M2 Archived Evidence (`results/m2/`)
-- Both archived campaigns (`campaign_900` and `extended_1800`) and the original shared library (`c_core/libaegismem.dll`, SHA-256 `095D82B8DFF07A765E51C0E8A1B2E83CA01C8BEC1C9E4B51A93E694A32CF5CC6`) remain **untouched**.
-- Re-running `verify_m2_reproduction.py` matches archived raw CSVs; `summary.json` / `REPORT.md` differ only on `engine_source_sha256` because `c_core/src/aegismem_engine.c` now contains the fail-closed fix.
+The 9-event run averages **3 completed relocations**, not 9. The engine accumulates correctable events against a per-block threshold; a relocation occurs only when that threshold is reached. At fault depths 1?2, corrected application data remains available without relocation. This is expected thresholded behaviour, not a missing-fault result: the verifier confirms every scheduled event was applied.
+
+## Interpretation and limits
+
+- AegisMem API availability means the application read path returned CRC/ECC-verified data or an explicitly valid result for the tested scenario. It does not mean the raw active block remained clean.
+- The dual-bank and watchdog baselines are simple comparators; they do not have equal storage capacity or identical ECC policy. This is not an equal-storage N-copy benchmark and does not isolate the benefit of recovery policy from extra storage.
+- This is one sequential workload on task 0. It is not random simultaneous fault placement across every task, not an independent failure-domain test, and not physical evidence.
+- Model latency is deterministic simulated time, not a measured STM32L432 cycle distribution. The 0.9 s minimum TPS3828 window still requires target measurement under the worst-case transaction.
+- No physical power-cut, brownout, EMC, retention, endurance or thermal claim follows from this campaign.
+
+## Reproduction
+
+    python experiments/run_m3_sequential.py --trials 100 --max-faults 9 --seed 20261230 --out results/m3_current_source_20261230_final
+    python experiments/verify_m3_current_source.py --dir results/m3_current_source_20261230_final

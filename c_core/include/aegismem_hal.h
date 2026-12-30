@@ -37,6 +37,8 @@ typedef struct {
     uint8_t  stuck0_ecc_mask[AEGIS_BLOCK_WORDS];
     uint8_t  stuck1_ecc_mask[AEGIS_BLOCK_WORDS];
     bool     read_locked_fail;
+    aegis_err_t read_error;
+    uint8_t  read_error_attempts_remaining; /* UINT8_MAX means persistent */
 } aegis_sim_block_t;
 
 typedef struct {
@@ -47,6 +49,8 @@ typedef struct {
 typedef struct {
     aegis_sim_block_t     blocks[AEGIS_NUM_BLOCKS];
     aegis_sim_fram_slot_t fram_slots[AEGIS_FRAM_SLOTS];
+    bool                  fram_slot_write_fail[AEGIS_FRAM_SLOTS];
+    bool                  golden_write_unlocked; /* Explicitly scoped Golden block repair permission. */
     /* Power-cut fault injection: >0 decrements on each write/erase; at 0 triggers torn write */
     int32_t               power_cut_countdown;
     uint32_t              power_cuts_triggered; /* Current runtime; reset on simulated reboot. */
@@ -71,9 +75,12 @@ aegis_err_t aegis_hal_fram_write(aegis_sim_hal_t *hal, uint8_t slot, const aegis
 /* Fault injection API (for simulation & testing) */
 aegis_err_t aegis_hal_inject_stuck_at(aegis_sim_hal_t *hal, uint8_t block_id, uint8_t word_idx,
                                       uint64_t stuck0_mask, uint64_t stuck1_mask);
+aegis_err_t aegis_hal_inject_read_error(aegis_sim_hal_t *hal, uint8_t block_id,
+                                        aegis_err_t error, uint8_t attempts);
 aegis_err_t aegis_hal_inject_transient_flip(aegis_sim_hal_t *hal, uint8_t block_id, uint8_t word_idx,
                                             uint64_t data_flip_mask, uint8_t ecc_flip_mask);
 aegis_err_t aegis_hal_inject_fram_corrupt(aegis_sim_hal_t *hal, uint8_t slot, size_t byte_offset, uint8_t xor_mask);
+aegis_err_t aegis_hal_inject_fram_write_failure(aegis_sim_hal_t *hal, uint8_t slot, bool enabled);
 void        aegis_hal_arm_power_cut(aegis_sim_hal_t *hal, int32_t ops_until_cut);
 /* Arm a cut that survives the next simulated reset and fires during boot recovery. */
 void        aegis_hal_arm_power_cut_after_reset(aegis_sim_hal_t *hal, int32_t ops_until_cut);

@@ -6,6 +6,7 @@
 #include <stdbool.h>
 
 #define AEGIS_NUM_BLOCKS          16U
+#define AEGIS_INVALID_BLOCK       0xFFU
 #define AEGIS_GOLDEN_BLOCK_ID     0U
 #define AEGIS_BLOCK_WORDS         32U   /* 32 x 64-bit words = 256-byte data payload */
 #define AEGIS_BLOCK_PAYLOAD_BYTES (AEGIS_BLOCK_WORDS * 8U)
@@ -34,7 +35,9 @@ typedef enum {
     AEGIS_ERR_TIMEOUT = -10,
     AEGIS_ERR_BUS_ERROR = -11,
     AEGIS_ERR_RECOVERY_PENDING = -12, /* durable progress; next health cycle continues */
-    AEGIS_ERR_CRITICAL_CRASH = -13 /* immutable Golden Core integrity lost */
+    AEGIS_ERR_CRITICAL_CRASH = -13, /* immutable Golden Core integrity lost */
+    AEGIS_ERR_STACK_BUDGET = -14, /* target stack watermark exceeded configured budget */
+    AEGIS_ERR_DEVICE_PROFILE = -15 /* detected memory/supervisor profile does not match the approved BOM */
 } aegis_err_t;
 
 typedef enum {
@@ -60,7 +63,7 @@ typedef enum {
     TASK_NORMAL = 0,
     TASK_RELOCATED = 1,
     TASK_SHED = 2,
-    TASK_GOLDEN_FALLBACK = 3,
+    TASK_RESERVED_LEGACY_3 = 3, /* rejected legacy value; Golden Core is never application data */
     TASK_CRASHED = 4,
     TASK_FAILED_CLOSED = 5 /* critical application data with no verified spare: never serves data */
 } aegis_task_mode_t;
@@ -71,7 +74,7 @@ typedef enum {
     SYS_ISOLATING = 2,
     SYS_RELOCATING = 3,
     SYS_DEGRADED = 4,
-    SYS_GOLDEN_CORE_SAFE_MODE = 5,
+    SYS_RESERVED_LEGACY_5 = 5, /* rejected legacy value; no application Golden fallback exists */
     SYS_CRASHED = 6,
     SYS_FAIL_CLOSED = 7 /* application data fail-closed; diagnostics alive, data invalid */
 } aegis_sys_state_t;

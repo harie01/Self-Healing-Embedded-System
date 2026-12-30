@@ -66,6 +66,16 @@ SECTIONS
         _ebss = .;
     } > RAM
 
+    /* Retained across watchdog/system resets; Reset_Handler must not clear it. */
+    .noinit (NOLOAD) :
+    {
+        . = ALIGN(4);
+        _snoinit = .;
+        *(.noinit) *(.noinit*)
+        . = ALIGN(4);
+        _enoinit = .;
+    } > RAM
+
     /* Strict linker assertions (Gate 3) */
     ASSERT(_etext <= ORIGIN(FLASH) + LENGTH(FLASH), "Application exceeds 240 KiB Flash region")
     ASSERT(_sidata + (_edata - _sdata) <= ORIGIN(FLASH) + LENGTH(FLASH), "Initialized .data load image exceeds 240 KiB Flash region")
@@ -74,6 +84,8 @@ SECTIONS
     ASSERT(_egolden <= ORIGIN(GOLDEN_CORE) + LENGTH(GOLDEN_CORE), "Golden Core exceeds reserved 16 KiB Flash region")
     ASSERT(_sdata >= ORIGIN(RAM) && _edata >= _sdata, "Invalid .data RAM range")
     ASSERT(_sbss >= _edata && _ebss >= _sbss, ".data and .bss overlap in RAM")
+    ASSERT(_ebss <= _snoinit, "BSS and retained no-init RAM overlap")
+    ASSERT(_enoinit <= _sstack, "Retained no-init RAM overlaps reserved 8 KiB stack region")
     ASSERT(_ebss <= _sstack, "Static RAM overlaps reserved 8 KiB stack region")
     ASSERT(_Min_Stack_Size >= 0x2000, "Minimum stack reservation must be at least 8 KiB")
     ASSERT((_edata - _sdata) + (_ebss - _sbss) + _Min_Stack_Size <= LENGTH(RAM), "RAM + reserved stack exceeds 64 KiB")

@@ -18,7 +18,7 @@
 #define AEGIS_PHYS_NUM_SECTORS    16U    /* 16 x 4 KiB = 64 KiB modeled window */
 #define AEGIS_PHYS_NOR_BYTES      (AEGIS_PHYS_NUM_SECTORS * AEGIS_PHYS_SECTOR_SIZE)
 #define AEGIS_PHYS_FRAM_BYTES     8192U
-#define AEGIS_PHYS_FRAM_STRIDE    128U
+#define AEGIS_PHYS_FRAM_STRIDE    192U    /* current six-slot journal wire record */
 
 typedef enum {
     PHYS_OK = 0,

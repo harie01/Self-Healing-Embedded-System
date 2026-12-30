@@ -8,8 +8,8 @@
 - U2 ? W25Q16JV-compatible 2-MiB SPI NOR.
 - U3 ? MB85RS64V 8-KiB SPI FRAM.
 - U4 ? TPS3823-33 supervisor and external watchdog.
-- J4 ? removable NOR chip-select link.
-- J5 ? removable FRAM chip-select link.
+- J5 ? removable NOR chip-select link.
+- J6 ? removable FRAM chip-select link.
 - D3 ? power indicator; D1 ? fault; D2 ? recovered.
 - SW1 ? manual supervisor reset.
 - J1 ? SWD header; J2 ? UART header.
@@ -18,7 +18,7 @@
 
 1. Inspect U1?U4 solder joints and nearby passives under magnification.
 2. With power disconnected, check resistance between J3 3V3 and GND. Investigate a low-resistance short before applying power.
-3. Fit the J4 and J5 links for normal storage operation.
+3. Fit the J5 and J6 links for normal storage operation.
 4. Use a regulated 3.3-V bench supply with a current limit appropriate to the measured board load. Start conservatively and monitor the supply. Do not assume a current draw before measuring it.
 5. Verify J3 polarity from the board silkscreen and schematic before switching on.
 
@@ -72,7 +72,7 @@ The NA fields are intentional. Rev A firmware does not have a calibrated ADC pat
 
 ## 5. First storage provisioning
 
-The normal runtime image does not format blank media. Use the separate one-time factory image described in docs/first-boot-provisioning.md. The factory image erases and initializes reserved NOR sectors and the FRAM journal. After provisioning, power down and flash the normal runtime image. Do not leave the factory image installed for normal operation.
+The normal runtime image does not format blank media. Use the separate one-time factory image described in docs/first-boot-provisioning.md. The factory image imports any valid prior journal wear counters, initializes/repairs the dual-slot FRAM wear record, clears the six journal slots, erases and verifies all spare NOR blocks, then provisions Golden/active/backup records. After provisioning, power down and flash the normal runtime image. Do not leave the factory image installed for normal operation.
 
 ## 6. HIL runner
 
@@ -99,8 +99,8 @@ Only after normal boot and storage readback succeed:
 
 1. Verify UART banner and telemetry CRC.
 2. Capture SCK, MOSI, MISO and both chip-select signals with a logic analyzer.
-3. Remove J4 to test NOR communication loss; restore it before proceeding.
-4. Remove J5 to test FRAM communication loss; restore it before proceeding.
+3. Remove J5 to test NOR communication loss; restore it before proceeding.
+4. Remove J6 to test FRAM communication loss; restore it before proceeding.
 5. Test controlled data corruption using a documented fixture.
 6. Test interrupted page program and sector erase with a controlled power-cut fixture.
 7. Measure reset and WDI timing on the oscilloscope.

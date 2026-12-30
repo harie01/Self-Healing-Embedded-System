@@ -5,7 +5,7 @@ S-06 / S-07: Hardware-in-the-Loop (HIL) Telemetry Decoder & Test Runner.
 Modes:
   --mock            Run self-test with synthetic UART banner + 0xAA 0x55 binary telemetry frame
                     (runnable immediately with no physical board attached).
-  --port COMx       Connect to a real AegisMem Rev A board over USART1 (PA9/PA10, 115200 8N1).
+  --port COMx       Connect to the Rev B2-J NUCLEO-L432KC ST-LINK VCP (115200 8N1).
                     Requires pyserial (`pip install pyserial`).
 """
 
@@ -20,8 +20,8 @@ from typing import Dict, Optional
 FRAME_SYNC = b"\xAA\x55"
 TELEMETRY_PKT_SIZE = 20
 
-EXPECTED_NOR_ID = "0x00EF4015"
-EXPECTED_FRAM_ID = "0x047F0302"
+EXPECTED_NOR_ID = "0x00EF7015"
+EXPECTED_FRAM_ID = "0x047F2303"
 
 
 def crc32c(data: bytes) -> int:
@@ -73,17 +73,20 @@ def decode_telemetry_frame(raw: bytes) -> Dict[str, object]:
 
 def run_mock_selftest() -> int:
     sample_banner = (
-        "\r\n=== AegisMem Rev A (STM32L432KCU6) ===\r\n"
+        "\r\n=== AegisMem Rev B2-J (NUCLEO-L432KC) ===\r\n"
         "RESET CAUSE  : 0x00000004\r\n"
-        "NOR JEDEC ID : 0x00EF4015\r\n"
-        "FRAM RDID    : 0x047F0302\r\n"
+        "NOR JEDEC ID : 0x00EF7015\r\n"
+        "FRAM RDID    : 0x047F2303\r\n"
         "VDD (mV hex) : NA\r\n"
         "MCU DIE dC   : NA\r\n"
-        "CURRENT (mA) : NA (Rev A bare R14 shunt)\r\n"
+        "CURRENT (mA) : NA (not measured by Rev B2-J firmware)\r\n"
     )
     info = parse_banner(sample_banner)
     assert info["nor_id"] == EXPECTED_NOR_ID, f"Unexpected NOR ID: {info['nor_id']}"
     assert info["fram_id"] == EXPECTED_FRAM_ID, f"Unexpected FRAM ID: {info['fram_id']}"
+    wrong_parts = parse_banner("NOR JEDEC ID : 0x00EF4015\nFRAM RDID : 0x047F0302\n")
+    assert (wrong_parts["nor_id"] != EXPECTED_NOR_ID and
+            wrong_parts["fram_id"] != EXPECTED_FRAM_ID), "Legacy memory IDs must not pass Rev B2-J HIL"
     assert info["vdd_hex"] is None and info["temp_hex"] is None
 
     mock_pkt = bytearray(TELEMETRY_PKT_SIZE)
@@ -105,8 +108,8 @@ def run_mock_selftest() -> int:
     print("=== AegisMem HIL Runner (MOCK SELF-TEST) ===")
     print(f"  NOR ID  : {info['nor_id']} (OK)")
     print(f"  FRAM ID : {info['fram_id']} (OK)")
-    print("  VDD     : NA (not measured by Rev A firmware)")
-    print("  MCU die : NA (not calibrated)")
+    print("  VDD     : NA (not measured by current firmware)")
+    print("  MCU die : NA (not calibrated on this board revision)")
     print(f"  Packet  : magic={decoded['magic']} seq={decoded['seq']} len={decoded['len']} B")
     print(f"  CRC32C  : {decoded['crc32c']} (valid)")
     print("RESULT: PASS (mock only; NO physical hardware tested)")
@@ -140,8 +143,13 @@ def run_serial(port: str, baud: int, timeout_s: float) -> int:
         except ValueError as exc:
             print(f"Telemetry frame error: {exc}")
             ok = False
+        else:
+            if decoded["magic"] != "0xA55A":
+                print("Telemetry frame has an unexpected magic value.")
+                ok = False
     else:
         print("No complete binary telemetry frame received in this read window.")
+        ok = False
 
     print("RESULT:", "PASS" if ok else "FAIL")
     return 0 if ok else 1

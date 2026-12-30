@@ -8,7 +8,8 @@ Runs:
   3. Physical memory geometry & power-cut tests (E-02 / S-03)
   4. STM32L432 default-profile firmware driver host tests (F-01..F-07)
   5. NUCLEO-L432KC board-profile and VCP pin-map host tests
-  6. Python unit tests (challenge_model + teaching simulator)
+  6. Lab-only UART application-record and physical fault-injection command tests
+  7. Python unit tests (challenge_model + teaching simulator)
   7. HIL runner mock self-test (S-06 / S-07)
   8. Model-driven virtual SPI board HIL (actual firmware drivers against stateful device models)
   9. Rev B2-J release manifest integrity (SHA-256 and file-set check)
@@ -119,11 +120,16 @@ def main() -> int:
     parser.add_argument("--with-kicad", action="store_true", help="Also run KiCad ERC and DRC on the current Rev B2-J carrier")
     parser.add_argument("--with-spice", action="store_true", help="Also run the B2-J ngspice circuit-level validation matrix")
     parser.add_argument("--json-out", type=Path, default=None, help="Optional path to write JSON summary")
+    parser.add_argument(
+        "--cc",
+        default=os.environ.get("CC", "gcc"),
+        help="Host C compiler executable (default: CC environment variable or gcc)",
+    )
     args = parser.parse_args()
 
-    gcc = shutil.which("gcc")
+    gcc = shutil.which(args.cc)
     if not gcc:
-        print("ERROR: gcc not found on PATH.", file=sys.stderr)
+        print(f"ERROR: host C compiler {args.cc!r} not found on PATH.", file=sys.stderr)
         return 1
 
     ext = ".exe" if os.name == "nt" else ""
@@ -207,6 +213,28 @@ def main() -> int:
         if r_fw_nucleo["status"] == "PASS":
             results.append(run_step("Run NUCLEO-L432KC profile host tests", [str(fw_nucleo_bin)]))
 
+        # 6. Lab-only UART command path: compile-time gated; never enabled by default firmware builds.
+        fw_lab_bin = tmp_path / f"test_firmware_drivers_uart_fault{ext}"
+        r_fw_lab = run_step(
+            "Build UART fault-injection lab profile host tests",
+            [
+                gcc,
+                *CFLAGS,
+                "-DAEGIS_TARGET_NO_SIM",
+                "-DAEGIS_BOARD_NUCLEO_L432KC",
+                "-DAEGIS_ENABLE_UART_FAULT_INJECTION",
+                "-Ifirmware/include",
+                "-Ic_core/include",
+                "-o",
+                str(fw_lab_bin),
+                *FW_DRIVER_SRCS,
+                "firmware/tests/test_firmware_drivers.c",
+            ],
+        )
+        results.append(r_fw_lab)
+        if r_fw_lab["status"] == "PASS":
+            results.append(run_step("Run UART fault-injection lab profile tests", [str(fw_lab_bin)]))
+
         # 6. Python unit tests
         results.append(
             run_step(
@@ -264,6 +292,7 @@ def main() -> int:
                             "--severity-all",
                             "--units",
                             "mm",
+                            "--refill-zones",
                             "--all-track-errors",
                             "--schematic-parity",
                             "--exit-code-violations",

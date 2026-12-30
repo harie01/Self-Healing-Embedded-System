@@ -5,7 +5,7 @@ static const aegis_mem_profile_t g_mem_profiles[] = {
         "Winbond", "W25Q16RVCNJM", "active",
         MEM_KIND_SPI_NOR, 2U * 1024U * 1024U, 256U, 4096U,
         133000000U, (1U << 0) | (1U << 3),
-        3U, { 0xEFU, 0x40U, 0x15U, 0x00U },
+        3U, { 0xEFU, 0x70U, 0x15U, 0x00U },
         2000U, 240U, 2700U, 3600U,
         "min 100k P/E cycles; exact MPN has no listed automotive grade/longevity commitment",
         true
@@ -14,7 +14,7 @@ static const aegis_mem_profile_t g_mem_profiles[] = {
         "Winbond", "W25Q16JVSSIM", "active",
         MEM_KIND_SPI_NOR, 2U * 1024U * 1024U, 256U, 4096U,
         133000000U, (1U << 0) | (1U << 3),
-        3U, { 0xEFU, 0x70U, 0x15U, 0x00U },
+        3U, { 0xEFU, 0x40U, 0x15U, 0x00U },
         3000U, 400U, 2700U, 3600U,
         "min 100k P/E cycles (DTR/IM variant; confirm reel suffix before enabling)",
         false
@@ -49,11 +49,17 @@ static const aegis_mem_profile_t g_mem_profiles[] = {
 };
 
 static const aegis_supervisor_profile_t g_sup_tps3828 = {
-    "Texas Instruments", "TPS3828-33DBVR", true, 2930U, 200U, 1600U, true
+    "Texas Instruments", "TPS3828-33DBVR", true,
+    2860U, 2930U, 3000U, 30U,
+    120U, 200U, 300U,
+    900U, 1600U, 2500U, true
 };
 
 static const aegis_supervisor_profile_t g_sup_tps3823 = {
-    "Texas Instruments", "TPS3823-33DBVR", false, 2930U, 200U, 1600U, true
+    "Texas Instruments", "TPS3823-33DBVR", false,
+    2860U, 2930U, 3000U, 30U,
+    120U, 200U, 300U,
+    900U, 1600U, 2500U, true
 };
 
 size_t aegis_get_mem_profile_count(void) {

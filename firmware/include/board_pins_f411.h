@@ -2,11 +2,11 @@
 #define AEGIS_BOARD_PINS_F411_H
 
 /*
- * Priority 3: Second MCU board-configuration profile:
+ * Legacy/experimental alternate board-configuration header:
  *   STM32F411CEU6 ("Black Pill", UFQFPN48, 512 KiB Flash, 128 KiB SRAM, Cortex-M4F).
  *
- * NOTE: Pin mappings follow standard STM32F411CEU6 SPI1/USART1/SWD alternate functions.
- * Status: HOST-COMPILED & CONFIGURATION-TESTED ONLY (no physical F411 board tested).
+ * This header is not selected by the current NUCLEO firmware target. It is
+ * compile-only reference data; no physical F411 board has been validated.
  */
 
 #include <stdint.h>
@@ -41,6 +41,9 @@
 #define BOARD_PIN_UART_RX_BIT         10U /* PA10 USART1_RX */
 
 #define BOARD_VDD_NOMINAL_MV          3300U
-#define BOARD_TPS3828_TIMEOUT_MS      1600U
+#define BOARD_SUPERVISOR_OPEN_DRAIN_RESET 1U
+#define BOARD_SUPERVISOR_TIMEOUT_MIN_MS  900U
+#define BOARD_SUPERVISOR_TIMEOUT_TYP_MS  1600U
+#define BOARD_SUPERVISOR_TIMEOUT_MAX_MS  2500U
 
 #endif /* AEGIS_BOARD_PINS_F411_H */

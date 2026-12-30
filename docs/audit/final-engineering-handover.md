@@ -1,3 +1,5 @@
+> **Superseded status correction (2026-12-30):** The M3 campaign recorded below is historical, not current-source acceptance evidence. Its harness did not drain every RECOVERY_PENDING transaction before injecting the next event and used raw-media equality instead of the AegisMem application read API as its success oracle. The corrected 4,800-trial campaign is results/m3_after_transaction_drain/ and is summarized in docs/final-benchmark-summary.md.
+
 # AegisMem Engineering Handover — Fail-Closed Completion & Verification Report
 
 **Date:** 2026-12-28  
@@ -27,7 +29,7 @@ Approved architectural rule implemented across `c_core/`:
   - Last valid backup metadata (`backup_block`, `expected_crc32c`, `version`) is preserved.
   - Task is never remapped to Golden Core block 0 and never reported as alive/recovered.
   - `aegis_engine_tick()` continues processing independent tasks and encoding explicit telemetry, returning `AEGIS_ERR_NO_SPARE`.
-  - `aegis_journal.c` accepts `TASK_FAILED_CLOSED` / `SYS_FAIL_CLOSED` and rejects `TASK_GOLDEN_FALLBACK` / `active_block == 0`.
+  - `aegis_journal.c` accepts `TASK_FAILED_CLOSED` / `SYS_FAIL_CLOSED` and rejects `TASK_RESERVED_LEGACY_3` / `active_block == 0`.
   - `aegis_engine_cold_boot_storage()` skips `TASK_FAILED_CLOSED` and keeps `SYS_FAIL_CLOSED` sticky across restarts.
 
 **C99 test suite (`tests/test_c_core.c`):** **29/29 passed, 0 failed** (strict `-std=c99 -O2 -Wall -Wextra -Werror -pedantic -Wshadow -Wconversion`).
@@ -42,7 +44,7 @@ Approved architectural rule implemented across `c_core/`:
 - `tests/test_m2_reproduction.py` passed inside `unittest`.
 
 ### M3 (4,800 Paired-Seed Sequential Permanent-Fault Trials)
-- Updated `experiments/run_m3_sequential.py` to distinguish `explicit_fail_closed` (`sys_state == 7`), `flagged_golden_fallback` (`sys_state == 5`), and true `silent_corruption` (`sys_state not in (5, 7)`), and added `--lib` so the archived M2 DLL is never overwritten.
+- Updated `experiments/run_m3_sequential.py` to distinguish `explicit_fail_closed` (`sys_state == 7`), `legacy_state_5_misclassification` (`sys_state == 5`), and true `silent_corruption` (`sys_state not in (5, 7)`), and added `--lib` so the archived M2 DLL is never overwritten.
 - Compiled the corrected fail-closed shared library to `results/m3_after_fail_closed/libaegismem_fail_closed.dll`.
 - **Command:**
   ```powershell

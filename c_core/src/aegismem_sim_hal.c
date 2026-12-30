@@ -1,4 +1,5 @@
 #include "aegismem_hal.h"
+#include "aegismem_ecc.h"
 #include <string.h>
 
 static void apply_stuck_masks(aegis_sim_block_t *blk, uint8_t w) {
@@ -46,6 +47,16 @@ aegis_err_t aegis_hal_read_block(aegis_sim_hal_t *hal, uint8_t block_id,
     hal->sim_time_us += AEGIS_TIMING_SPI_READ_BLOCK_US;
     if (blk->read_locked_fail) {
         return AEGIS_ERR_STUCK_AT_FAULT;
+    }
+    if (blk->read_error_attempts_remaining > 0U) {
+        aegis_err_t injected = blk->read_error;
+        if (blk->read_error_attempts_remaining != UINT8_MAX) {
+            blk->read_error_attempts_remaining--;
+            if (blk->read_error_attempts_remaining == 0U) {
+                blk->read_error = AEGIS_OK;
+            }
+        }
+        return injected;
     }
     for (uint8_t w = 0U; w < AEGIS_BLOCK_WORDS; ++w) {
         apply_stuck_masks(blk, w);
@@ -158,6 +169,9 @@ aegis_err_t aegis_hal_fram_write(aegis_sim_hal_t *hal, uint8_t slot, const aegis
     if (hal == NULL || slot >= AEGIS_FRAM_SLOTS || in_map == NULL) {
         return AEGIS_ERR_INVALID_ARG;
     }
+    if (hal->fram_slot_write_fail[slot]) {
+        return AEGIS_ERR_WRITE_VERIFY_FAIL;
+    }
     hal->sim_time_us += AEGIS_TIMING_FRAM_WRITE_US;
     const uint8_t *src = (const uint8_t *)in_map;
     size_t sz = sizeof(aegis_fault_map_t);
@@ -187,6 +201,17 @@ aegis_err_t aegis_hal_inject_stuck_at(aegis_sim_hal_t *hal, uint8_t block_id, ui
     return AEGIS_OK;
 }
 
+aegis_err_t aegis_hal_inject_read_error(aegis_sim_hal_t *hal, uint8_t block_id,
+                                        aegis_err_t error, uint8_t attempts) {
+    if (hal == NULL || block_id >= AEGIS_NUM_BLOCKS || attempts == 0U ||
+        (error != AEGIS_ERR_TIMEOUT && error != AEGIS_ERR_BUS_ERROR)) {
+        return AEGIS_ERR_INVALID_ARG;
+    }
+    hal->blocks[block_id].read_error = error;
+    hal->blocks[block_id].read_error_attempts_remaining = attempts;
+    return AEGIS_OK;
+}
+
 aegis_err_t aegis_hal_inject_transient_flip(aegis_sim_hal_t *hal, uint8_t block_id, uint8_t word_idx,
                                             uint64_t data_flip_mask, uint8_t ecc_flip_mask) {
     if (hal == NULL || block_id >= AEGIS_NUM_BLOCKS || word_idx >= AEGIS_BLOCK_WORDS) {
@@ -203,6 +228,14 @@ aegis_err_t aegis_hal_inject_fram_corrupt(aegis_sim_hal_t *hal, uint8_t slot, si
         return AEGIS_ERR_INVALID_ARG;
     }
     hal->fram_slots[slot].raw[byte_offset] ^= xor_mask;
+    return AEGIS_OK;
+}
+
+aegis_err_t aegis_hal_inject_fram_write_failure(aegis_sim_hal_t *hal, uint8_t slot, bool enabled) {
+    if (hal == NULL || slot >= AEGIS_FRAM_SLOTS) {
+        return AEGIS_ERR_INVALID_ARG;
+    }
+    hal->fram_slot_write_fail[slot] = enabled;
     return AEGIS_OK;
 }
 
@@ -256,6 +289,9 @@ static aegis_err_t sim_journal_write(void *ctx, uint8_t slot, const uint8_t *in_
     aegis_sim_hal_t *hal = (aegis_sim_hal_t *)ctx;
     if (hal == NULL || slot >= AEGIS_FRAM_SLOTS || in_bytes == NULL || len > AEGIS_JOURNAL_WIRE_BYTES) {
         return AEGIS_ERR_INVALID_ARG;
+    }
+    if (hal->fram_slot_write_fail[slot]) {
+        return AEGIS_ERR_WRITE_VERIFY_FAIL;
     }
     hal->sim_time_us += AEGIS_TIMING_FRAM_WRITE_US;
     if (check_power_cut(hal)) {
@@ -311,6 +347,29 @@ static void sim_reset_runtime(void *ctx) {
     }
 }
 
+static aegis_err_t sim_restore_golden_block_op(void *ctx, const uint64_t *plain_words,
+                                                 uint32_t expected_crc32c) {
+    aegis_sim_hal_t *hal = (aegis_sim_hal_t *)ctx;
+    aegis_ecc_word_t encoded[AEGIS_BLOCK_WORDS];
+    if (hal == NULL || plain_words == NULL ||
+        aegis_crc32c((const uint8_t *)plain_words,
+                     AEGIS_BLOCK_WORDS * sizeof(uint64_t)) != expected_crc32c) {
+        return AEGIS_ERR_INVALID_ARG;
+    }
+    for (uint8_t i = 0U; i < AEGIS_BLOCK_WORDS; ++i) {
+        encoded[i].data = plain_words[i];
+        encoded[i].ecc = aegis_hamming7264_encode(plain_words[i]);
+    }
+    bool was_unlocked = hal->golden_write_unlocked;
+    hal->golden_write_unlocked = true;
+    aegis_err_t err = aegis_hal_erase_block(hal, AEGIS_GOLDEN_BLOCK_ID);
+    if (err == AEGIS_OK) {
+        err = aegis_hal_write_block(hal, AEGIS_GOLDEN_BLOCK_ID, encoded, expected_crc32c);
+    }
+    hal->golden_write_unlocked = was_unlocked;
+    return err;
+}
+
 static const aegis_storage_ops_t g_sim_storage_ops = {
     sim_read_block,
     sim_erase_block,
@@ -321,7 +380,9 @@ static const aegis_storage_ops_t g_sim_storage_ops = {
     sim_get_erase_count,
     sim_get_time_us,
     sim_add_time_us,
-    sim_reset_runtime
+    sim_reset_runtime,
+    NULL, /* progress_checkpoint: simulator has no external watchdog */
+    sim_restore_golden_block_op
 };
 
 void aegis_sim_hal_bind_storage(aegis_sim_hal_t *hal, aegis_storage_t *out_storage) {

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import csv
 import hashlib
+import json
 import re
 import struct
 import sys
@@ -102,11 +103,14 @@ def verify_connector_pad_nets() -> list[str]:
         ("J1", "6"): "FRAM_CS_MCU", ("J1", "7"): "PB7_SPARE",
         ("J1", "8"): "PB6_SPARE", ("J1", "9"): "WDI",
         ("J1", "12"): "CS_AUX_N",
+        ("J1", "14"): "SPI_MOSI", ("J1", "15"): "SPI_MISO",
         ("J2", "2"): "GND", ("J2", "3"): "NRST",
-        ("J2", "6"): "SPI_MOSI", ("J2", "7"): "SPI_MISO",
-        ("J2", "8"): "SPI_SCK", ("J2", "9"): "NOR_CS_MCU",
+        ("J2", "6"): "unconnected-(J2-Pin_6-Pad6)",
+        ("J2", "7"): "unconnected-(J2-Pin_7-Pad7)",
+        ("J2", "8"): "unconnected-(J2-Pin_8-Pad8)",
+        ("J2", "9"): "NOR_CS_MCU",
         ("J2", "11"): "RECOVERED_LED_N", ("J2", "12"): "FAULT_LED_N",
-        ("J2", "14"): "+3V3",
+        ("J2", "14"): "+3V3", ("J2", "15"): "SPI_SCK",
         ("J7", "1"): "+3V3", ("J7", "2"): "GND",
         ("J7", "3"): "PB6_SPARE", ("J7", "4"): "PB7_SPARE",
         ("J7", "5"): "CS_AUX_N",
@@ -129,6 +133,73 @@ def verify_connector_pad_nets() -> list[str]:
         if found != expected_net:
             failures.append(f"PCB pad net {key[0]}.{key[1]}: expected {expected_net}, got {found}")
     return failures
+
+def verify_source_sync():
+    errors = []
+    source_dir = RELEASE_DIR / "source"
+    source_files = {
+        "aegismem-nucleo-carrier.kicad_pcb": HERE / "aegismem-nucleo-carrier.kicad_pcb",
+        "aegismem-nucleo-carrier.kicad_sch": HERE / "aegismem-nucleo-carrier.kicad_sch",
+        "aegismem-nucleo-carrier.kicad_pro": HERE / "aegismem-nucleo-carrier.kicad_pro",
+        "AegisMem.kicad_sym": HERE / "AegisMem.kicad_sym",
+        "sym-lib-table": HERE / "sym-lib-table",
+        "bom.csv": HERE / "bom.csv",
+    }
+    metadata_path = RELEASE_DIR / "EXPORT-METADATA.json"
+    metadata = None
+    if not metadata_path.is_file():
+        errors.append("missing release EXPORT-METADATA.json")
+    else:
+        try:
+            metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError) as exc:
+            errors.append(f"invalid EXPORT-METADATA.json: {exc}")
+    if metadata is not None:
+        if metadata.get("revision") != "B2-J":
+            errors.append("release export metadata revision is not B2-J")
+        if not metadata.get("kicad_cli_version"):
+            errors.append("release metadata is missing KiCad CLI version")
+        hashes = metadata.get("source_sha256")
+        if not isinstance(hashes, dict):
+            errors.append("release metadata source_sha256 map is missing")
+            hashes = {}
+    else:
+        hashes = {}
+    for name, live_path in source_files.items():
+        copy_path = source_dir / name
+        if not live_path.is_file():
+            errors.append(f"live source file missing: {live_path}")
+            continue
+        live_hash = hashlib.sha256(live_path.read_bytes()).hexdigest().upper()
+        if not copy_path.is_file():
+            errors.append(f"release source snapshot missing: {name}")
+            continue
+        copy_hash = hashlib.sha256(copy_path.read_bytes()).hexdigest().upper()
+        if copy_hash != live_hash:
+            errors.append(f"release source snapshot is stale: {name}")
+        if hashes.get(name) != live_hash:
+            errors.append(f"release metadata source hash mismatch: {name}")
+    release_bom = RELEASE_DIR / "bom.csv"
+    live_bom = HERE / "bom.csv"
+    if not release_bom.is_file() or not live_bom.is_file():
+        errors.append("release BOM copy or live BOM is missing")
+    elif hashlib.sha256(release_bom.read_bytes()).digest() != hashlib.sha256(live_bom.read_bytes()).digest():
+        errors.append("release BOM differs from current B2-J BOM")
+    for name in (
+        "aegismem-b2j-top.png", "aegismem-b2j-bottom.png",
+        "layers/front-copper.svg", "layers/back-copper.svg",
+        "layers/front-silkscreen.svg", "layers/back-silkscreen.svg",
+        "schematic/aegismem-nucleo-carrier.svg",
+    ):
+        live_path = HERE / "renders" / name
+        release_path = RELEASE_DIR / "renders" / name
+        if live_path.is_file() and (
+            not release_path.is_file()
+            or hashlib.sha256(live_path.read_bytes()).digest() != hashlib.sha256(release_path.read_bytes()).digest()
+        ):
+            errors.append(f"release render snapshot missing or stale: {name}")
+    return errors
+
 
 def verify_visual_assets() -> list[str]:
     failures: list[str] = []
@@ -238,13 +309,15 @@ def main() -> int:
         failures.append("schematic.net must use a portable relative source path, not a workstation-specific absolute path")
     failures.extend(verify_visual_assets())
 
+    failures.extend(verify_source_sync())
+
     if failures:
         for failure in failures:
             print(f"FAIL: {failure}", file=sys.stderr)
         print(f"FAIL: {len(failures)} release/identity/visual issue(s)")
         return 1
 
-    print(f"PASS: {len(rows)} release files; hashes, 21 connector pad nets, two-sided silkscreen, BOM pin order and eight visual assets verified.")
+    print(f"PASS: {len(rows)} release files; hashes, PB3/PB4/PB5 pad map, source snapshot hashes, BOM, renders and schematic parity inputs verified.")
     return 0
 
 
