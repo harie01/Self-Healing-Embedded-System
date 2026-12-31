@@ -42,7 +42,8 @@ def canonical_hash_bytes(path: Path, data: bytes) -> bytes:
     """Return platform-independent bytes for release sizes and SHA-256."""
     if path.suffix.lower() not in TEXT_SUFFIXES:
         return data
-    return data.replace(b"\\r\\n", b"\\n").replace(b"\\r", b"\\n").replace(b"\\n", b"\\r\\n")
+    lf=bytes((10,)); cr=bytes((13,)); crlf=cr+lf
+    return data.replace(crlf,lf).replace(cr,lf).replace(lf,crlf)
 
 
 def digest(p:Path)->str:
