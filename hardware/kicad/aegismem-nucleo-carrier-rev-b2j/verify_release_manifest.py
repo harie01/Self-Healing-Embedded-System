@@ -177,8 +177,9 @@ def verify_source_sync():
         copy_hash = hashlib.sha256(copy_path.read_bytes()).hexdigest().upper()
         if copy_hash != live_hash:
             errors.append(f"release source snapshot is stale: {name}")
-        if hashes.get(name) != live_hash:
-            errors.append(f"release metadata source hash mismatch: {name}")
+        expected_hash = hashes.get(name)
+        if expected_hash != live_hash:
+            errors.append(f"release metadata source hash mismatch: {name} expected={expected_hash} actual={live_hash}")
     release_bom = RELEASE_DIR / "bom.csv"
     live_bom = HERE / "bom.csv"
     if not release_bom.is_file() or not live_bom.is_file():
@@ -289,8 +290,9 @@ def main() -> int:
         if len(payload) != expected_size:
             failures.append(f"size mismatch: {normalized} expected={expected_size} actual={len(payload)}")
         digest = hashlib.sha256(payload).hexdigest().upper()
-        if digest != (row.get("SHA256") or "").upper():
-            failures.append(f"SHA-256 mismatch: {normalized}")
+        expected_digest = (row.get("SHA256") or "").upper()
+        if digest != expected_digest:
+            failures.append(f"SHA-256 mismatch: {normalized} expected={expected_digest} actual={digest}")
 
     actual = {
         path.relative_to(RELEASE_DIR).as_posix()
