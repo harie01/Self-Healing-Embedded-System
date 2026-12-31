@@ -399,6 +399,15 @@ static aegis_err_t load_storage_internal(
     return AEGIS_OK;
 }
 
+aegis_err_t aegis_journal_validate_quorum_storage(const aegis_storage_t *storage) {
+    aegis_fault_map_t current;
+    if (storage == NULL || storage->ops == NULL || storage->ops->journal_read == NULL) {
+        return AEGIS_ERR_INVALID_ARG;
+    }
+    /* This is deliberately read-only: no repair or write is allowed during preflight. */
+    return load_storage_internal(storage, &current, NULL, NULL, NULL);
+}
+
 aegis_err_t aegis_journal_load_storage(const aegis_storage_t *storage,
                                        aegis_fault_map_t *out_map,
                                        uint32_t *healed_slots) {

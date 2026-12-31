@@ -11,6 +11,24 @@
 #define AEGIS_RECORD_BYTES (AEGIS_BLOCK_WORDS * 8U)
 enum { AEGIS_EVIDENCE_ECC_CORRECTED=0x01U, AEGIS_EVIDENCE_BLOCK_CRC_MATCH=0x02U, AEGIS_EVIDENCE_TASK_CRC_MATCH=0x04U, AEGIS_EVIDENCE_BACKUP_VERIFIED=0x08U, AEGIS_EVIDENCE_REPLACEMENT_READBACK=0x10U, AEGIS_EVIDENCE_PERSISTED_SUSPECT=0x20U, AEGIS_EVIDENCE_READ_INSTABILITY=0x40U };
 typedef enum { AEGIS_CONFIDENCE_OBSERVED=1U, AEGIS_CONFIDENCE_CORROBORATED=2U } aegis_fault_confidence_t;
+
+/* Evidence-Convergent Recovery Gate (ECRG): fail-closed authorization policy. */
+typedef enum {
+    AEGIS_ECRG_DEFER = 0U,     /* evidence incomplete or storage/journal path unhealthy */
+    AEGIS_ECRG_REJECT = 1U,    /* contradictory/insufficient basis for destructive recovery */
+    AEGIS_ECRG_AUTHORIZE = 2U /* all independent evidence classes available in this design agree */
+} aegis_ecrg_decision_t;
+typedef struct {
+    bool stable_fault;          /* identical raw samples across temporal corroboration */
+    bool secded_uncorrectable;  /* independent ECC classifier */
+    bool task_crc_mismatch;     /* independent payload-integrity classifier */
+    bool persistent_suspect;    /* corrected faults persisted to the configured threshold */
+    bool persisted_quarantine;  /* previously committed suspect/dead state */
+    bool backup_verified;       /* backup independently read and ECC/CRC validated */
+    bool transport_healthy;     /* no timeout/bus error during evidence collection */
+    bool journal_quorum;        /* read-only 2-of-3 metadata quorum preflight */
+} aegis_ecrg_evidence_t;
+aegis_ecrg_decision_t aegis_ecrg_evaluate(const aegis_ecrg_evidence_t *evidence);
 typedef enum {
     AEGIS_EVENT_CORRECTABLE_SINGLE_BIT = 1U,
     AEGIS_EVENT_STORAGE_INTEGRITY = 2U,

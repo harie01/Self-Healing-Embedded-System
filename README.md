@@ -55,7 +55,7 @@ The three logical journal replicas share one physical FRAM device. They are not 
 
 ## Innovation and trade-offs
 
-The differentiator is the recovery protocol around the memory: persistent intent, verify-before-restore, quarantine, readback validation and explicit fail-closed states. The new Temporal-Replica Corroboration (TRC) gate requires a failing raw read to be reproduced by two subsequent full reads before the engine can quarantine the region; inconsistent samples are logged and deferred without consuming a spare. TRC is implemented and host-tested (54/54 C core tests), but not yet validated against physical SPI noise. In the tested model AegisMem contains deeper sequential faults than the dual-bank baseline, but costs more recovery time and write/erase work. It is a fault-containment design, not a latency-optimised memory driver.
+The differentiator is the recovery protocol around the memory: persistent intent, verify-before-restore, quarantine, readback validation and explicit fail-closed states. Temporal-Replica Corroboration (TRC) requires a failing raw read to be reproduced by two subsequent full reads. The Evidence-Convergent Recovery Gate (ECRG) then requires stable fault evidence, a verified backup, healthy transport and a read-only 2-of-3 journal quorum before destructive quarantine/relocation; the commit path rechecks quorum before NOR mutation. ECRG and TRC are host-tested (55/55 C core tests), but not yet validated against physical SPI noise. The three journal replicas remain on one FRAM die: this is logical redundancy, not independent physical redundancy. See [ECRG and journal failure-domain design](docs/research/ecrg-and-journal-failure-domains.md) for the explicit hardware limitation and next-revision architecture. In the tested model AegisMem contains deeper sequential faults than the dual-bank baseline, but costs more recovery time and write/erase work. It is a fault-containment design, not a latency-optimised memory driver.
 
 ## Methodology and evidence
 
@@ -120,6 +120,7 @@ Open the current design with `hardware/kicad/aegismem-nucleo-carrier-rev-b2j/aeg
 ## Further reading
 
 - [Engineering feasibility and innovation review](docs/feasibility-innovation-research-review.md)
+- [ECRG and journal failure-domain design](docs/research/ecrg-and-journal-failure-domains.md)
 - [Design overview](docs/design-overview.md)
 - [Engineering methodology](docs/engineering-methodology.md)
 - [Target timing budget](docs/target-timing-budget.md)

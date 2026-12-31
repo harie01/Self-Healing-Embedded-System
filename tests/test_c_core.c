@@ -116,19 +116,64 @@ static void test_hamming7264_double_bit_detection(void) {
     ASSERT_TRUE(aegis_hamming7264_decode(&d, &e) == ECC_UNCORRECTABLE_DOUBLE, "Expected DED on data+p0");
 }
 
+static void test_ecrg_requires_convergent_evidence(void) {
+    aegis_ecrg_evidence_t e = { true, true, false, false, false, true, true, true };
+    ASSERT_TRUE(aegis_ecrg_evaluate(&e) == AEGIS_ECRG_AUTHORIZE,
+                "stable uncorrectable ECC plus verified backup and journal quorum authorizes recovery");
+    e.secded_uncorrectable = false;
+    e.task_crc_mismatch = true;
+    ASSERT_TRUE(aegis_ecrg_evaluate(&e) == AEGIS_ECRG_AUTHORIZE,
+                "stable task CRC mismatch is an independent fault classifier");
+    e.task_crc_mismatch = false;
+    e.persistent_suspect = true;
+    ASSERT_TRUE(aegis_ecrg_evaluate(&e) == AEGIS_ECRG_AUTHORIZE,
+                "repeated corrected events authorize only after persistent suspect threshold");
+    e.persistent_suspect = false;
+    e.persisted_quarantine = true;
+    ASSERT_TRUE(aegis_ecrg_evaluate(&e) == AEGIS_ECRG_AUTHORIZE,
+                "previously committed quarantine can resume after reset");
+    e.persisted_quarantine = false;
+    e.transport_healthy = false;
+    ASSERT_TRUE(aegis_ecrg_evaluate(&e) == AEGIS_ECRG_DEFER,
+                "transport fault must defer destructive recovery");
+    e.transport_healthy = true;
+    e.journal_quorum = false;
+    ASSERT_TRUE(aegis_ecrg_evaluate(&e) == AEGIS_ECRG_DEFER,
+                "missing metadata quorum must defer destructive recovery");
+    e.journal_quorum = true;
+    e.stable_fault = false;
+    ASSERT_TRUE(aegis_ecrg_evaluate(&e) == AEGIS_ECRG_DEFER,
+                "unstable temporal evidence must defer destructive recovery");
+    e.stable_fault = true;
+    ASSERT_TRUE(aegis_ecrg_evaluate(&e) == AEGIS_ECRG_REJECT,
+                "one correctable event cannot authorize block retirement");
+    e.persistent_suspect = true;
+    e.backup_verified = false;
+    ASSERT_TRUE(aegis_ecrg_evaluate(&e) == AEGIS_ECRG_REJECT,
+                "unverified backup must reject recovery");
+    ASSERT_TRUE(aegis_ecrg_evaluate(NULL) == AEGIS_ECRG_REJECT,
+                "null evidence must fail closed");
+}
+
 static void test_tmr_journal_requires_two_replica_quorum(void) {
     aegis_engine_t eng;
     ASSERT_TRUE(aegis_engine_init(&eng, AEGIS_MODE_AEGISMEM, 100000U) == AEGIS_OK, "init");
+    ASSERT_TRUE(aegis_journal_validate_quorum_storage(&eng.storage) == AEGIS_OK,
+                "read-only preflight must recognize the initial journal quorum");
 
     /* Each replica has two alternating slots. Destroy both slots in replica 0. */
     ASSERT_TRUE(aegis_hal_inject_fram_corrupt(&eng.hal, 0U, 10U, 0xFFU) == AEGIS_OK, "corrupt replica 0 slot 0");
     ASSERT_TRUE(aegis_hal_inject_fram_corrupt(&eng.hal, 1U, 20U, 0xAAU) == AEGIS_OK, "corrupt replica 0 slot 1");
+    ASSERT_TRUE(aegis_journal_validate_quorum_storage(&eng.storage) == AEGIS_OK,
+                "two remaining logical replicas must satisfy read-only preflight");
     ASSERT_TRUE(aegis_engine_boot_recover(&eng) == AEGIS_OK, "two intact replicas must form quorum");
     ASSERT_TRUE(eng.metrics.journal_auto_heals == 0U, "boot must not mutate/auto-heal persistent replicas");
 
     /* Destroy replica 1 as well: a single remaining vote is insufficient. */
     ASSERT_TRUE(aegis_hal_inject_fram_corrupt(&eng.hal, 2U, 0U, 0xFFU) == AEGIS_OK, "corrupt replica 1 slot 0");
     ASSERT_TRUE(aegis_hal_inject_fram_corrupt(&eng.hal, 3U, 0U, 0xFFU) == AEGIS_OK, "corrupt replica 1 slot 1");
+    ASSERT_TRUE(aegis_journal_validate_quorum_storage(&eng.storage) == AEGIS_ERR_JOURNAL_CORRUPT,
+                "one remaining logical replica must fail read-only preflight");
     ASSERT_TRUE(aegis_engine_boot_recover(&eng) == AEGIS_ERR_JOURNAL_CORRUPT,
                 "one valid replica must not establish authority");
 }
@@ -1651,6 +1696,7 @@ int main(void) {
     RUN_TEST(test_crc32c_known_vector);
     RUN_TEST(test_hamming7264_all_single_bit_flips);
     RUN_TEST(test_hamming7264_double_bit_detection);
+    RUN_TEST(test_ecrg_requires_convergent_evidence);
     RUN_TEST(test_tmr_journal_requires_two_replica_quorum);
     RUN_TEST(test_journal_power_cut_preserves_old_quorum);
     RUN_TEST(test_journal_progress_with_one_permanently_failed_fram_slot);

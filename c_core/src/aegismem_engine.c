@@ -20,6 +20,22 @@ static uint8_t g_target_fault_ledger_count;
 #define LEDGER_COUNT(eng) ((eng)->fault_ledger_count)
 #endif
 
+aegis_ecrg_decision_t aegis_ecrg_evaluate(const aegis_ecrg_evidence_t *evidence) {
+    if (evidence == NULL) return AEGIS_ECRG_REJECT;
+    /* Transport faults make all downstream observations suspect: retry, never mutate. */
+    if (!evidence->transport_healthy || !evidence->journal_quorum || !evidence->stable_fault) {
+        return AEGIS_ECRG_DEFER;
+    }
+    /* At least one distinct fault classifier must support retirement. */
+    if (!evidence->secded_uncorrectable && !evidence->task_crc_mismatch &&
+        !evidence->persistent_suspect && !evidence->persisted_quarantine) {
+        return AEGIS_ECRG_REJECT;
+    }
+    /* No destructive remap/quarantine without a verified recovery source. */
+    if (!evidence->backup_verified) return AEGIS_ECRG_REJECT;
+    return AEGIS_ECRG_AUTHORIZE;
+}
+
 static uint64_t storage_time_us(const aegis_engine_t *eng);
 static aegis_err_t verify_golden_block_storage(aegis_engine_t *eng);
 static aegis_err_t confirm_stable_integrity_failure(aegis_engine_t *eng,
@@ -1196,6 +1212,48 @@ aegis_err_t aegis_engine_tick(aegis_engine_t *eng, aegis_telemetry_pkt_t *out_pk
             continue;
         }
 
+        /* Correctable single-bit events accumulate without destructive action. */
+        bool persistent_suspect = false;
+        if (transient_corrected && !already_quarantined) {
+            uint8_t next_fail_count = eng->map.fail_count[task->active_block];
+            if (next_fail_count < UINT8_MAX) next_fail_count++;
+            if (next_fail_count < 3U) {
+                saturate_inc_u8(&eng->map.fail_count[task->active_block]);
+                ledger_append(eng, t, task->active_block, AEGIS_EVENT_CORRECTABLE_SINGLE_BIT,
+                              AEGIS_EVIDENCE_ECC_CORRECTED, AEGIS_CONFIDENCE_OBSERVED);
+                tick_err = AEGIS_OK;
+                continue;
+            }
+            persistent_suspect = true;
+        }
+        /* ECRG is the sole authorization point before quarantine or relocation.
+         * Journal preflight is read-only; commit below rechecks quorum before publishing.
+         * The FRAM replicas still share one die/SPI/power domain, so quorum is logical only. */
+        aegis_ecrg_evidence_t ecrg_evidence;
+        ecrg_evidence.stable_fault = (!transient_corrected || persistent_suspect || already_quarantined);
+        ecrg_evidence.secded_uncorrectable = (ierr == AEGIS_ERR_ECC_DOUBLE_BIT);
+        ecrg_evidence.task_crc_mismatch = (ierr == AEGIS_ERR_CRC_MISMATCH);
+        ecrg_evidence.persistent_suspect = persistent_suspect;
+        ecrg_evidence.persisted_quarantine = already_quarantined;
+        ecrg_evidence.backup_verified = true;
+        aegis_err_t journal_preflight = aegis_journal_validate_quorum_storage(&eng->storage);
+        ecrg_evidence.transport_healthy =
+            (journal_preflight != AEGIS_ERR_TIMEOUT && journal_preflight != AEGIS_ERR_BUS_ERROR);
+        ecrg_evidence.journal_quorum = (journal_preflight == AEGIS_OK);
+        aegis_ecrg_decision_t ecrg_decision = aegis_ecrg_evaluate(&ecrg_evidence);
+        if (ecrg_decision != AEGIS_ECRG_AUTHORIZE) {
+            if (ecrg_decision == AEGIS_ECRG_DEFER) {
+                tick_err = AEGIS_ERR_RECOVERY_PENDING;
+            } else {
+                ledger_append(eng, t, task->active_block, AEGIS_EVENT_READ_INSTABILITY,
+                              AEGIS_EVIDENCE_READ_INSTABILITY, AEGIS_CONFIDENCE_OBSERVED);
+                ledger_set_latest_outcome(eng, AEGIS_FAULT_OUTCOME_PENDING,
+                                          AEGIS_EVIDENCE_READ_INSTABILITY);
+                return AEGIS_ERR_RECOVERY_PENDING;
+            }
+            continue; /* no quarantine, erase, allocation, or mapping mutation */
+        }
+
         eng->last_fault_type = (transient_corrected || active_state == BLOCK_SUSPECT)
                                    ? FAULT_TRANSIENT_SINGLE_SEU : FAULT_STORAGE_INTEGRITY;
         uint8_t evidence = AEGIS_EVIDENCE_BACKUP_VERIFIED;
@@ -1214,8 +1272,7 @@ aegis_err_t aegis_engine_tick(aegis_engine_t *eng, aegis_telemetry_pkt_t *out_pk
                                                : AEGIS_EVENT_STORAGE_INTEGRITY));
         ledger_append(eng, t, task->active_block, diagnostic_fault_type, evidence, confidence);
         if (transient_corrected && !already_quarantined) {
-            saturate_inc_u8(&eng->map.fail_count[task->active_block]);
-            if (eng->map.fail_count[task->active_block] < 3U) continue;
+            eng->map.fail_count[task->active_block] = 3U;
             eng->map.block_state[task->active_block] = BLOCK_SUSPECT;
             eng->map.sys_state = SYS_RELOCATING;
             aegis_err_t jerr = aegis_journal_commit_storage(&eng->storage, &eng->map);

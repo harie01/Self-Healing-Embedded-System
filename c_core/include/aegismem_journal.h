@@ -22,6 +22,8 @@ aegis_err_t aegis_journal_load_storage(const aegis_storage_t *storage,
                                        uint32_t *healed_slots);
 aegis_err_t aegis_journal_commit_storage(const aegis_storage_t *storage,
                                          aegis_fault_map_t *map);
+/* Read-only 2-of-3 journal quorum preflight; replicas remain same-die logical copies. */
+aegis_err_t aegis_journal_validate_quorum_storage(const aegis_storage_t *storage);
 
 #ifndef AEGIS_TARGET_NO_SIM
 /* Legacy simulator wrappers preserved for existing host tests. */
