@@ -51,6 +51,12 @@ jobs:
           export LD_LIBRARY_PATH="/usr/lib/kicad/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
           python3 -c 'import pcbnew; print("pcbnew Python binding: PASS")'
 
+      - name: Verify B2-J connector map, STEP structure and release manifest
+        run: |
+          python3 hardware/kicad/aegismem-nucleo-carrier-rev-b2j/verify_carrier_pin_map.py
+          python3 hardware/kicad/aegismem-nucleo-carrier-rev-b2j/verify_step_assembly.py
+          python3 hardware/kicad/aegismem-nucleo-carrier-rev-b2j/verify_release_manifest.py
+
       - name: Run ERC, DRC and schematic parity on B2-J and B2-K
         shell: bash
         run: |
@@ -63,12 +69,6 @@ jobs:
               --severity-all --units mm --refill-zones --all-track-errors \
               --schematic-parity --exit-code-violations "$dir/aegismem-nucleo-carrier.kicad_pcb"
           done
-
-      - name: Verify B2-J connector map, STEP structure and release manifest
-        run: |
-          python3 hardware/kicad/aegismem-nucleo-carrier-rev-b2j/verify_carrier_pin_map.py
-          python3 hardware/kicad/aegismem-nucleo-carrier-rev-b2j/verify_step_assembly.py
-          python3 hardware/kicad/aegismem-nucleo-carrier-rev-b2j/verify_release_manifest.py
 
       - name: Upload KiCad reports
         if: always()
