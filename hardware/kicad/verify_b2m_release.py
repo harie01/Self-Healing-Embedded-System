@@ -27,6 +27,20 @@ BOARDS=[
     }),
 ]
 
+
+TEXT_SUFFIXES = {".c", ".h", ".py", ".md", ".csv", ".json", ".txt", ".rpt",
+    ".drl", ".gbr", ".gbl", ".gbs", ".gbp", ".gbo", ".gm1",
+    ".gtl", ".gts", ".gtp", ".gbrjob", ".svg", ".kicad_pcb",
+    ".kicad_sch", ".kicad_pro", ".kicad_sym", ".dsn", ".ses",
+    ".xml", ".net"}
+
+def canonical_hash_bytes(path: Path, data: bytes) -> bytes:
+    """Hash text files using CRLF canonical bytes on every host OS."""
+    if path.suffix.lower() not in TEXT_SUFFIXES:
+        return data
+    return data.replace(b"\\r\\n", b"\\n").replace(b"\\r", b"\\n").replace(b"\\n", b"\\r\\n")
+
+
 def block(text: str, start: int) -> str:
     depth=0; quoted=False; escaped=False
     for i in range(start,len(text)):
@@ -131,7 +145,7 @@ def verify(name,stem,revision,expected):
         if key in listed: errors.append(f"{name}: duplicate manifest path {key}"); continue
         listed.add(key); target=release.joinpath(*pure.parts)
         if not target.is_file(): errors.append(f"{name}: missing release file {key}"); continue
-        data=target.read_bytes()
+        data=canonical_hash_bytes(target,target.read_bytes())
         if len(data)!=int(row.get("Bytes",-1)): errors.append(f"{name}: size mismatch {key}")
         if hashlib.sha256(data).hexdigest().upper()!=(row.get("SHA256") or "").upper(): errors.append(f"{name}: SHA-256 mismatch {key}")
     actual={f.relative_to(release).as_posix() for f in release.rglob("*") if f.is_file() and f!=manifest}
@@ -147,8 +161,8 @@ def verify(name,stem,revision,expected):
         for src,digest in meta.get("source_sha256",{}).items():
             live=base/src; snap=release/"source"/src
             if not live.is_file() or not snap.is_file(): errors.append(f"{name}: missing live/source snapshot {src}"); continue
-            live_hash=hashlib.sha256(live.read_bytes()).hexdigest().upper()
-            snap_hash=hashlib.sha256(snap.read_bytes()).hexdigest().upper()
+            live_hash=hashlib.sha256(canonical_hash_bytes(live,live.read_bytes())).hexdigest().upper()
+            snap_hash=hashlib.sha256(canonical_hash_bytes(snap,snap.read_bytes())).hexdigest().upper()
             if live_hash!=digest or snap_hash!=digest: errors.append(f"{name}: source snapshot/hash mismatch {src}")
     nets=connector_nets(pcb)
     for ref,pads in expected.items():
