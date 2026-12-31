@@ -57,11 +57,14 @@ class M3RepeatedFaultTest(unittest.TestCase):
             self.assertEqual(row["silent_corruption"], 0, row)
 
     def test_aegismem_spare_exhaustion_is_explicitly_fail_closed(self):
-        # Each three corrected events consume one spare. Thirty events exceed
-        # the available verified replacement pool and must terminate fail-closed.
-        for row in self.run_k(MODE_AEGIS, 30):
-            self.assertGreaterEqual(row["faults_applied"], 27, row)
-            self.assertLessEqual(row["faults_applied"], 30, row)
+        # Each three corrected events consume one verified replacement block.
+        # The 16-block map starts with four active + four backup blocks and one
+        # immutable Golden Core; low-priority shedding can reclaim both blocks
+        # of two tasks. Eleven replacements are therefore available. The 12th
+        # relocation request must stop service explicitly rather than borrow
+        # Golden Core or claim recovery with an unverified mapping.
+        for row in self.run_k(MODE_AEGIS, 36):
+            self.assertEqual(row["faults_applied"], 36, row)
             self.assertEqual(row["silent_corruption"], 0, row)
             self.assertEqual(row["telemetry_alive"], 1, row)
             self.assertEqual(row["final_verified"], 0, row)

@@ -1,6 +1,6 @@
 fault_class,samples,mean_detect_ms,mean_recover_ms,max_recover_ms
 Single-bit SEU (SECDED),50,1.289,0.0,0.0
-Multi-bit Transient SEU,50,1.228,24.364,24.364
-1-Block Permanent Stuck-At,50,1.262,24.364,24.364
-Permanent + 2 Bad Spares,50,1.262,0.0,0.0
-Exhaustion -> Golden Core,30,1.202,0.0,0.0
+Multi-bit Transient SEU,50,3.628,24.364,24.364
+1-Block Permanent Stuck-At,50,3.662,24.364,24.364
+Permanent + 2 Bad Spares,50,3.662,0.0,0.0
+Exhaustion -> Golden Core,30,3.602,0.0,0.0

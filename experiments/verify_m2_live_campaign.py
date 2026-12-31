@@ -75,6 +75,25 @@ def main() -> int:
         if sum(int(row["silent_corruption"]) for row in rows) != 0:
             errors.append("silent-corruption observation in complete-health-cycle campaign")
         for row in rows:
+            if row["architecture"] == "aegismem":
+                scenario = row["scenario"]
+                if scenario != "active_and_backup_corrupt" and int(row["all_target_data_valid"]) != 1:
+                    errors.append(f"AegisMem application data failed verification: {scenario} seed={row['seed']}")
+                    break
+                if scenario == "bad_first_spare" and (
+                    int(row["bad_spares_rejected"]) < 1 or int(row["relocations_succeeded"]) < 1
+                ):
+                    errors.append(f"bad-first-spare scenario did not reject and replace: seed={row['seed']}")
+                    break
+                if scenario == "permanent_stuck_at" and int(row["relocations_succeeded"]) < 1:
+                    errors.append(f"persistent stuck-at scenario did not relocate: seed={row['seed']}")
+                    break
+                if scenario == "two_critical_blocks" and int(row["relocations_succeeded"]) < 2:
+                    errors.append(f"two-critical-block scenario did not relocate both blocks: seed={row['seed']}")
+                    break
+                if scenario == "active_and_backup_corrupt" and int(row["fail_closed"]) != 1:
+                    errors.append(f"unrecoverable active+backup corruption was not fail-closed: seed={row['seed']}")
+                    break
             if int(row["successful_recovery"]) and not (
                 int(row["all_target_data_valid"]) and int(row["telemetry_alive"]) and
                 not int(row["hard_crash"]) and not int(row["recovery_pending_exhausted"])

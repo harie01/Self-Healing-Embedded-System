@@ -3,7 +3,7 @@
 import argparse,ctypes,json,os,subprocess,sys
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[2]
-MODE=2; SUSPECT=1; DEAD=2; RECOVERY_PENDING=-12
+MODE=2; HEALTHY=0; SUSPECT=1; DEAD=2; RECOVERY_PENDING=-12
 
 def load():
     build=subprocess.run([sys.executable,str(ROOT/"experiments"/"build_library.py")],cwd=ROOT,capture_output=True,text=True)
@@ -17,6 +17,7 @@ def load():
     for name in ["aegis_ffi_get_task_active_block","aegis_ffi_get_block_state"]:
         getattr(lib,name).argtypes=[ctypes.c_uint8]; getattr(lib,name).restype=ctypes.c_uint8
     lib.aegis_ffi_verify_task_block.argtypes=[ctypes.c_uint8,ctypes.c_uint8]; lib.aegis_ffi_verify_task_block.restype=ctypes.c_int
+    lib.aegis_ffi_verify_task_data.argtypes=[ctypes.c_uint8]; lib.aegis_ffi_verify_task_data.restype=ctypes.c_int
     lib.aegis_ffi_get_task_reference_word.argtypes=[ctypes.c_uint8,ctypes.c_uint8]; lib.aegis_ffi_get_task_reference_word.restype=ctypes.c_uint64
     lib.aegis_ffi_is_telemetry_alive.restype=ctypes.c_int
     return lib
@@ -44,6 +45,8 @@ def verify_recovery(lib,source,expected_source_state,rc,label):
 
 def run_campaign():
     lib=load()
+    # One-shot single-bit upsets are corrected by SECDED and remain on the
+    # active block. They must not consume a spare after a single observation.
     single={"cases":0,"passed":0,"failed":0}
     for word in range(32):
         for bit in range(72):
@@ -53,7 +56,12 @@ def run_campaign():
             ecc_mask=(1<<(bit-64)) if bit>=64 else 0
             need(lib.aegis_ffi_inject_transient(source,word,data_mask,ecc_mask)==0,"single-bit injection failed")
             rc=lib.aegis_ffi_tick()
-            verify_recovery(lib,source,SUSPECT,rc,f"single-bit word={word} bit={bit}")
+            destination=lib.aegis_ffi_get_task_active_block(0)
+            ok=(rc==0 and destination==source and
+                lib.aegis_ffi_get_block_state(source)==HEALTHY and
+                lib.aegis_ffi_verify_task_data(0)==1 and
+                lib.aegis_ffi_is_telemetry_alive()==1)
+            need(ok,f"single-bit word={word} bit={bit}: rc={rc}, source={source}, destination={destination}, source_state={lib.aegis_ffi_get_block_state(source)}")
             single["cases"]+=1; single["passed"]+=1
 
     # Exhaustive pairwise SECDED coverage: C(72,2)=2,556 two-bit patterns in one word.
@@ -69,7 +77,8 @@ def run_campaign():
             verify_recovery(lib,source,DEAD,rc,f"double-bit positions={first},{second}")
             double["cases"]+=1; double["passed"]+=1
 
-    # A single persistent stuck bit is correctable but is conservatively retired as SUSPECT.
+    # A persistent stuck bit is ECC-correctable but is quarantined only after
+    # three consecutive health observations; then it must relocate to a spare.
     persistent_single={"cases":0,"passed":0,"failed":0}
     for bit in range(64):
         need(lib.aegis_ffi_init(MODE,100000)==0,"single stuck-at factory init failed")
@@ -79,6 +88,10 @@ def run_campaign():
         stuck0=mask if reference&mask else 0
         stuck1=0 if reference&mask else mask
         need(lib.aegis_ffi_inject_stuck(source,0,stuck0,stuck1)==0,"single stuck-at injection failed")
+        rc=lib.aegis_ffi_tick()
+        need(rc==0,f"persistent single stuck-at bit={bit}: first observation rc={rc}")
+        rc=lib.aegis_ffi_tick()
+        need(rc==0,f"persistent single stuck-at bit={bit}: second observation rc={rc}")
         rc=lib.aegis_ffi_tick()
         verify_recovery(lib,source,SUSPECT,rc,f"persistent single stuck-at bit={bit}")
         persistent_single["cases"]+=1; persistent_single["passed"]+=1

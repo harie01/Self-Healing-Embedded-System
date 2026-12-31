@@ -42,8 +42,12 @@ jobs:
           sudo apt-get install -y software-properties-common
           sudo add-apt-repository --yes ppa:kicad/kicad-10.0-releases
           sudo apt-get update
-          sudo apt-get install -y kicad python3-pcbnew
+          # KiCad 10 ships pcbnew bindings inside the kicad package; there is
+          # no separate python3-pcbnew package in this PPA.
+          sudo apt-get install -y --install-recommends kicad
           kicad-cli version | grep -E '^10\.0\.'
+          export PYTHONPATH="/usr/lib/kicad/lib/python3/dist-packages${PYTHONPATH:+:$PYTHONPATH}"
+          export LD_LIBRARY_PATH="/usr/lib/kicad/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
           python3 -c 'import pcbnew; print("pcbnew Python binding: PASS")'
 
       - name: Run ERC, DRC and schematic parity on B2-J and B2-K
@@ -71,4 +75,5 @@ jobs:
         with:
           name: aegismem-kicad-erc-drc
           path: ${{ runner.temp }}/kicad-reports/
-          if-no-files-found: error
+          # A failed install must not be obscured by a second artifact-upload failure.
+          if-no-files-found: warn

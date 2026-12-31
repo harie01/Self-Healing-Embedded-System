@@ -45,10 +45,13 @@ def trial(lib, mode, seed, k):
     init_rc = int(lib.aegis_ffi_init(mode, 100000))
     if init_rc:
         raise RuntimeError(f"factory init failed: {init_rc}")
-    # Each event targets a distinct 64-bit word. This keeps the campaign's
-    # stated fault model to one permanent stuck bit per word/event rather than
-    # accidentally stacking two faults into one SECDED word.
-    words = rng.sample(range(32), k)
+    # Every three-event group is applied to one active physical block. The
+    # block is relocated after its third corrected event, so word indices may
+    # be reused in later groups without stacking faults in the same physical
+    # SECDED word. Within each group, use three distinct words.
+    words = []
+    while len(words) < k:
+        words.extend(rng.sample(range(32), min(3, k - len(words))))
     schedule = [(word, 1 << rng.randrange(64)) for word in words]
     erase0 = M2.erases(lib)
     t0 = int(lib.aegis_ffi_get_sim_time_us())

@@ -1,8 +1,8 @@
 {
-  "generated_utc": "2026-12-30T01:49:08.559225+00:00",
+  "generated_utc": "2026-12-31T00:05:34.664817+00:00",
   "simulated": true,
   "footprint": {
-    "sizeof_engine_bytes": 20872,
+    "sizeof_engine_bytes": 21128,
     "sizeof_fault_map_bytes": 176,
     "telemetry_pkt_bytes": 20,
     "target_journal_wire_bytes": 1152,
@@ -382,7 +382,7 @@
         "survival_rate_pct": 100.0,
         "mean_uptime_pct": 97.42,
         "mean_crash_loops": 0,
-        "mean_relocations": 1.84,
+        "mean_relocations": 1.83,
         "mean_tasks_shed": 0.28,
         "golden_core_rate_pct": 0.0
       },
@@ -392,9 +392,9 @@
         "architecture": "AegisMem (Ours)",
         "trials": 100,
         "survival_rate_pct": 100.0,
-        "mean_uptime_pct": 97.31,
+        "mean_uptime_pct": 97.23,
         "mean_crash_loops": 0,
-        "mean_relocations": 1.86,
+        "mean_relocations": 1.84,
         "mean_tasks_shed": 0.36,
         "golden_core_rate_pct": 0.0
       },
@@ -406,8 +406,8 @@
         "survival_rate_pct": 100.0,
         "mean_uptime_pct": 96.07,
         "mean_crash_loops": 0,
-        "mean_relocations": 1.98,
-        "mean_tasks_shed": 0.44,
+        "mean_relocations": 1.97,
+        "mean_tasks_shed": 0.43,
         "golden_core_rate_pct": 0.0
       },
       "10": {
@@ -416,10 +416,10 @@
         "architecture": "AegisMem (Ours)",
         "trials": 100,
         "survival_rate_pct": 100.0,
-        "mean_uptime_pct": 95.93,
+        "mean_uptime_pct": 95.87,
         "mean_crash_loops": 0,
-        "mean_relocations": 2.37,
-        "mean_tasks_shed": 0.68,
+        "mean_relocations": 2.32,
+        "mean_tasks_shed": 0.65,
         "golden_core_rate_pct": 0.0
       },
       "11": {
@@ -430,8 +430,8 @@
         "survival_rate_pct": 100.0,
         "mean_uptime_pct": 95.25,
         "mean_crash_loops": 0,
-        "mean_relocations": 2.07,
-        "mean_tasks_shed": 0.89,
+        "mean_relocations": 2.05,
+        "mean_tasks_shed": 0.88,
         "golden_core_rate_pct": 0.0
       },
       "12": {
@@ -440,10 +440,10 @@
         "architecture": "AegisMem (Ours)",
         "trials": 100,
         "survival_rate_pct": 100.0,
-        "mean_uptime_pct": 93.76,
+        "mean_uptime_pct": 93.71,
         "mean_crash_loops": 0,
-        "mean_relocations": 1.94,
-        "mean_tasks_shed": 1.36,
+        "mean_relocations": 1.92,
+        "mean_tasks_shed": 1.33,
         "golden_core_rate_pct": 0.0
       }
     }
@@ -459,28 +459,28 @@
     {
       "fault_class": "Multi-bit Transient SEU",
       "samples": 50,
-      "mean_detect_ms": 1.228,
+      "mean_detect_ms": 3.628,
       "mean_recover_ms": 24.364,
       "max_recover_ms": 24.364
     },
     {
       "fault_class": "1-Block Permanent Stuck-At",
       "samples": 50,
-      "mean_detect_ms": 1.262,
+      "mean_detect_ms": 3.662,
       "mean_recover_ms": 24.364,
       "max_recover_ms": 24.364
     },
     {
       "fault_class": "Permanent + 2 Bad Spares",
       "samples": 50,
-      "mean_detect_ms": 1.262,
+      "mean_detect_ms": 3.662,
       "mean_recover_ms": 0.0,
       "max_recover_ms": 0.0
     },
     {
       "fault_class": "Exhaustion -> Golden Core",
       "samples": 30,
-      "mean_detect_ms": 1.202,
+      "mean_detect_ms": 3.602,
       "mean_recover_ms": 0.0,
       "max_recover_ms": 0.0
     }

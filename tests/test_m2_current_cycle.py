@@ -1,5 +1,6 @@
 import unittest
 
+from experiments import run_m2_comparative as m2
 from experiments.run_m2_comparative import (
     AEGIS_ERR_RECOVERY_PENDING,
     AEGIS_SYS_FAIL_CLOSED,
@@ -26,6 +27,16 @@ class M2CompleteHealthCycleTests(unittest.TestCase):
         self.assertEqual(tick_until_quiescent(engine, max_cycles=8), (0, 3, False))
         self.assertEqual(engine.calls, 3)
 
+    def test_persistent_fault_observations_continue_before_quiescence(self):
+        engine = FakeEngine([0, 0, AEGIS_ERR_RECOVERY_PENDING, 0])
+        self.assertEqual(tick_until_quiescent(engine, max_cycles=8, min_cycles=3), (0, 4, False))
+        self.assertEqual(engine.calls, 4)
+
+    def test_minimum_observation_count_must_fit_bound(self):
+        engine = FakeEngine([0])
+        with self.assertRaises(ValueError):
+            tick_until_quiescent(engine, max_cycles=2, min_cycles=3)
+
     def test_pending_cycle_limit_is_explicitly_incomplete(self):
         engine = FakeEngine([AEGIS_ERR_RECOVERY_PENDING] * 4)
         self.assertEqual(tick_until_quiescent(engine, max_cycles=4), (AEGIS_ERR_RECOVERY_PENDING, 4, True))
@@ -50,6 +61,33 @@ class M2CompleteHealthCycleTests(unittest.TestCase):
     def test_pending_bound_exhaustion_blocks_success_classification(self):
         outcome = classify_current_outcome(AEGIS_SYS_NORMAL, {"0": 0}, True, True, True)
         self.assertFalse(outcome["successful_recovery"])
+
+
+@unittest.skipUnless(m2.LIB.exists(), "compiled C engine missing (build before integration tests)")
+class M2EngineOracleIntegrationTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.lib = m2.bind()
+
+    def test_correctable_single_bit_is_verified_as_application_data(self):
+        row = m2.trial(self.lib, "single_bit_transient", 2, 2026123101, complete_health_cycle=True)
+        self.assertEqual(row["all_target_data_valid"], 1, row)
+        self.assertEqual(row["silent_corruption"], 0, row)
+        self.assertEqual(row["successful_recovery"], 1, row)
+
+    def test_bad_first_spare_is_rejected_before_verified_replacement(self):
+        row = m2.trial(self.lib, "bad_first_spare", 2, 2026123102, complete_health_cycle=True)
+        self.assertEqual(row["bad_spares_rejected"], 1, row)
+        self.assertEqual(row["relocations_succeeded"], 1, row)
+        self.assertEqual(row["all_target_data_valid"], 1, row)
+        self.assertEqual(row["silent_corruption"], 0, row)
+        self.assertEqual(row["successful_recovery"], 1, row)
+
+    def test_two_critical_faults_are_relocated_independently(self):
+        row = m2.trial(self.lib, "two_critical_blocks", 2, 2026123103, complete_health_cycle=True)
+        self.assertEqual(row["relocations_succeeded"], 2, row)
+        self.assertEqual(row["all_target_data_valid"], 1, row)
+        self.assertEqual(row["silent_corruption"], 0, row)
 
 
 if __name__ == "__main__":
