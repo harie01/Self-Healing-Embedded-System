@@ -36,7 +36,7 @@ TEXT_SUFFIXES = {".c", ".h", ".py", ".md", ".csv", ".json", ".txt", ".rpt",
 
 def canonical_hash_variants(path: Path, data: bytes) -> tuple[bytes, ...]:
     """Accept raw, LF, or CRLF bytes for the same committed text artifact."""
-    if path.suffix.lower() not in TEXT_SUFFIXES:
+    if path.name != "sym-lib-table" and path.suffix.lower() not in TEXT_SUFFIXES:
         return (data,)
     lf=bytes((10,)); cr=bytes((13,)); crlf=cr+lf
     normalized=data.replace(crlf,lf).replace(cr,lf)
