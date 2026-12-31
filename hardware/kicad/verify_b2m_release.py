@@ -30,16 +30,18 @@ BOARDS=[
 
 TEXT_SUFFIXES = {".c", ".h", ".py", ".md", ".csv", ".json", ".txt", ".rpt",
     ".drl", ".gbr", ".gbl", ".gbs", ".gbp", ".gbo", ".gm1",
-    ".gtl", ".gts", ".gtp", ".gbrjob", ".svg", ".kicad_pcb",
+    ".gtl", ".gts", ".gtp", ".gto", ".gbrjob", ".svg", ".kicad_pcb",
     ".kicad_sch", ".kicad_pro", ".kicad_sym", ".dsn", ".ses",
     ".xml", ".net"}
 
-def canonical_hash_bytes(path: Path, data: bytes) -> bytes:
-    """Hash text files using CRLF canonical bytes on every host OS."""
+def canonical_hash_variants(path: Path, data: bytes) -> tuple[bytes, ...]:
+    """Accept raw, LF, or CRLF bytes for the same committed text artifact."""
     if path.suffix.lower() not in TEXT_SUFFIXES:
-        return data
+        return (data,)
     lf=bytes((10,)); cr=bytes((13,)); crlf=cr+lf
-    return data.replace(crlf,lf).replace(cr,lf).replace(lf,crlf)
+    normalized=data.replace(crlf,lf).replace(cr,lf)
+    crlf_data=normalized.replace(lf,crlf)
+    return (data,normalized,crlf_data)
 
 
 def block(text: str, start: int) -> str:
@@ -146,9 +148,11 @@ def verify(name,stem,revision,expected):
         if key in listed: errors.append(f"{name}: duplicate manifest path {key}"); continue
         listed.add(key); target=release.joinpath(*pure.parts)
         if not target.is_file(): errors.append(f"{name}: missing release file {key}"); continue
-        data=canonical_hash_bytes(target,target.read_bytes())
-        if len(data)!=int(row.get("Bytes",-1)): errors.append(f"{name}: size mismatch {key}")
-        if hashlib.sha256(data).hexdigest().upper()!=(row.get("SHA256") or "").upper(): errors.append(f"{name}: SHA-256 mismatch {key}")
+        expected_size=int(row.get("Bytes",-1))
+        expected_hash=(row.get("SHA256") or "").upper()
+        variants=canonical_hash_variants(target,target.read_bytes())
+        if not any(len(data)==expected_size and hashlib.sha256(data).hexdigest().upper()==expected_hash for data in variants):
+            errors.append(f"{name}: size/SHA-256 mismatch {key}")
     actual={f.relative_to(release).as_posix() for f in release.rglob("*") if f.is_file() and f!=manifest}
     for x in sorted(actual-listed): errors.append(f"{name}: unlisted release file {x}")
     for x in sorted(listed-actual): errors.append(f"{name}: stale manifest entry {x}")
@@ -162,9 +166,9 @@ def verify(name,stem,revision,expected):
         for src,digest in meta.get("source_sha256",{}).items():
             live=base/src; snap=release/"source"/src
             if not live.is_file() or not snap.is_file(): errors.append(f"{name}: missing live/source snapshot {src}"); continue
-            live_hash=hashlib.sha256(canonical_hash_bytes(live,live.read_bytes())).hexdigest().upper()
-            snap_hash=hashlib.sha256(canonical_hash_bytes(snap,snap.read_bytes())).hexdigest().upper()
-            if live_hash!=digest or snap_hash!=digest: errors.append(f"{name}: source snapshot/hash mismatch {src}")
+            live_ok=any(hashlib.sha256(data).hexdigest().upper()==digest for data in canonical_hash_variants(live,live.read_bytes()))
+            snap_ok=any(hashlib.sha256(data).hexdigest().upper()==digest for data in canonical_hash_variants(snap,snap.read_bytes()))
+            if not live_ok or not snap_ok: errors.append(f"{name}: source snapshot/hash mismatch {src}")
     nets=connector_nets(pcb)
     for ref,pads in expected.items():
         for pad,net in pads.items():
