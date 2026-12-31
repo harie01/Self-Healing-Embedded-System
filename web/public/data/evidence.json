@@ -46,7 +46,7 @@
     "evidence_class": "datasheet-bounded partial-load model; not a measured complete-node result"
   },
   "hardware_release": {
-    "revision": "Rev B2-J",
+    "revision": "Rev B2-M",
     "erc": {
       "errors": 0,
       "warnings": 0
@@ -55,65 +55,85 @@
       "violations": 0,
       "unconnected_pads": 0,
       "footprint_errors": 0,
-      "all_track_errors_after_zone_refill": 0,
       "schematic_parity_issues": 0
     },
     "nucleo_pin_map": {
       "passed": 16,
       "total": 16
     },
-    "fabrication_signoff": "NOT APPROVED - open hardware items and physical validation remain",
+    "fabrication_signoff": "NOT APPROVED - physical fit, power, signal integrity and bring-up remain open",
     "assembly": "not-performed",
     "electrical_bringup": "not-performed",
-    "release_manifest": {
-      "files_verified": 48,
-      "hashes": "PASS",
-      "source_snapshot": "PASS",
-      "bom": "PASS",
-      "renders": "PASS"
+    "release_artifacts": {
+      "carrier_files": 60,
+      "mezzanine_files": 50,
+      "hashes": "PASS"
     }
   },
   "known_failure_domains": [
     {
       "domain": "MCU",
-      "capabilities_lost": 6,
-      "total_capabilities": 6
+      "capabilities_lost": 7,
+      "total_capabilities": 7
     },
     {
-      "domain": "shared 3.3V rail",
-      "capabilities_lost": 6,
-      "total_capabilities": 6
+      "domain": "POWER_3V3",
+      "capabilities_lost": 7,
+      "total_capabilities": 7
     },
     {
-      "domain": "SPI bus",
-      "capabilities_lost": 4,
-      "total_capabilities": 6
-    },
-    {
-      "domain": "NOR die",
+      "domain": "NOR_DIE",
       "capabilities_lost": 3,
-      "total_capabilities": 6
+      "total_capabilities": 7
     },
     {
-      "domain": "FRAM die",
-      "capabilities_lost": 2,
-      "total_capabilities": 6
+      "domain": "SPI1",
+      "capabilities_lost": 3,
+      "total_capabilities": 7
     },
     {
-      "domain": "supervisor",
+      "domain": "SUPERVISOR",
       "capabilities_lost": 1,
-      "total_capabilities": 6
+      "total_capabilities": 7
     },
     {
-      "domain": "UART path",
+      "domain": "UART_PATH",
       "capabilities_lost": 1,
-      "total_capabilities": 6
+      "total_capabilities": 7
+    },
+    {
+      "domain": "FRAM_R0_SPI3",
+      "capabilities_lost": 0,
+      "total_capabilities": 7
+    },
+    {
+      "domain": "FRAM_R1_SPI1",
+      "capabilities_lost": 0,
+      "total_capabilities": 7
+    },
+    {
+      "domain": "FRAM_R2_I2C1",
+      "capabilities_lost": 0,
+      "total_capabilities": 7
+    },
+    {
+      "domain": "I2C1",
+      "capabilities_lost": 0,
+      "total_capabilities": 7
+    },
+    {
+      "domain": "SPI3",
+      "capabilities_lost": 0,
+      "total_capabilities": 7
     }
   ],
   "common_mode_risks": [
-    "Three logical journal replicas share one physical FRAM device.",
-    "External Golden data cache, active and backup records share one physical NOR die; the MCU 80-byte .golden_core object is an integrity anchor, not a complete independent recovery bootloader.",
-    "MCU, 3.3 V rail and SPI bus remain shared single points of failure."
+    "The three journal replicas now occupy three separate FRAM dies and separate SPI3, SPI1 and I2C1 interfaces; a single FRAM die or isolated bus failure leaves a two-device quorum.",
+    "All FRAM devices still share the MCU and 3.3 V rail. A rail collapse or MCU failure remains a total system cut set; there is no per-device power isolation.",
+    "SPI1 failure removes both NOR and R1. R0 and R2 retain journal quorum, but payload access is lost and ECRG must defer relocation.",
+    "Active and backup images remain on one NOR die; NOR package loss prevents payload recovery.",
+    "The authoritative Golden Core reference is in MCU internal flash; the NOR block-0 image is a repairable cache, not an independent bootloader or recovery controller.",
+    "No FIT rates, diagnostic coverage or independence probabilities are supplied; probability is omitted."
   ],
   "source_files": {
     "fault_campaign": "tools/engineering/run_fault_campaign.py",
@@ -146,16 +166,17 @@
   },
   "automated_validation": {
     "status": "PASS",
-    "integrated_steps": 18,
-    "passed": 18,
+    "integrated_steps": 20,
+    "passed": 20,
     "failed": 0,
     "skipped": 0,
-    "c_core_tests": 49,
+    "c_core_tests": 64,
     "e02_physical_layout_tests": 5,
-    "default_firmware_driver_tests": 12,
-    "nucleo_profile_driver_tests": 13,
-    "uart_fault_injection_profile_tests": 14,
-    "python_tests": 83,
+    "default_firmware_driver_tests": 17,
+    "nucleo_profile_driver_tests": 18,
+    "uart_fault_injection_profile_tests": 19,
+    "b2m_three_domain_driver_tests": 24,
+    "python_tests": 93,
     "python_skipped": 1,
     "virtual_spi_board_hil_passed": 51,
     "kicad_erc_violations": 0,
@@ -163,6 +184,20 @@
     "schematic_parity_issues": 0,
     "spice_checks_passed": 17,
     "evidence_class": "host compiled / simulated / CAD checks; no physical hardware tested",
-    "report": "docs/audit/grok-fixes-closure.md"
-  }
+    "report": "results/data/b2m-validation-final.json"
+  },
+  "diagnostics": {
+    "status": "implemented-local-deterministic; offline; no provider dependency",
+    "firmware_export": "EVENTS JSON (JSON Lines, UART diagnostic export)",
+    "serial_transport": "Web Serial at 115200 baud; read-only command; Chromium over HTTPS",
+    "file_fallback": "JSON array, {events:[...]}, or JSONL",
+    "web_console": "/#diagnostics",
+    "built_in_features": ["firmware event decoding", "evidence and ECRG mask decoding", "TRC instability interpretation", "ECRG authorization predicate consistency", "sequence gap and duplicate detection", "local Markdown report export"],
+    "future_ai_contract": "web/src/lib/ai-contract.ts · aegismem.ai-diagnostic.v1",
+    "provider_status": "not implemented or invoked",
+    "control_authority": "none; firmware remains sole recovery authority",
+    "network_upload": false,
+    "physical_hardware": false
+  },
+  "failure_domain_report": "results/data/b2m-failure-domains.json"
 }

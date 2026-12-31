@@ -66,6 +66,8 @@ typedef struct {
     uint32_t erase_count[AEGIS_NUM_BLOCKS];
     uint8_t active_slot;
 } phys_wear_state_t;
+static aegis_err_t wear_ensure_initialized_3domain(aegis_phys_hal_t *phal,
+                                                     const uint32_t *seed_counts);
 
 static uint32_t wear_get_le32(const uint8_t *p) {
     return (uint32_t)p[0] | ((uint32_t)p[1] << 8U) |
@@ -161,6 +163,9 @@ static aegis_err_t wear_load(aegis_phys_hal_t *phal, phys_wear_state_t *state) {
  * are preserved; blank/all-zero first-use FRAM is initialized; arbitrary
  * corrupt metadata fails closed instead of silently resetting endurance. */
 static aegis_err_t wear_ensure_initialized(aegis_phys_hal_t *phal, const uint32_t *seed_counts) {
+    if (phal != NULL && phal->three_domain) {
+        return wear_ensure_initialized_3domain(phal, seed_counts);
+    }
     uint8_t wire0[PHYS_WEAR_WIRE_BYTES];
     uint8_t wire1[PHYS_WEAR_WIRE_BYTES];
     phys_wear_state_t state0 = {0};
@@ -213,11 +218,192 @@ static aegis_err_t wear_ensure_initialized(aegis_phys_hal_t *phal, const uint32_
     return wear_write_slot(phal, 1U, &initial);
 }
 
+
+typedef struct {
+    phys_wear_state_t state;
+    uint8_t active_slot[3];
+    bool device_valid[3];
+} phys_wear_quorum_t;
+
+static bool wear_state_equal(const phys_wear_state_t *a, const phys_wear_state_t *b) {
+    return a->generation == b->generation &&
+           memcmp(a->erase_count, b->erase_count, sizeof(a->erase_count)) == 0;
+}
+
+static hw_status_t wear_device_read(aegis_phys_hal_t *phal, uint8_t device,
+                                    uint16_t address, uint8_t *out, size_t length) {
+    if (device == 0U) return mb85rs64v_read(phal->fram, address, out, length);
+    if (device == 1U) return mb85rs64v_read(phal->fram_spi1, address, out, length);
+    if (device == 2U) return mb85rc64ta_read(phal->fram_i2c, address, out, length);
+    return HW_ERR_INVALID;
+}
+
+static hw_status_t wear_device_write(aegis_phys_hal_t *phal, uint8_t device,
+                                     uint16_t address, const uint8_t *data, size_t length) {
+    if (device == 0U) return mb85rs64v_write(phal->fram, address, data, length);
+    if (device == 1U) return mb85rs64v_write(phal->fram_spi1, address, data, length);
+    if (device == 2U) return mb85rc64ta_write(phal->fram_i2c, address, data, length);
+    return HW_ERR_INVALID;
+}
+
+static aegis_err_t wear_read_device_slot(aegis_phys_hal_t *phal, uint8_t device,
+                                         uint8_t slot, phys_wear_state_t *state,
+                                         bool *valid) {
+    uint8_t wire[PHYS_WEAR_WIRE_BYTES];
+    uint16_t address = (slot == 0U) ? PHYS_WEAR_SLOT0 : PHYS_WEAR_SLOT1;
+    hw_status_t st = wear_device_read(phal, device, address, wire, sizeof(wire));
+    if (st != HW_OK) return map_hw_err(st);
+    *valid = wear_decode(wire, state);
+    if (*valid) state->active_slot = slot;
+    return AEGIS_OK;
+}
+
+static aegis_err_t wear_write_device_slot(aegis_phys_hal_t *phal, uint8_t device,
+                                          uint8_t slot, const phys_wear_state_t *state) {
+    uint8_t wire[PHYS_WEAR_WIRE_BYTES];
+    uint8_t verify[PHYS_WEAR_WIRE_BYTES];
+    uint16_t address = (slot == 0U) ? PHYS_WEAR_SLOT0 : PHYS_WEAR_SLOT1;
+    wear_encode(state, wire);
+    hw_status_t st = wear_device_write(phal, device, address, wire, sizeof(wire));
+    if (st != HW_OK) return map_hw_err(st);
+    st = wear_device_read(phal, device, address, verify, sizeof(verify));
+    if (st != HW_OK) return map_hw_err(st);
+    if (memcmp(wire, verify, sizeof(wire)) != 0) return AEGIS_ERR_WRITE_VERIFY_FAIL;
+    phys_wear_state_t decoded;
+    if (!wear_decode(verify, &decoded) || decoded.generation != state->generation ||
+        memcmp(decoded.erase_count, state->erase_count, sizeof(state->erase_count)) != 0) {
+        return AEGIS_ERR_WRITE_VERIFY_FAIL;
+    }
+    return AEGIS_OK;
+}
+
+/* A wear generation is accepted only when two physically separate devices
+ * contain the exact same generation and counter vector. A single high
+ * generation can never override a two-device majority. */
+static aegis_err_t wear_load_quorum(aegis_phys_hal_t *phal, phys_wear_quorum_t *quorum) {
+    phys_wear_state_t per_device[3];
+    bool valid[3] = { false, false, false };
+    bool any_read_error = false;
+    memset(quorum, 0, sizeof(*quorum));
+    memset(per_device, 0, sizeof(per_device));
+    for (uint8_t device = 0U; device < 3U; ++device) {
+        phys_wear_state_t a = {0};
+        phys_wear_state_t b = {0};
+        bool va = false;
+        bool vb = false;
+        aegis_err_t ea = wear_read_device_slot(phal, device, 0U, &a, &va);
+        aegis_err_t eb = wear_read_device_slot(phal, device, 1U, &b, &vb);
+        if (ea != AEGIS_OK || eb != AEGIS_OK) {
+            any_read_error = true;
+            continue;
+        }
+        if (va && vb) per_device[device] = (a.generation >= b.generation) ? a : b;
+        else if (va) per_device[device] = a;
+        else if (vb) per_device[device] = b;
+        else continue;
+        valid[device] = true;
+        quorum->device_valid[device] = true;
+        quorum->active_slot[device] = per_device[device].active_slot;
+    }
+    for (uint8_t a = 0U; a < 3U; ++a) {
+        if (!valid[a]) continue;
+        for (uint8_t b = (uint8_t)(a + 1U); b < 3U; ++b) {
+            if (valid[b] && wear_state_equal(&per_device[a], &per_device[b])) {
+                quorum->state = per_device[a];
+                quorum->state.active_slot = per_device[a].active_slot;
+                return AEGIS_OK;
+            }
+        }
+    }
+    (void)any_read_error;
+    return AEGIS_ERR_JOURNAL_CORRUPT;
+}
+
+static aegis_err_t wear_commit_quorum(aegis_phys_hal_t *phal,
+                                      const phys_wear_state_t *state,
+                                      phys_wear_quorum_t *previous,
+                                      bool initial) {
+    uint8_t successes = 0U;
+    for (uint8_t device = 0U; device < 3U; ++device) {
+        uint8_t target = initial ? 0U :
+            (previous->device_valid[device] ? (uint8_t)(1U - previous->active_slot[device]) : 0U);
+        if (wear_write_device_slot(phal, device, target, state) == AEGIS_OK) {
+            successes++;
+            previous->device_valid[device] = true;
+            previous->active_slot[device] = target;
+        }
+    }
+    return (successes >= 2U) ? AEGIS_OK : AEGIS_ERR_WRITE_VERIFY_FAIL;
+}
+
+static aegis_err_t wear_ensure_initialized_3domain(aegis_phys_hal_t *phal,
+                                                     const uint32_t *seed_counts) {
+    phys_wear_quorum_t quorum;
+    aegis_err_t err = wear_load_quorum(phal, &quorum);
+    if (err == AEGIS_OK) {
+        bool changed = false;
+        if (seed_counts != NULL) {
+            for (uint8_t i = 0U; i < AEGIS_NUM_BLOCKS; ++i) {
+                if (seed_counts[i] > quorum.state.erase_count[i]) {
+                    quorum.state.erase_count[i] = seed_counts[i];
+                    changed = true;
+                }
+            }
+        }
+        if (!changed) return AEGIS_OK;
+        if (quorum.state.generation == UINT32_MAX) return AEGIS_ERR_NO_SPARE;
+        quorum.state.generation++;
+        return wear_commit_quorum(phal, &quorum.state, &quorum, false);
+    }
+
+    /* Factory provisioning is the explicit destructive boundary. Require all
+     * three devices to answer before creating a fresh 2-of-3 wear baseline. */
+    for (uint8_t device = 0U; device < 3U; ++device) {
+        uint8_t scratch[PHYS_WEAR_WIRE_BYTES];
+        if (wear_device_read(phal, device, PHYS_WEAR_SLOT0, scratch, sizeof(scratch)) != HW_OK ||
+            wear_device_read(phal, device, PHYS_WEAR_SLOT1, scratch, sizeof(scratch)) != HW_OK) {
+            return AEGIS_ERR_BUS_ERROR;
+        }
+    }
+    phys_wear_state_t initial = {0};
+    initial.generation = 0U;
+    if (seed_counts != NULL) {
+        for (uint8_t i = 0U; i < AEGIS_NUM_BLOCKS; ++i) initial.erase_count[i] = seed_counts[i];
+    }
+    memset(&quorum, 0, sizeof(quorum));
+    return wear_commit_quorum(phal, &initial, &quorum, true);
+}
+
+static aegis_err_t wear_increment_before_erase_3domain(aegis_phys_hal_t *phal,
+                                                        uint8_t block_id) {
+    phys_wear_quorum_t quorum;
+    aegis_err_t err = wear_load_quorum(phal, &quorum);
+    if (err != AEGIS_OK) return err;
+    if (quorum.state.generation == UINT32_MAX ||
+        quorum.state.erase_count[block_id] == UINT32_MAX) return AEGIS_ERR_NO_SPARE;
+
+    aegis_storage_t storage;
+    aegis_fault_map_t committed_map;
+    uint32_t healed_slots = 0U;
+    aegis_phys_hal_bind_storage(phal, &storage);
+    if (aegis_journal_load_storage(&storage, &committed_map, &healed_slots) == AEGIS_OK &&
+        committed_map.erase_count[block_id] > quorum.state.erase_count[block_id]) {
+        quorum.state.erase_count[block_id] = committed_map.erase_count[block_id];
+    } else {
+        quorum.state.erase_count[block_id]++;
+    }
+    quorum.state.generation++;
+    return wear_commit_quorum(phal, &quorum.state, &quorum, false);
+}
+
 /* Journal-style copy-on-write: persist the increment into the inactive
  * metadata slot and verify it before issuing the destructive NOR erase.
  * A torn metadata update leaves the previous slot valid and the NOR untouched. */
 static aegis_err_t wear_increment_before_erase(aegis_phys_hal_t *phal,
                                                 uint8_t block_id) {
+    if (phal != NULL && phal->three_domain) {
+        return wear_increment_before_erase_3domain(phal, block_id);
+    }
     phys_wear_state_t state;
     aegis_err_t err = wear_load(phal, &state);
     if (err != AEGIS_OK) return err;
@@ -255,10 +441,15 @@ static uint64_t phys_get_time_us(const void *ctx) {
 static uint32_t phys_get_erase_count(const void *ctx, uint8_t block_id) {
     const aegis_phys_hal_t *phal = (const aegis_phys_hal_t *)ctx;
     phys_wear_state_t state;
-    if (phal == NULL || phal->fram == NULL || block_id >= AEGIS_NUM_BLOCKS ||
-        wear_load((aegis_phys_hal_t *)phal, &state) != AEGIS_OK) {
+    if (phal == NULL || phal->fram == NULL || block_id >= AEGIS_NUM_BLOCKS) {
         return UINT32_MAX;
     }
+    if (phal->three_domain) {
+        phys_wear_quorum_t quorum;
+        if (wear_load_quorum((aegis_phys_hal_t *)phal, &quorum) != AEGIS_OK) return UINT32_MAX;
+        return quorum.state.erase_count[block_id];
+    }
+    if (wear_load((aegis_phys_hal_t *)phal, &state) != AEGIS_OK) return UINT32_MAX;
     return state.erase_count[block_id];
 }
 
@@ -272,6 +463,27 @@ void aegis_phys_hal_init(aegis_phys_hal_t *phal, w25q16_t *nor, mb85rs64v_t *fra
     memset(phal, 0, sizeof(*phal));
     phal->nor = nor;
     phal->fram = fram;
+    phal->three_domain = false;
+}
+
+void aegis_phys_hal_init_3domain(aegis_phys_hal_t *phal, w25q16_t *nor,
+                                  mb85rs64v_t *fram_spi3, mb85rs64v_t *fram_spi1,
+                                  mb85rc64ta_t *fram_i2c) {
+    if (phal == NULL) return;
+    memset(phal, 0, sizeof(*phal));
+    phal->nor = nor;
+    phal->fram = fram_spi3;
+    phal->fram_spi1 = fram_spi1;
+    phal->fram_i2c = fram_i2c;
+    phal->three_domain = true;
+}
+
+uint8_t aegis_phys_hal_three_domain_count(bool r0_ok, bool r1_ok, bool r2_ok) {
+    return (uint8_t)((r0_ok ? 1U : 0U) + (r1_ok ? 1U : 0U) + (r2_ok ? 1U : 0U));
+}
+
+bool aegis_phys_hal_three_domain_quorum_ready(bool r0_ok, bool r1_ok, bool r2_ok) {
+    return aegis_phys_hal_three_domain_count(r0_ok, r1_ok, r2_ok) >= 2U;
 }
 
 aegis_err_t aegis_phys_hal_read_block(aegis_phys_hal_t *phal, uint8_t block_id,
@@ -360,8 +572,18 @@ aegis_err_t aegis_phys_hal_journal_read(aegis_phys_hal_t *phal, uint8_t slot,
     if (!phal || !phal->fram || !out_bytes || slot >= AEGIS_FRAM_SLOTS || len > PHYS_FRAM_SLOT_STRIDE) {
         return AEGIS_ERR_INVALID_ARG;
     }
-    addr = (uint16_t)(PHYS_FRAM_JOURNAL_BASE_ADDR + ((uint16_t)slot * PHYS_FRAM_SLOT_STRIDE));
-    st = mb85rs64v_read(phal->fram, addr, out_bytes, len);
+    if (phal->three_domain) {
+        uint8_t device = (uint8_t)(slot / 2U);
+        uint8_t local_slot = (uint8_t)(slot % 2U);
+        addr = (uint16_t)(PHYS_FRAM_JOURNAL_BASE_ADDR +
+                          ((uint16_t)local_slot * PHYS_FRAM_SLOT_STRIDE));
+        st = (device == 0U) ? mb85rs64v_read(phal->fram, addr, out_bytes, len) :
+             (device == 1U) ? mb85rs64v_read(phal->fram_spi1, addr, out_bytes, len) :
+                              mb85rc64ta_read(phal->fram_i2c, addr, out_bytes, len);
+    } else {
+        addr = (uint16_t)(PHYS_FRAM_JOURNAL_BASE_ADDR + ((uint16_t)slot * PHYS_FRAM_SLOT_STRIDE));
+        st = mb85rs64v_read(phal->fram, addr, out_bytes, len);
+    }
     return map_hw_err(st);
 }
 
@@ -373,15 +595,25 @@ aegis_err_t aegis_phys_hal_journal_write(aegis_phys_hal_t *phal, uint8_t slot,
     if (!phal || !phal->fram || !in_bytes || slot >= AEGIS_FRAM_SLOTS || len > PHYS_FRAM_SLOT_STRIDE) {
         return AEGIS_ERR_INVALID_ARG;
     }
-    addr = (uint16_t)(PHYS_FRAM_JOURNAL_BASE_ADDR + ((uint16_t)slot * PHYS_FRAM_SLOT_STRIDE));
-    st = mb85rs64v_write(phal->fram, addr, in_bytes, len);
-    if (st != HW_OK) {
-        return map_hw_err(st);
+    uint8_t device = phal->three_domain ? (uint8_t)(slot / 2U) : 0U;
+    uint8_t local_slot = phal->three_domain ? (uint8_t)(slot % 2U) : slot;
+    addr = (uint16_t)(PHYS_FRAM_JOURNAL_BASE_ADDR + ((uint16_t)local_slot * PHYS_FRAM_SLOT_STRIDE));
+    if (!phal->three_domain || device == 0U) {
+        st = mb85rs64v_write(phal->fram, addr, in_bytes, len);
+    } else if (device == 1U) {
+        st = mb85rs64v_write(phal->fram_spi1, addr, in_bytes, len);
+    } else {
+        st = mb85rc64ta_write(phal->fram_i2c, addr, in_bytes, len);
     }
-    st = mb85rs64v_read(phal->fram, addr, verify, len);
-    if (st != HW_OK) {
-        return map_hw_err(st);
+    if (st != HW_OK) return map_hw_err(st);
+    if (!phal->three_domain || device == 0U) {
+        st = mb85rs64v_read(phal->fram, addr, verify, len);
+    } else if (device == 1U) {
+        st = mb85rs64v_read(phal->fram_spi1, addr, verify, len);
+    } else {
+        st = mb85rc64ta_read(phal->fram_i2c, addr, verify, len);
     }
+    if (st != HW_OK) return map_hw_err(st);
     return (memcmp(in_bytes, verify, len) == 0) ? AEGIS_OK : AEGIS_ERR_WRITE_VERIFY_FAIL;
 }
 

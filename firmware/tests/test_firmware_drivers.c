@@ -74,7 +74,7 @@ typedef struct {
     bool fram_wel;
     uint8_t fram_sr;
 
-    char uart_buf[512];
+    char uart_buf[2048];
     size_t uart_len;
     char uart_input[192];
     size_t uart_input_len;
@@ -327,7 +327,7 @@ static aegis_hw_ops_t make_mock_ops(mock_ctx_t *m) {
     return ops;
 }
 
-#if defined(AEGIS_BOARD_NUCLEO_L432KC)
+ #if defined(AEGIS_BOARD_NUCLEO_L432KC) && !defined(AEGIS_BOARD_B2M)
 static void test_nucleo_vcp_pin_profile(void) {
     TEST_CHECK(BOARD_UART_INSTANCE == 2U, "Nucleo profile selects USART2");
     TEST_CHECK(BOARD_PIN_UART_TX_PORT == BOARD_PORT_A && BOARD_PIN_UART_TX_BIT == 2U && BOARD_NUCLEO_UART_TX_NUM == 8U,
@@ -530,6 +530,118 @@ static void test_fram_status_protection_and_wel(void) {
                "FRAM init rejects a protected memory array");
 }
 
+#if defined(AEGIS_BOARD_B2M)
+static void test_b2m_three_domain_quorum_truth_table(void) {
+    for (uint8_t mask = 0U; mask < 8U; ++mask) {
+        const bool r0_ok = (mask & 0x01U) != 0U;
+        const bool r1_ok = (mask & 0x02U) != 0U;
+        const bool r2_ok = (mask & 0x04U) != 0U;
+        const uint8_t expected = (uint8_t)((r0_ok ? 1U : 0U) +
+                                           (r1_ok ? 1U : 0U) +
+                                           (r2_ok ? 1U : 0U));
+        TEST_CHECK(aegis_phys_hal_three_domain_count(r0_ok, r1_ok, r2_ok) == expected,
+                   "B2-M FRAM domain count matches each of the eight health states");
+        TEST_CHECK(aegis_phys_hal_three_domain_quorum_ready(r0_ok, r1_ok, r2_ok) == (expected >= 2U),
+                   "B2-M journal quorum is ready if and only if at least two domains are healthy");
+    }
+}
+
+static void test_b2m_pin_profile(void) {
+    TEST_CHECK(BOARD_PIN_SPI_SCK_PORT == BOARD_PORT_B && BOARD_PIN_SPI_SCK_BIT == 3U &&
+               BOARD_PIN_SPI_MISO_PORT == BOARD_PORT_B && BOARD_PIN_SPI_MISO_BIT == 4U &&
+               BOARD_PIN_SPI_MOSI_PORT == BOARD_PORT_B && BOARD_PIN_SPI_MOSI_BIT == 5U,
+               "B2-M R0 is routed on SPI3 PB3/PB4/PB5");
+    TEST_CHECK(BOARD_PIN_SPI1_PORT == BOARD_PORT_A && BOARD_PIN_SPI1_SCK_BIT == 5U &&
+               BOARD_PIN_SPI1_MISO_BIT == 6U && BOARD_PIN_SPI1_MOSI_BIT == 7U,
+               "B2-M NOR and R1 use SPI1 PA5/PA6/PA7");
+    TEST_CHECK(BOARD_PIN_FRAM1_CS_PORT == BOARD_PORT_A && BOARD_PIN_FRAM1_CS_BIT == 8U,
+               "B2-M R1 has a dedicated chip-select");
+    TEST_CHECK(BOARD_PIN_I2C_SCL_PORT == BOARD_PORT_B && BOARD_PIN_I2C_SCL_BIT == 6U &&
+               BOARD_PIN_I2C_SDA_PORT == BOARD_PORT_B && BOARD_PIN_I2C_SDA_BIT == 7U,
+               "B2-M R2 is routed on I2C1 PB6/PB7");
+    TEST_CHECK(BOARD_NUCLEO_SPI_SCK_LED_SB15_SHARED == 1U &&
+               BOARD_NUCLEO_SPI_SB16_MUST_BE_OPEN == 1U &&
+               BOARD_NUCLEO_SPI_SB18_MUST_BE_OPEN == 1U,
+               "B2-M requires SB15/SB16/SB18 isolation configuration");
+    TEST_CHECK(BOARD_SPI3_SCK_HZ == 2000000U && BOARD_I2C1_SCL_HZ == 100000U,
+               "B2-M bus clocks match the documented conservative bring-up profile");
+}
+
+static void test_b2m_hal_maps_three_distinct_fram_devices(void) {
+    w25q16_t nor = {0};
+    mb85rs64v_t r0 = {0};
+    mb85rs64v_t r1 = {0};
+    mb85rc64ta_t r2 = {0};
+    aegis_phys_hal_t phal = {0};
+
+    aegis_phys_hal_init_3domain(&phal, &nor, &r0, &r1, &r2);
+    TEST_CHECK(phal.three_domain, "B2-M physical HAL selects three-domain mode");
+    TEST_CHECK(phal.fram == &r0 && phal.fram_spi1 == &r1 && phal.fram_i2c == &r2,
+               "B2-M binds three distinct FRAM driver instances to SPI3, SPI1 and I2C1");
+    TEST_CHECK(phal.nor == &nor, "B2-M keeps NOR on the primary SPI1 storage path");
+}
+#endif
+#ifdef AEGIS_ENABLE_UART_DIAGNOSTICS
+static void test_uart_poll_budget_is_bounded(void) {
+    mock_ctx_t m;
+    aegis_hw_ops_t hw;
+    aegis_engine_t eng = {0};
+    aegis_phys_hal_t phal = {0};
+    const size_t flood_len = 160U;
+
+    mock_reset(&m);
+    memset(m.uart_input, 'X', flood_len);
+    m.uart_input[flood_len] = '\r';
+    m.uart_input[flood_len + 1U] = '\n';
+    m.uart_input_len = flood_len + 2U;
+    hw = make_mock_ops(&m);
+
+    TEST_CHECK(uart_diag_poll_command(&hw, &eng, &phal) == HW_OK,
+               "UART poll handles a bounded RX batch");
+    TEST_CHECK(m.uart_input_pos == 32U,
+               "UART poll consumes no more than 32 bytes per main-loop pass");
+    while (m.uart_input_pos < m.uart_input_len) {
+        TEST_CHECK(uart_diag_poll_command(&hw, &eng, &phal) == HW_OK,
+                   "UART poll drains subsequent bounded RX batches");
+    }
+    TEST_CHECK(strstr(m.uart_buf, "ERR command too long") != NULL,
+               "overlong UART input is rejected without blocking the main loop");
+}
+#endif
+
+#if defined(AEGIS_ENABLE_UART_DIAGNOSTICS) && !defined(AEGIS_ENABLE_UART_FAULT_INJECTION)
+static void test_uart_read_only_diagnostics_commands(void) {
+    mock_ctx_t m;
+    aegis_hw_ops_t hw;
+    aegis_engine_t eng = {0};
+    aegis_phys_hal_t phal = {0};
+    const char commands[] =
+        "HELP\r\n"
+        "STATUS\r\n"
+        "EVENTS JSON\r\n"
+        "APP FILL 0 A5\r\n"
+        "FAULT CLEAR\r\n";
+
+    mock_reset(&m);
+    memcpy(m.uart_input, commands, sizeof(commands) - 1U);
+    m.uart_input_len = sizeof(commands) - 1U;
+    hw = make_mock_ops(&m);
+
+    while (m.uart_input_pos < m.uart_input_len) {
+        TEST_CHECK(uart_diag_poll_command(&hw, &eng, &phal) == HW_OK,
+                   "read-only UART diagnostics accept bounded command batches");
+    }
+    TEST_CHECK(strstr(m.uart_buf, "Commands: STATUS | EVENTS JSON") != NULL,
+               "production HELP advertises only read-only commands");
+    TEST_CHECK(strstr(m.uart_buf, "aegismem-fault-events-v1") != NULL,
+               "production UART exports a versioned event stream");
+    TEST_CHECK(strstr(m.uart_buf, "ERR unknown command") != NULL,
+               "production UART rejects lab-only mutation commands");
+    TEST_CHECK(strstr(m.uart_buf, "APP WRITE COMMITTED") == NULL &&
+               strstr(m.uart_buf, "FAULT INJECTION CLEARED") == NULL,
+               "production UART cannot write application data or alter fault injection");
+}
+#endif
 #ifdef AEGIS_ENABLE_UART_FAULT_INJECTION
 static void test_uart_app_record_and_fault_injection_commands(void) {
     mock_ctx_t m;
@@ -543,7 +655,7 @@ static void test_uart_app_record_and_fault_injection_commands(void) {
     aegis_ecc_word_t baseline[AEGIS_BLOCK_WORDS];
     aegis_ecc_word_t injected[AEGIS_BLOCK_WORDS];
     uint32_t baseline_crc = 0U, injected_crc = 0U;
-    const char commands[] = "APP FILL 0 A5\r\nAPP READ 0\r\nFAULT FLIP 3 2 3 1\r\nSTATUS\r\n";
+    const char commands[] = "APP FILL 0 A5\r\nAPP READ 0\r\nFAULT FLIP 3 2 3 1\r\nSTATUS\r\nEVENTS JSON\r\n";
 
     mock_reset(&m);
     memcpy(m.uart_input, commands, sizeof(commands) - 1U);
@@ -562,8 +674,10 @@ static void test_uart_app_record_and_fault_injection_commands(void) {
                "provision physical mock storage");
     phal.golden_write_unlocked = false;
 
-    TEST_CHECK(uart_diag_poll_command(&hw, &eng, &phal) == HW_OK,
-               "UART parser accepts app and fault-injection commands");
+    while (m.uart_input_pos < m.uart_input_len) {
+        TEST_CHECK(uart_diag_poll_command(&hw, &eng, &phal) == HW_OK,
+                   "UART parser accepts bounded app and fault-injection command batches");
+    }
     TEST_CHECK(aegis_engine_read_record(&eng, 0U, record) == AEGIS_OK,
                "application record remains readable after UART write");
     for (size_t i = 0U; i < sizeof(record); ++i) {
@@ -584,8 +698,9 @@ static void test_uart_app_record_and_fault_injection_commands(void) {
     TEST_CHECK(!phal.fault_injection.enabled || phal.fault_injection.data_reads_remaining == 0U,
                "one-shot injection clears after its configured read");
     TEST_CHECK(strstr(m.uart_buf, "APP WRITE COMMITTED") != NULL &&
-               strstr(m.uart_buf, "APP[0] first16") != NULL,
-               "UART reports application record read/write results");
+               strstr(m.uart_buf, "APP[0] first16") != NULL &&
+               strstr(m.uart_buf, "aegismem-fault-events-v1") != NULL,
+               "UART reports app results and exposes machine-readable event export");
 }
 #endif
 
@@ -720,6 +835,29 @@ static void test_dwt_cycle_counter_host_stub_is_safe(void) {
                "host backend returns a deterministic zero cycle count");
 }
 
+static void test_uart_fault_event_json_export(void) {
+    mock_ctx_t m;
+    aegis_hw_ops_t hw;
+    aegis_fault_event_t event = {0};
+    mock_reset(&m);
+    hw = make_mock_ops(&m);
+    event.sequence = 7U;
+    event.timestamp_ms = 1234U;
+    event.fault_type = 2U;
+    event.task_id = 1U;
+    event.block_id = 9U;
+    event.evidence = 128U;
+    event.confidence = 2U;
+    event.outcome = 1U;
+    event.gate_evidence_mask = 529U;
+    TEST_CHECK(uart_diag_print_fault_event_json(&hw, &event) == HW_OK,
+               "export a structured fault event over UART");
+    TEST_CHECK(strcmp(m.uart_buf,
+        "{\"sequence\":7,\"timestamp_ms\":1234,\"fault_type\":2,"
+        "\"task_id\":1,\"block_id\":9,\"evidence\":128,"
+        "\"confidence\":2,\"outcome\":1,\"gate_evidence_mask\":529}\r\n") == 0,
+        "JSONL event export preserves every field and uses valid JSON syntax");
+}
 static void test_telemetry_on_change_and_heartbeat(void) {
     aegis_telemetry_policy_t policy = { { 0U }, 0U, false };
     aegis_telemetry_pkt_t pkt = { { 0U } };
@@ -746,7 +884,7 @@ static void test_telemetry_on_change_and_heartbeat(void) {
 
 int main(void) {
     printf("=== AegisMem STM32L432 Target-Integration Host Tests (Packages A-G) ===\n");
-#if defined(AEGIS_BOARD_NUCLEO_L432KC)
+#if defined(AEGIS_BOARD_NUCLEO_L432KC) && !defined(AEGIS_BOARD_B2M)
     RUN_TEST(test_nucleo_vcp_pin_profile);
 #endif
     RUN_TEST(test_spi_and_watchdog_timing_profiles);
@@ -758,10 +896,22 @@ int main(void) {
     RUN_TEST(test_fram_rdid_supports_legacy_v_and_active_t);
     RUN_TEST(test_fram_status_protection_and_wel);
     RUN_TEST(test_golden_core_header_is_read_from_flash);
+#if defined(AEGIS_BOARD_B2M)
+    RUN_TEST(test_b2m_three_domain_quorum_truth_table);
+    RUN_TEST(test_b2m_pin_profile);
+    RUN_TEST(test_b2m_hal_maps_three_distinct_fram_devices);
+#endif
+#ifdef AEGIS_ENABLE_UART_DIAGNOSTICS
+    RUN_TEST(test_uart_poll_budget_is_bounded);
+#endif
+#if defined(AEGIS_ENABLE_UART_DIAGNOSTICS) && !defined(AEGIS_ENABLE_UART_FAULT_INJECTION)
+    RUN_TEST(test_uart_read_only_diagnostics_commands);
+#endif
 #ifdef AEGIS_ENABLE_UART_FAULT_INJECTION
     RUN_TEST(test_uart_app_record_and_fault_injection_commands);
 #endif
     RUN_TEST(test_uart_na_and_golden_core);
+    RUN_TEST(test_uart_fault_event_json_export);
     RUN_TEST(test_journal_wire_rejects_bad_version_and_marker);
     RUN_TEST(test_health_policy_allows_bounded_recovery_progress);
     RUN_TEST(test_dwt_cycle_counter_host_stub_is_safe);

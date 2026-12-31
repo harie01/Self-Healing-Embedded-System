@@ -225,6 +225,91 @@ CALL_CHAIN_EXTERNAL_STACK = {
     "tick_relocate_journal_write_verify_compare": 8,  # memcmp
 }
 
+# Additional paths present only in the B2-M three-physical-FRAM image.
+B2M_CALL_CHAINS: Dict[str, List[str]] = {
+    "main_i2c_fram_self_test_read": [
+        "Reset_Handler", "main", "mb85rc64ta_self_test",
+        "mb85rc64ta_read", "hw_i2c_transfer",
+    ],
+    "main_i2c_fram_self_test_write": [
+        "Reset_Handler", "main", "mb85rc64ta_self_test",
+        "mb85rc64ta_write", "hw_i2c_transfer",
+    ],
+    "main_i2c_fram_self_test_compare": [
+        "Reset_Handler", "main", "mb85rc64ta_self_test",
+    ],
+    "tick_relocate_journal_read_spi3": [
+        "Reset_Handler", "main", "aegis_engine_tick",
+        "aegis_journal_load_storage", "read_replica",
+        "aegis_phys_hal_journal_read", "mb85rs64v_read", "hw_spi3_transfer",
+    ],
+    "tick_relocate_journal_read_i2c": [
+        "Reset_Handler", "main", "aegis_engine_tick",
+        "aegis_journal_load_storage", "read_replica",
+        "aegis_phys_hal_journal_read", "mb85rc64ta_read", "hw_i2c_transfer",
+    ],
+    "tick_relocate_journal_write_spi3": [
+        "Reset_Handler", "main", "aegis_engine_tick", "relocate_task_aegismem",
+        "aegis_journal_commit_storage", "aegis_phys_hal_journal_write",
+        "mb85rs64v_write", "hw_spi3_transfer",
+    ],
+    "tick_relocate_journal_write_i2c": [
+        "Reset_Handler", "main", "aegis_engine_tick", "relocate_task_aegismem",
+        "aegis_journal_commit_storage", "aegis_phys_hal_journal_write",
+        "mb85rc64ta_write", "hw_i2c_transfer",
+    ],
+    "tick_relocate_journal_write_i2c_verify": [
+        "Reset_Handler", "main", "aegis_engine_tick", "relocate_task_aegismem",
+        "aegis_journal_commit_storage", "aegis_phys_hal_journal_write",
+        "mb85rc64ta_read", "hw_i2c_transfer",
+    ],
+    "wear_quorum_load_i2c": [
+        "Reset_Handler", "main", "aegis_engine_tick", "relocate_task_aegismem",
+        "aegis_phys_hal_erase_block", "wear_load_quorum",
+        "wear_device_read", "mb85rc64ta_read", "hw_i2c_transfer",
+    ],
+    "wear_quorum_verify_spi3": [
+        "Reset_Handler", "main", "aegis_engine_tick", "relocate_task_aegismem",
+        "aegis_phys_hal_erase_block", "wear_commit_quorum",
+        "wear_device_read", "mb85rs64v_read", "hw_spi3_transfer",
+    ],
+    "wear_quorum_verify_i2c": [
+        "Reset_Handler", "main", "aegis_engine_tick", "relocate_task_aegismem",
+        "aegis_phys_hal_erase_block", "wear_commit_quorum",
+        "wear_device_read", "mb85rc64ta_read", "hw_i2c_transfer",
+    ],
+    "wear_quorum_load_spi3": [
+        "Reset_Handler", "main", "aegis_engine_tick", "relocate_task_aegismem",
+        "aegis_phys_hal_erase_block", "wear_load_quorum",
+        "wear_device_read", "mb85rs64v_read", "hw_spi3_transfer",
+    ],
+    "wear_quorum_load_spi1": [
+        "Reset_Handler", "main", "aegis_engine_tick", "relocate_task_aegismem",
+        "aegis_phys_hal_erase_block", "wear_load_quorum",
+        "wear_device_read", "mb85rs64v_read", "hw_spi_transfer",
+    ],
+    "wear_quorum_write_spi3": [
+        "Reset_Handler", "main", "aegis_engine_tick", "relocate_task_aegismem",
+        "aegis_phys_hal_erase_block", "wear_commit_quorum",
+        "mb85rs64v_write", "hw_spi3_transfer",
+    ],
+    "wear_quorum_write_spi1": [
+        "Reset_Handler", "main", "aegis_engine_tick", "relocate_task_aegismem",
+        "aegis_phys_hal_erase_block", "wear_commit_quorum",
+        "mb85rs64v_write", "hw_spi_transfer",
+    ],
+    "wear_quorum_write_i2c": [
+        "Reset_Handler", "main", "aegis_engine_tick", "relocate_task_aegismem",
+        "aegis_phys_hal_erase_block", "wear_commit_quorum",
+        "mb85rc64ta_write", "hw_i2c_transfer",
+    ],
+}
+B2M_EXTERNAL_STACK = {
+    "main_i2c_fram_self_test_compare": 8,
+    "tick_relocate_journal_write_i2c_verify": 8,
+    "wear_quorum_verify_i2c": 8,
+}
+
 
 
 def run(cmd: List[str]) -> str:
@@ -266,6 +351,10 @@ def parse_stack_usage(build_dir: Path) -> Dict[str, Tuple[int, str]]:
             parts = line.split("\t")
             if len(parts) >= 3:
                 func = parts[0].split(":")[-1]
+                # GCC may suffix optimized static clones (.constprop.N/.isra.N).
+                # Normalize the clone name to the source function and retain the
+                # largest frame, which is the conservative bound for that source.
+                func = re.sub(r"\.(?:constprop|isra|part)(?:\.\d+)?$", "", func)
                 size = int(parts[1])
                 kind = parts[2].strip()
                 if func not in su_map or size > su_map[func][0]:
@@ -289,6 +378,12 @@ def main() -> int:
     sections = parse_sections(run([readelf, "-S", str(args.elf)]))
     symbols = parse_symbols(run([nm, str(args.elf)]))
     vectors = parse_vector_words(run([objdump, "-s", "-j", ".isr_vector", str(args.elf)]))
+    call_chains = dict(CALL_CHAINS)
+    external_stack = dict(CALL_CHAIN_EXTERNAL_STACK)
+    is_b2m = "mb85rc64ta_self_test" in symbols and "hw_i2c_transfer" in symbols
+    if is_b2m:
+        call_chains.update(B2M_CALL_CHAINS)
+        external_stack.update(B2M_EXTERNAL_STACK)
 
     # 1. Required & forbidden symbols. Factory and runtime images have
     # intentionally different entry paths and linked symbol sets.
@@ -299,6 +394,10 @@ def main() -> int:
         required_symbols = [name for name in required_symbols
                             if name not in ("aegis_engine_cold_boot_storage", "aegis_journal_load_storage")]
         required_symbols.extend(("aegis_engine_factory_init_storage", "engine_provision_on_storage"))
+    if is_b2m:
+        required_symbols.extend(("mb85rc64ta_self_test", "mb85rc64ta_read",
+                                 "mb85rc64ta_write", "hw_i2c_transfer",
+                                 "hw_spi3_transfer"))
     for req in required_symbols:
         if req not in symbols:
             errors.append(f"Missing required target symbol: {req}")
@@ -373,6 +472,7 @@ def main() -> int:
 
     print("=== AegisMem ARM ELF & Stack-Safety Verification Report ===")
     print(f"  ELF          : {args.elf}")
+    print(f"  Board profile: {'B2-M three-domain' if is_b2m else 'B2-J baseline'}")
     for sec in (".isr_vector", ".text", ".golden_core", ".data", ".bss"):
         if sec in sections:
             a, s = sections[sec]
@@ -385,9 +485,9 @@ def main() -> int:
     print(f"  .su functions: {len(su_map)} (SysTick_Handler = {systick_bytes} B measured)")
     print("  Call-chain static analysis (measured .su sums; explicit reviewed call paths):")
 
-    for cname, funcs in CALL_CHAINS.items():
+    for cname, funcs in call_chains.items():
         measured = sum(su_map.get(f, (0, "missing"))[0] for f in funcs)
-        external = CALL_CHAIN_EXTERNAL_STACK.get(cname, 0)
+        external = external_stack.get(cname, 0)
         total_fpu = measured + external + systick_bytes + EXC_FRAME_FPU_BYTES
         total_basic = measured + external + systick_bytes + EXC_FRAME_BASIC_BYTES
         print(
@@ -403,7 +503,7 @@ def main() -> int:
     else:
         # A missing frame must never silently contribute zero bytes to a bound.
         required_frames = {"SysTick_Handler"}
-        for chain in CALL_CHAINS.values():
+        for chain in call_chains.values():
             required_frames.update(chain)
         missing_frames = sorted(required_frames.difference(su_map))
         if missing_frames:

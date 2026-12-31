@@ -7,9 +7,17 @@ set(CMAKE_C_STANDARD_REQUIRED ON)
 set(COMMON_FLAGS -Wall -Wextra -Werror -pedantic -Wshadow -Wconversion)
 option(AEGIS_FACTORY_PROVISION "Build a destructive one-time NOR/FRAM factory provisioning image" OFF)
 option(AEGIS_BOARD_NUCLEO_L432KC "Use NUCLEO-L432KC board routing and onboard ST-LINK VCP" ON)
+option(AEGIS_BOARD_B2M "Use experimental three-domain B2-M carrier routing" OFF)
+option(AEGIS_ENABLE_UART_DIAGNOSTICS "Enable bounded read-only UART status and fault-event export" ON)
 option(AEGIS_ENABLE_UART_FAULT_INJECTION "Enable lab-only UART commands for storage fault injection" OFF)
 
+if(AEGIS_ENABLE_UART_DIAGNOSTICS)
+    add_compile_definitions(AEGIS_ENABLE_UART_DIAGNOSTICS=1)
+endif()
 if(AEGIS_ENABLE_UART_FAULT_INJECTION)
+    if(NOT AEGIS_ENABLE_UART_DIAGNOSTICS)
+        message(FATAL_ERROR "UART fault injection requires the UART diagnostics parser")
+    endif()
     add_compile_definitions(AEGIS_ENABLE_UART_FAULT_INJECTION=1)
 endif()
 
@@ -21,6 +29,7 @@ set(FW_INCLUDES
 set(FW_DRIVERS
     src/w25q16rv.c
     src/mb85rs64v.c
+    src/mb85rc64ta.c
     src/device_profiles.c
     src/watchdog.c
     src/uart_diag.c
@@ -52,6 +61,9 @@ if(CMAKE_CROSSCOMPILING)
     if(AEGIS_BOARD_NUCLEO_L432KC)
         target_compile_definitions(aegismem_stm32l432.elf PRIVATE AEGIS_BOARD_NUCLEO_L432KC)
     endif()
+    if(AEGIS_BOARD_B2M)
+        target_compile_definitions(aegismem_stm32l432.elf PRIVATE AEGIS_BOARD_NUCLEO_L432KC AEGIS_BOARD_B2M)
+    endif()
     if(AEGIS_FACTORY_PROVISION)
         target_compile_definitions(aegismem_stm32l432.elf PRIVATE AEGIS_FACTORY_PROVISION)
     endif()
@@ -81,6 +93,9 @@ else()
     target_compile_definitions(test_firmware_drivers PRIVATE AEGIS_TARGET_NO_SIM)
     if(AEGIS_BOARD_NUCLEO_L432KC)
         target_compile_definitions(test_firmware_drivers PRIVATE AEGIS_BOARD_NUCLEO_L432KC)
+    endif()
+    if(AEGIS_BOARD_B2M)
+        target_compile_definitions(test_firmware_drivers PRIVATE AEGIS_BOARD_NUCLEO_L432KC AEGIS_BOARD_B2M)
     endif()
     target_include_directories(test_firmware_drivers PRIVATE ${FW_INCLUDES})
     target_compile_options(test_firmware_drivers PRIVATE -O2 ${COMMON_FLAGS})

@@ -1,4 +1,5 @@
 #include "device_profiles.h"
+#include <string.h>
 
 static const aegis_mem_profile_t g_mem_profiles[] = {
     {
@@ -44,6 +45,14 @@ static const aegis_mem_profile_t g_mem_profiles[] = {
         4U, { 0x04U, 0x7FU, 0x03U, 0x02U },
         0U, 0U, 3000U, 5500U,
         "10^12 read/write cycles (DS501-00015-5v0-E; legacy Rev A)",
+        true
+    },
+    {
+        "RAMXEED", "MB85RC64TA", "active",
+        MEM_KIND_I2C_FRAM, 8192U, 0U, 0U,
+        0U, 0U, 0U, { 0U, 0U, 0U, 0U },
+        0U, 0U, 1800U, 3600U,
+        "10^13 read/write cycles; I2C Fast-mode Plus up to 1 MHz, High-Speed up to 3.4 MHz; B2-M starts at 100 kHz",
         true
     }
 };
@@ -110,4 +119,13 @@ const aegis_mem_profile_t *aegis_find_fram_profile_by_id(const uint8_t rdid[4]) 
 
 const aegis_supervisor_profile_t *aegis_get_supervisor_profile(bool open_drain) {
     return open_drain ? &g_sup_tps3828 : &g_sup_tps3823;
+}
+
+const aegis_mem_profile_t *aegis_find_i2c_fram_profile(const char *mpn) {
+    if (mpn == NULL) return NULL;
+    for (size_t i = 0U; i < aegis_get_mem_profile_count(); ++i) {
+        const aegis_mem_profile_t *p = &g_mem_profiles[i];
+        if (p->kind == MEM_KIND_I2C_FRAM && strcmp(p->mpn, mpn) == 0) return p;
+    }
+    return NULL;
 }

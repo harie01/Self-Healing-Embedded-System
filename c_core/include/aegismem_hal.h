@@ -51,10 +51,27 @@ typedef struct {
     bool     initialized;
 } aegis_sim_fram_slot_t;
 
+typedef enum {
+    AEGIS_SIM_FRAM_SINGLE_DIE = 0U, /* Rev B2-J: all six logical slots share one FRAM package/SPI1 */
+    AEGIS_SIM_FRAM_THREE_DOMAINS = 1U /* Candidate topology: one replica per SPI3/SPI1/I2C1 device */
+} aegis_sim_fram_topology_t;
+
+typedef enum {
+    AEGIS_SIM_BUS_SPI3 = 0U,
+    AEGIS_SIM_BUS_SPI1 = 1U,
+    AEGIS_SIM_BUS_I2C1 = 2U,
+    AEGIS_SIM_BUS_COUNT = 3U
+} aegis_sim_bus_t;
+
 typedef struct {
     aegis_sim_block_t     blocks[AEGIS_NUM_BLOCKS];
     aegis_sim_fram_slot_t fram_slots[AEGIS_FRAM_SLOTS];
     bool                  fram_slot_write_fail[AEGIS_FRAM_SLOTS];
+    aegis_sim_fram_topology_t fram_topology;
+    bool                  fram_device_failed[AEGIS_TMR_COPIES];
+    bool                  fram_bus_failed[AEGIS_SIM_BUS_COUNT];
+    bool                  nor_bus_failed; /* NOR shares SPI1 with candidate FRAM domain 1. */
+    bool                  common_power_failed;
     bool                  golden_write_unlocked; /* Explicitly scoped Golden block repair permission. */
     /* Power-cut fault injection: >0 decrements on each write/erase; at 0 triggers torn write */
     int32_t               power_cut_countdown;
@@ -65,6 +82,11 @@ typedef struct {
 } aegis_sim_hal_t;
 
 void aegis_hal_init(aegis_sim_hal_t *hal, uint32_t default_endurance);
+/* Switch the simulation to the proposed three-physical-FRAM, three-bus topology. */
+aegis_err_t aegis_hal_configure_three_fram_domains(aegis_sim_hal_t *hal);
+aegis_err_t aegis_hal_inject_fram_device_failure(aegis_sim_hal_t *hal, uint8_t device, bool enabled);
+aegis_err_t aegis_hal_inject_fram_bus_failure(aegis_sim_hal_t *hal, aegis_sim_bus_t bus, bool enabled);
+aegis_err_t aegis_hal_inject_common_power_failure(aegis_sim_hal_t *hal, bool enabled);
 
 /* Block storage operations */
 aegis_err_t aegis_hal_read_block(aegis_sim_hal_t *hal, uint8_t block_id,

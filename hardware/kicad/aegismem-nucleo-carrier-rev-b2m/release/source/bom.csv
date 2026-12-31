@@ -1,0 +1,22 @@
+References,Quantity,Value,Footprint,Manufacturer Part Number,Notes
+TP1,1,+3V3,<pcbnew.LIB_ID; proxy of <Swig Object of type 'LIB_ID *' at 0x000001FDC69020A0> >,,
+C1;C2;C3,3,100nF,<pcbnew.LIB_ID; proxy of <Swig Object of type 'LIB_ID *' at 0x000001FDC6902070> >,,
+R1;R3;R4;R5;R6;R7;R8,7,10k,<pcbnew.LIB_ID; proxy of <Swig Object of type 'LIB_ID *' at 0x000001FDC6902070> >,,
+R10;R2;R9,3,1k,<pcbnew.LIB_ID; proxy of <Swig Object of type 'LIB_ID *' at 0x000001FDC69020A0> >,,
+J7,1,B2-M I2C1 / FRAM1 CS,<pcbnew.LIB_ID; proxy of <Swig Object of type 'LIB_ID *' at 0x000001FDC6902070> >,,Board-to-board connector; verify mating orientation
+J8,1,B2-M SPI1 MEZZANINE,<pcbnew.LIB_ID; proxy of <Swig Object of type 'LIB_ID *' at 0x000001FDC69020A0> >,,Board-to-board connector; verify mating orientation
+D1,1,FAULT,<pcbnew.LIB_ID; proxy of <Swig Object of type 'LIB_ID *' at 0x000001FDC69020A0> >,,
+J6,1,FRAM-CS-JMP,<pcbnew.LIB_ID; proxy of <Swig Object of type 'LIB_ID *' at 0x000001FDC69020A0> >,,
+TP2,1,GND,<pcbnew.LIB_ID; proxy of <Swig Object of type 'LIB_ID *' at 0x000001FDC6902070> >,,
+H1;H2,2,M2.5,<pcbnew.LIB_ID; proxy of <Swig Object of type 'LIB_ID *' at 0x000001FDC6902070> >,,
+H3;H4,2,M2.5,<pcbnew.LIB_ID; proxy of <Swig Object of type 'LIB_ID *' at 0x000001FDC69020A0> >,,
+H5;H6,2,M2.5 EXTENSION SUPPORT,<pcbnew.LIB_ID; proxy of <Swig Object of type 'LIB_ID *' at 0x000001FDC69020A0> >,,NPTH mechanical support; align mezzanine
+U3,1,MB85RS64TPNF-G-AME2,<pcbnew.LIB_ID; proxy of <Swig Object of type 'LIB_ID *' at 0x000001FDC6902070> >,MB85RS64TPNF-G-AME2,64-Kbit SPI FeRAM; 3.3 V rail
+J5,1,NOR-CS-JMP,<pcbnew.LIB_ID; proxy of <Swig Object of type 'LIB_ID *' at 0x000001FDC6902070> >,,
+TP3,1,NRST,<pcbnew.LIB_ID; proxy of <Swig Object of type 'LIB_ID *' at 0x000001FDC6902070> >,,
+J1,1,NUCLEO-CN3,<pcbnew.LIB_ID; proxy of <Swig Object of type 'LIB_ID *' at 0x000001FDC6902070> >,,Carrier socket; verify NUCLEO-L432KC USB-right orientation
+J2,1,NUCLEO-CN4,<pcbnew.LIB_ID; proxy of <Swig Object of type 'LIB_ID *' at 0x000001FDC69020A0> >,,Carrier socket; verify NUCLEO-L432KC USB-right orientation
+D2,1,RECOVERED,<pcbnew.LIB_ID; proxy of <Swig Object of type 'LIB_ID *' at 0x000001FDC69020A0> >,,
+U1,1,TPS3828-33DBVR,<pcbnew.LIB_ID; proxy of <Swig Object of type 'LIB_ID *' at 0x000001FDC6902070> >,TPS3828-33DBVR,3.3 V supervisor/watchdog
+U2,1,W25Q16RVCNJM,<pcbnew.LIB_ID; proxy of <Swig Object of type 'LIB_ID *' at 0x000001FDC69020A0> >,W25Q16RVCNJM,16-Mbit SPI NOR; shared SPI1 bus with independent CS
+TP4,1,WDI,<pcbnew.LIB_ID; proxy of <Swig Object of type 'LIB_ID *' at 0x000001FDC69020A0> >,,

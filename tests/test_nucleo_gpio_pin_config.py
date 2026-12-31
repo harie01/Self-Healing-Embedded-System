@@ -15,9 +15,16 @@ class NucleoSpiPinConfigTests(unittest.TestCase):
 
     def test_nucleo_profile_does_not_enable_pa5_pa6_pa7_as_spi(self):
         gpio = SYSTEM.split("/* PA0/PA1/PA4 outputs;", 1)[1]
-        nucleo = gpio.split("#if defined(AEGIS_BOARD_NUCLEO_L432KC)", 1)[1].split("#else", 1)[0]
+        nucleo = gpio.split("#elif defined(AEGIS_BOARD_NUCLEO_L432KC)", 1)[1].split("#else", 1)[0]
         self.assertNotIn("(2UL << 10) | (2UL << 12) | (2UL << 14)", nucleo)
         self.assertIn("PA5/PA6/PA7 remain inputs", nucleo)
+
+    def test_b2m_profile_routes_spi1_and_i2c1_on_distinct_pin_groups(self):
+        gpio = SYSTEM.split("/* PA0/PA1/PA4 outputs;", 1)[1]
+        b2m = gpio.split("#if defined(AEGIS_BOARD_B2M)", 1)[1].split("#elif", 1)[0]
+        self.assertIn("(5UL << 20) | (5UL << 24) | (5UL << 28)", b2m)
+        self.assertIn("(6UL << 12) | (6UL << 16) | (6UL << 20)", b2m)
+        self.assertIn("(4UL << 24) | (4UL << 28)", b2m)
 
     def test_rev_a_profile_retains_pa5_pa6_pa7_spi(self):
         gpio = SYSTEM.split("/* PA0/PA1/PA4 outputs;", 1)[1]

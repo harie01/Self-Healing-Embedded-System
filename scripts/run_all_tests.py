@@ -8,15 +8,16 @@ Runs:
   3. Physical memory geometry & power-cut tests (E-02 / S-03)
   4. STM32L432 default-profile firmware driver host tests (F-01..F-07)
   5. NUCLEO-L432KC board-profile and VCP pin-map host tests
-  6. Lab-only UART application-record and physical fault-injection command tests
+  6. Read-only UART diagnostics in production profiles; lab-only UART mutation/fault-injection tests
   7. Python unit tests (challenge_model + teaching simulator)
   7. HIL runner mock self-test (S-06 / S-07)
   8. Model-driven virtual SPI board HIL (actual firmware drivers against stateful device models)
-  9. Rev B2-J release manifest integrity (SHA-256 and file-set check)
+  9. B2-M carrier + redundancy-mezzanine release integrity and STEP assembly checks
+ 10. Rev B2-J baseline release manifest integrity
  10. Optional KiCad ERC/DRC check (--with-kicad)
  11. Optional circuit-level ngspice validation (--with-spice)
 
-Never modifies source files; writes temporary executables to a build temp directory.
+Does not modify source files; writes the deterministic failure-domain report under results/data and temporary executables to a build temp directory.
 """
 
 from __future__ import annotations
@@ -43,6 +44,7 @@ CORE_SRCS = [
 FW_DRIVER_SRCS = [
     "firmware/src/w25q16rv.c",
     "firmware/src/mb85rs64v.c",
+    "firmware/src/mb85rc64ta.c",
     "firmware/src/watchdog.c",
     "firmware/src/health_policy.c",
     "firmware/src/uart_diag.c",
@@ -117,7 +119,7 @@ def find_kicad_cli() -> Optional[Path]:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Run all AegisMem automated checks.")
-    parser.add_argument("--with-kicad", action="store_true", help="Also run KiCad ERC and DRC on the current Rev B2-J carrier")
+    parser.add_argument("--with-kicad", action="store_true", help="Also run KiCad ERC/DRC and pcbnew pin/geometry checks for B2-J and B2-M")
     parser.add_argument("--with-spice", action="store_true", help="Also run the B2-J ngspice circuit-level validation matrix")
     parser.add_argument("--json-out", type=Path, default=None, help="Optional path to write JSON summary")
     parser.add_argument(
@@ -180,6 +182,7 @@ def main() -> int:
                 gcc,
                 *CFLAGS,
                 "-DAEGIS_TARGET_NO_SIM",
+                "-DAEGIS_ENABLE_UART_DIAGNOSTICS",
                 "-Ifirmware/include",
                 "-Ic_core/include",
                 "-o",
@@ -201,6 +204,7 @@ def main() -> int:
                 *CFLAGS,
                 "-DAEGIS_TARGET_NO_SIM",
                 "-DAEGIS_BOARD_NUCLEO_L432KC",
+                "-DAEGIS_ENABLE_UART_DIAGNOSTICS",
                 "-Ifirmware/include",
                 "-Ic_core/include",
                 "-o",
@@ -213,7 +217,7 @@ def main() -> int:
         if r_fw_nucleo["status"] == "PASS":
             results.append(run_step("Run NUCLEO-L432KC profile host tests", [str(fw_nucleo_bin)]))
 
-        # 6. Lab-only UART command path: compile-time gated; never enabled by default firmware builds.
+        # 6. Lab-only UART mutation/fault-injection commands: separate compile-time gate.
         fw_lab_bin = tmp_path / f"test_firmware_drivers_uart_fault{ext}"
         r_fw_lab = run_step(
             "Build UART fault-injection lab profile host tests",
@@ -222,6 +226,7 @@ def main() -> int:
                 *CFLAGS,
                 "-DAEGIS_TARGET_NO_SIM",
                 "-DAEGIS_BOARD_NUCLEO_L432KC",
+                "-DAEGIS_ENABLE_UART_DIAGNOSTICS",
                 "-DAEGIS_ENABLE_UART_FAULT_INJECTION",
                 "-Ifirmware/include",
                 "-Ic_core/include",
@@ -235,11 +240,33 @@ def main() -> int:
         if r_fw_lab["status"] == "PASS":
             results.append(run_step("Run UART fault-injection lab profile tests", [str(fw_lab_bin)]))
 
+        # B2-M: three physical FRAM domains, SPI1/SPI3/I2C1 pin profile and quorum tests.
+        fw_b2m_bin = tmp_path / f"test_firmware_drivers_b2m{ext}"
+        r_fw_b2m = run_step(
+            "Build B2-M three-domain firmware profile host tests",
+            [
+                gcc, *CFLAGS, "-DAEGIS_TARGET_NO_SIM",
+                "-DAEGIS_BOARD_NUCLEO_L432KC", "-DAEGIS_BOARD_B2M", "-DAEGIS_ENABLE_UART_DIAGNOSTICS",
+                "-Ifirmware/include", "-Ic_core/include", "-o", str(fw_b2m_bin),
+                *FW_DRIVER_SRCS, "firmware/tests/test_firmware_drivers.c",
+            ],
+        )
+        results.append(r_fw_b2m)
+        if r_fw_b2m["status"] == "PASS":
+            results.append(run_step("Run B2-M three-domain firmware driver tests", [str(fw_b2m_bin)]))
+
         # 6. Python unit tests
         results.append(
             run_step(
                 "Python unit tests (challenge_model + simulator)",
                 [sys.executable, "-m", "unittest", "discover", "-s", "tests", "-v"],
+            )
+        )
+        results.append(
+            run_step(
+                "B2-M physical failure-domain and 2-of-3 quorum matrix",
+                [sys.executable, "tools/engineering/failure_domains.py",
+                 "--out", "results/data/b2m-failure-domains.json"],
             )
         )
 
@@ -258,6 +285,20 @@ def main() -> int:
                 [sys.executable, "tools/hil/run_virtual_board_hil.py"],
             )
         )
+
+        # B2-M carrier and redundancy-mezzanine release, STEP and engineering checks.
+        results.append(run_step(
+            "B2-M carrier and mezzanine release manifests",
+            [sys.executable, "hardware/kicad/verify_b2m_release.py"],
+        ))
+        results.append(run_step(
+            "B2-M carrier STEP assembly structure",
+            [sys.executable, "hardware/kicad/aegismem-nucleo-carrier-rev-b2m/verify_step_assembly.py"],
+        ))
+        results.append(run_step(
+            "B2-M mezzanine STEP assembly structure",
+            [sys.executable, "hardware/kicad/aegismem-b2m-redundancy-mezzanine/verify_mezzanine_step.py"],
+        ))
 
         # 9. Rev B2-J manufacturing-release integrity (file set, byte sizes and SHA-256)
         results.append(
@@ -298,8 +339,32 @@ def main() -> int:
                             "--exit-code-violations",
                             str(hw_dir / "aegismem-nucleo-carrier.kicad_pcb"),
                         ],
+                        timeout=300,  # Full Windows KiCad DRC + schematic parity needs a longer budget.
                     )
                 )
+                b2m_dir = REPO_ROOT / "hardware" / "kicad" / "aegismem-nucleo-carrier-rev-b2m"
+                b2m_erc_out = tmp_path / "erc-rev-b2m.rpt"
+                b2m_drc_out = tmp_path / "drc-rev-b2m.rpt"
+                results.append(run_step(
+                    "KiCad ERC (B2-M carrier)",
+                    [str(cli), "sch", "erc", "--output", str(b2m_erc_out), "--severity-all", "--exit-code-violations", str(b2m_dir / "aegismem-nucleo-carrier.kicad_sch")],
+                ))
+                results.append(run_step(
+                    "KiCad DRC + schematic parity (B2-M carrier)",
+                    [str(cli), "pcb", "drc", "--output", str(b2m_drc_out), "--severity-all", "--units", "mm",
+                     "--refill-zones", "--all-track-errors", "--schematic-parity", "--exit-code-violations",
+                     str(b2m_dir / "aegismem-nucleo-carrier.kicad_pcb")],
+                    timeout=300,
+                ))
+                mezz_dir = REPO_ROOT / "hardware" / "kicad" / "aegismem-b2m-redundancy-mezzanine"
+                mezz_drc_out = tmp_path / "drc-b2m-mezzanine.rpt"
+                results.append(run_step(
+                    "KiCad DRC (B2-M redundancy mezzanine)",
+                    [str(cli), "pcb", "drc", "--output", str(mezz_drc_out), "--severity-all", "--units", "mm",
+                     "--refill-zones", "--all-track-errors", "--exit-code-violations",
+                     str(mezz_dir / "aegismem-b2m-redundancy-mezzanine.kicad_pcb")],
+                    timeout=300,
+                ))
                 # Use KiCad's bundled Python on Windows so pcbnew matches the installed KiCad ABI.
                 kicad_python = cli.parent / ("python.exe" if os.name == "nt" else "python3")
                 if not kicad_python.is_file():
@@ -317,13 +382,35 @@ def main() -> int:
                             [str(kicad_python), "hardware/kicad/aegismem-nucleo-carrier-rev-b2j/verify_carrier_pin_map.py"],
                         )
                     )
+                    results.append(
+                        run_step(
+                            "B2-M carrier connector pin-map and MCU routing verification",
+                            [str(kicad_python), "hardware/kicad/aegismem-nucleo-carrier-rev-b2m/verify_carrier_pin_map.py"],
+                        )
+                    )
+                    results.append(
+                        run_step(
+                            "B2-M mezzanine pad-net and mechanical alignment verification",
+                            [str(kicad_python), "hardware/kicad/aegismem-b2m-redundancy-mezzanine/verify_mezzanine.py"],
+                        )
+                    )
                 else:
                     results.append({
                         "name": "Rev B2-J NUCLEO connector pin-map verification",
                         "status": "SKIP",
                         "reason": "KiCad pcbnew Python module is unavailable for the selected interpreter.",
                     })
-                    print("[SKIP] Rev B2-J pin-map script: pcbnew Python module unavailable.")
+                    results.append({
+                        "name": "B2-M carrier connector pin-map verification",
+                        "status": "SKIP",
+                        "reason": "KiCad pcbnew Python module is unavailable for the selected interpreter.",
+                    })
+                    results.append({
+                        "name": "B2-M mezzanine pad-net/mechanical verification",
+                        "status": "SKIP",
+                        "reason": "KiCad pcbnew Python module is unavailable for the selected interpreter.",
+                    })
+                    print("[SKIP] KiCad pcbnew Python module unavailable; native CAD pin/geometry checks were not run.")
             else:
                 results.append({"name": "KiCad ERC/DRC (Rev B2-J)", "status": "SKIP", "reason": "KiCad CLI not found; CAD checks were not run."})
                 print("[SKIP] KiCad CLI not found; Rev B2-J ERC/DRC were not run.")

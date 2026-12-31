@@ -9,14 +9,15 @@
 
 #define AEGIS_FAULT_LEDGER_CAPACITY 8U
 #define AEGIS_RECORD_BYTES (AEGIS_BLOCK_WORDS * 8U)
-enum { AEGIS_EVIDENCE_ECC_CORRECTED=0x01U, AEGIS_EVIDENCE_BLOCK_CRC_MATCH=0x02U, AEGIS_EVIDENCE_TASK_CRC_MATCH=0x04U, AEGIS_EVIDENCE_BACKUP_VERIFIED=0x08U, AEGIS_EVIDENCE_REPLACEMENT_READBACK=0x10U, AEGIS_EVIDENCE_PERSISTED_SUSPECT=0x20U, AEGIS_EVIDENCE_READ_INSTABILITY=0x40U };
+enum { AEGIS_EVIDENCE_ECC_CORRECTED=0x01U, AEGIS_EVIDENCE_BLOCK_CRC_MATCH=0x02U, AEGIS_EVIDENCE_TASK_CRC_MATCH=0x04U, AEGIS_EVIDENCE_BACKUP_VERIFIED=0x08U, AEGIS_EVIDENCE_REPLACEMENT_READBACK=0x10U, AEGIS_EVIDENCE_PERSISTED_SUSPECT=0x20U, AEGIS_EVIDENCE_READ_INSTABILITY=0x40U, AEGIS_EVIDENCE_ECRG_GATE=0x80U };
 typedef enum { AEGIS_CONFIDENCE_OBSERVED=1U, AEGIS_CONFIDENCE_CORROBORATED=2U } aegis_fault_confidence_t;
 
 /* Evidence-Convergent Recovery Gate (ECRG): fail-closed authorization policy. */
 typedef enum {
-    AEGIS_ECRG_DEFER = 0U,     /* evidence incomplete or storage/journal path unhealthy */
-    AEGIS_ECRG_REJECT = 1U,    /* contradictory/insufficient basis for destructive recovery */
-    AEGIS_ECRG_AUTHORIZE = 2U /* all independent evidence classes available in this design agree */
+    AEGIS_ECRG_DEFER = 0U,                  /* evidence incomplete or storage/journal path unhealthy */
+    AEGIS_ECRG_REJECT = 1U,                 /* contradictory/insufficient basis for destructive recovery */
+    AEGIS_ECRG_AUTHORIZE_RELOCATION = 2U,   /* authorize quarantine/remap from a verified source */
+    AEGIS_ECRG_AUTHORIZE_BACKUP_REPAIR = 3U /* authorize backup refresh from independently verified active data */
 } aegis_ecrg_decision_t;
 typedef struct {
     bool stable_fault;          /* identical raw samples across temporal corroboration */
@@ -25,6 +26,9 @@ typedef struct {
     bool persistent_suspect;    /* corrected faults persisted to the configured threshold */
     bool persisted_quarantine;  /* previously committed suspect/dead state */
     bool backup_verified;       /* backup independently read and ECC/CRC validated */
+    bool active_payload_verified; /* active payload passed ECC correction and task CRC */
+    bool backup_integrity_fault;  /* backup failed ECC/CRC or stable-read validation */
+    bool backup_repair_requested; /* action is backup refresh, not active-block retirement */
     bool transport_healthy;     /* no timeout/bus error during evidence collection */
     bool journal_quorum;        /* read-only 2-of-3 metadata quorum preflight */
 } aegis_ecrg_evidence_t;
@@ -34,14 +38,31 @@ typedef enum {
     AEGIS_EVENT_STORAGE_INTEGRITY = 2U,
     AEGIS_EVENT_SUSPECT_RECOVERY_RESUMED = 3U,
     AEGIS_EVENT_BACKUP_INVALID = 4U,
-    AEGIS_EVENT_READ_INSTABILITY = 5U
+    AEGIS_EVENT_READ_INSTABILITY = 5U,
+    AEGIS_EVENT_ECRG_DEFERRED = 6U,
+    AEGIS_EVENT_ECRG_REJECTED = 7U,
+    AEGIS_EVENT_ECRG_RELOCATION_AUTHORIZED = 8U,
+    AEGIS_EVENT_ECRG_BACKUP_REPAIR_AUTHORIZED = 9U
 } aegis_fault_event_type_t;
+
+enum {
+    AEGIS_ECRG_TRACE_STABLE = 1U << 0,
+    AEGIS_ECRG_TRACE_SECDED_UNCORRECTABLE = 1U << 1,
+    AEGIS_ECRG_TRACE_TASK_CRC_MISMATCH = 1U << 2,
+    AEGIS_ECRG_TRACE_PERSISTENT_SUSPECT = 1U << 3,
+    AEGIS_ECRG_TRACE_PERSISTED_QUARANTINE = 1U << 4,
+    AEGIS_ECRG_TRACE_BACKUP_VERIFIED = 1U << 5,
+    AEGIS_ECRG_TRACE_ACTIVE_VERIFIED = 1U << 6,
+    AEGIS_ECRG_TRACE_BACKUP_FAULT = 1U << 7,
+    AEGIS_ECRG_TRACE_TRANSPORT_HEALTHY = 1U << 8,
+    AEGIS_ECRG_TRACE_JOURNAL_QUORUM = 1U << 9
+};
 typedef enum { AEGIS_FAULT_OUTCOME_PENDING=0U, AEGIS_FAULT_OUTCOME_RECOVERED=1U, AEGIS_FAULT_OUTCOME_FAILED=2U } aegis_fault_outcome_t;
 typedef struct {
     uint32_t sequence;
     uint32_t timestamp_ms;
     uint8_t fault_type, task_id, block_id, evidence, confidence, outcome;
-    uint16_t reserved;
+    uint16_t gate_evidence_mask; /* packed ECRG predicates; zero for non-ECRG events */
 } aegis_fault_event_t;
 typedef struct {
     aegis_engine_mode_t mode;

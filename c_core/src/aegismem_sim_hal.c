@@ -25,6 +25,31 @@ void aegis_hal_init(aegis_sim_hal_t *hal, uint32_t default_endurance) {
     hal->power_cut_countdown = -1;
 }
 
+static uint8_t sim_fram_device_for_slot(const aegis_sim_hal_t *hal, uint8_t slot) {
+    if (hal->fram_topology == AEGIS_SIM_FRAM_THREE_DOMAINS) {
+        return (uint8_t)(slot / 2U);
+    }
+    return 0U;
+}
+
+static aegis_sim_bus_t sim_fram_bus_for_device(uint8_t device) {
+    static const aegis_sim_bus_t buses[AEGIS_TMR_COPIES] = {
+        AEGIS_SIM_BUS_SPI3, AEGIS_SIM_BUS_SPI1, AEGIS_SIM_BUS_I2C1
+    };
+    return (device < AEGIS_TMR_COPIES) ? buses[device] : AEGIS_SIM_BUS_COUNT;
+}
+
+static bool sim_fram_domain_unavailable(const aegis_sim_hal_t *hal, uint8_t slot) {
+    if (hal->common_power_failed) return true;
+    uint8_t device = sim_fram_device_for_slot(hal, slot);
+    if (hal->fram_device_failed[device]) return true;
+    if (hal->fram_topology == AEGIS_SIM_FRAM_SINGLE_DIE) {
+        return hal->fram_bus_failed[AEGIS_SIM_BUS_SPI1];
+    }
+    aegis_sim_bus_t bus = sim_fram_bus_for_device(device);
+    return (bus >= AEGIS_SIM_BUS_COUNT) || hal->fram_bus_failed[bus];
+}
+
 static bool check_power_cut(aegis_sim_hal_t *hal) {
     if (hal->power_cut_countdown > 0) {
         hal->power_cut_countdown--;
@@ -38,10 +63,38 @@ static bool check_power_cut(aegis_sim_hal_t *hal) {
     return false;
 }
 
+aegis_err_t aegis_hal_configure_three_fram_domains(aegis_sim_hal_t *hal) {
+    if (hal == NULL) return AEGIS_ERR_INVALID_ARG;
+    hal->fram_topology = AEGIS_SIM_FRAM_THREE_DOMAINS;
+    return AEGIS_OK;
+}
+
+aegis_err_t aegis_hal_inject_fram_device_failure(aegis_sim_hal_t *hal, uint8_t device, bool enabled) {
+    if (hal == NULL || device >= AEGIS_TMR_COPIES) return AEGIS_ERR_INVALID_ARG;
+    hal->fram_device_failed[device] = enabled;
+    return AEGIS_OK;
+}
+
+aegis_err_t aegis_hal_inject_fram_bus_failure(aegis_sim_hal_t *hal, aegis_sim_bus_t bus, bool enabled) {
+    if (hal == NULL || bus >= AEGIS_SIM_BUS_COUNT) return AEGIS_ERR_INVALID_ARG;
+    hal->fram_bus_failed[bus] = enabled;
+    if (bus == AEGIS_SIM_BUS_SPI1) hal->nor_bus_failed = enabled;
+    return AEGIS_OK;
+}
+
+aegis_err_t aegis_hal_inject_common_power_failure(aegis_sim_hal_t *hal, bool enabled) {
+    if (hal == NULL) return AEGIS_ERR_INVALID_ARG;
+    hal->common_power_failed = enabled;
+    return AEGIS_OK;
+}
+
 aegis_err_t aegis_hal_read_block(aegis_sim_hal_t *hal, uint8_t block_id,
                                  aegis_ecc_word_t *out_words, uint32_t *out_crc) {
     if (hal == NULL || block_id >= AEGIS_NUM_BLOCKS || out_words == NULL || out_crc == NULL) {
         return AEGIS_ERR_INVALID_ARG;
+    }
+    if (hal->common_power_failed || hal->nor_bus_failed || hal->fram_bus_failed[AEGIS_SIM_BUS_SPI1]) {
+        return AEGIS_ERR_BUS_ERROR;
     }
     aegis_sim_block_t *blk = &hal->blocks[block_id];
     hal->sim_time_us += AEGIS_TIMING_SPI_READ_BLOCK_US;
@@ -76,6 +129,9 @@ aegis_err_t aegis_hal_erase_block(aegis_sim_hal_t *hal, uint8_t block_id) {
     if (hal == NULL || block_id >= AEGIS_NUM_BLOCKS) {
         return AEGIS_ERR_INVALID_ARG;
     }
+    if (hal->common_power_failed || hal->nor_bus_failed || hal->fram_bus_failed[AEGIS_SIM_BUS_SPI1]) {
+        return AEGIS_ERR_BUS_ERROR;
+    }
     aegis_sim_block_t *blk = &hal->blocks[block_id];
     hal->sim_time_us += AEGIS_TIMING_NOR_SECTOR_ERASE_US;
 
@@ -109,6 +165,9 @@ aegis_err_t aegis_hal_write_block(aegis_sim_hal_t *hal, uint8_t block_id,
                                   const aegis_ecc_word_t *in_words, uint32_t in_crc) {
     if (hal == NULL || block_id >= AEGIS_NUM_BLOCKS || in_words == NULL) {
         return AEGIS_ERR_INVALID_ARG;
+    }
+    if (hal->common_power_failed || hal->nor_bus_failed || hal->fram_bus_failed[AEGIS_SIM_BUS_SPI1]) {
+        return AEGIS_ERR_BUS_ERROR;
     }
     aegis_sim_block_t *blk = &hal->blocks[block_id];
 
@@ -162,6 +221,7 @@ aegis_err_t aegis_hal_fram_read(aegis_sim_hal_t *hal, uint8_t slot, aegis_fault_
     if (hal == NULL || slot >= AEGIS_FRAM_SLOTS || out_map == NULL) {
         return AEGIS_ERR_INVALID_ARG;
     }
+    if (sim_fram_domain_unavailable(hal, slot)) return AEGIS_ERR_BUS_ERROR;
     hal->sim_time_us += AEGIS_TIMING_FRAM_READ_US;
     if (!hal->fram_slots[slot].initialized) {
         memset(out_map, 0, sizeof(*out_map));
@@ -175,6 +235,7 @@ aegis_err_t aegis_hal_fram_write(aegis_sim_hal_t *hal, uint8_t slot, const aegis
     if (hal == NULL || slot >= AEGIS_FRAM_SLOTS || in_map == NULL) {
         return AEGIS_ERR_INVALID_ARG;
     }
+    if (sim_fram_domain_unavailable(hal, slot)) return AEGIS_ERR_BUS_ERROR;
     if (hal->fram_slot_write_fail[slot]) {
         return AEGIS_ERR_WRITE_VERIFY_FAIL;
     }
@@ -297,6 +358,7 @@ static aegis_err_t sim_journal_read(void *ctx, uint8_t slot, uint8_t *out_bytes,
     if (hal == NULL || slot >= AEGIS_FRAM_SLOTS || out_bytes == NULL || len > AEGIS_JOURNAL_WIRE_BYTES) {
         return AEGIS_ERR_INVALID_ARG;
     }
+    if (sim_fram_domain_unavailable(hal, slot)) return AEGIS_ERR_BUS_ERROR;
     hal->sim_time_us += AEGIS_TIMING_FRAM_READ_US;
     if (!hal->fram_slots[slot].initialized) {
         memset(out_bytes, 0xFF, len);
@@ -311,6 +373,7 @@ static aegis_err_t sim_journal_write(void *ctx, uint8_t slot, const uint8_t *in_
     if (hal == NULL || slot >= AEGIS_FRAM_SLOTS || in_bytes == NULL || len > AEGIS_JOURNAL_WIRE_BYTES) {
         return AEGIS_ERR_INVALID_ARG;
     }
+    if (sim_fram_domain_unavailable(hal, slot)) return AEGIS_ERR_BUS_ERROR;
     if (hal->fram_slot_write_fail[slot]) {
         return AEGIS_ERR_WRITE_VERIFY_FAIL;
     }
@@ -330,6 +393,7 @@ static aegis_err_t sim_journal_slot_is_blank(void *ctx, uint8_t slot, bool *out_
     if (hal == NULL || slot >= AEGIS_FRAM_SLOTS || out_is_blank == NULL) {
         return AEGIS_ERR_INVALID_ARG;
     }
+    if (sim_fram_domain_unavailable(hal, slot)) return AEGIS_ERR_BUS_ERROR;
     *out_is_blank = !hal->fram_slots[slot].initialized;
     return AEGIS_OK;
 }

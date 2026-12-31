@@ -1,0 +1,295 @@
+{
+  "candidate_three_domain_journal": {
+    "commit_protocol": "Write and read-back verify a new generation on each available device; acknowledge only after two complete device replicas commit.",
+    "common_cut_sets": [
+      "MCU",
+      "POWER_3V3"
+    ],
+    "double_fram_failure_cases": [
+      {
+        "commit_allowed": false,
+        "failed_domains": [
+          "FRAM_R0_SPI3",
+          "FRAM_R1_SPI1"
+        ],
+        "journal_quorum": false,
+        "remaining_replicas": [
+          2
+        ]
+      },
+      {
+        "commit_allowed": false,
+        "failed_domains": [
+          "FRAM_R0_SPI3",
+          "FRAM_R2_I2C1"
+        ],
+        "journal_quorum": false,
+        "remaining_replicas": [
+          1
+        ]
+      },
+      {
+        "commit_allowed": false,
+        "failed_domains": [
+          "FRAM_R1_SPI1",
+          "FRAM_R2_I2C1"
+        ],
+        "journal_quorum": false,
+        "remaining_replicas": [
+          0
+        ]
+      }
+    ],
+    "limitations": [
+      "A single FRAM die or its isolated bus can fail while two other journal replicas retain quorum.",
+      "SPI1 failure removes NOR and R1; R0 and R2 retain metadata quorum, but payload recovery is impossible until NOR access is restored.",
+      "The shared 3.3 V rail and MCU remain common-mode cut sets; the mezzanine has no per-device power switches.",
+      "The topology is host/CAD validated only; physical power, bus, fit and brownout tests remain outstanding."
+    ],
+    "quorum_required": 2,
+    "replica_placement": [
+      {
+        "bus": "SPI3",
+        "device": "FRAM_R0_SPI3",
+        "nor_shared": false,
+        "replica": 0
+      },
+      {
+        "bus": "SPI1",
+        "device": "FRAM_R1_SPI1",
+        "nor_shared": true,
+        "replica": 1
+      },
+      {
+        "bus": "I2C1",
+        "device": "FRAM_R2_I2C1",
+        "nor_shared": false,
+        "replica": 2
+      }
+    ],
+    "single_failure_cases": [
+      {
+        "failed_domain": "FRAM_R0_SPI3",
+        "failure_type": "device",
+        "journal_quorum": true,
+        "nor_available": true,
+        "recovery_transaction_possible": true,
+        "remaining_replicas": [
+          1,
+          2
+        ]
+      },
+      {
+        "failed_domain": "FRAM_R1_SPI1",
+        "failure_type": "device",
+        "journal_quorum": true,
+        "nor_available": true,
+        "recovery_transaction_possible": true,
+        "remaining_replicas": [
+          0,
+          2
+        ]
+      },
+      {
+        "failed_domain": "FRAM_R2_I2C1",
+        "failure_type": "device",
+        "journal_quorum": true,
+        "nor_available": true,
+        "recovery_transaction_possible": true,
+        "remaining_replicas": [
+          0,
+          1
+        ]
+      },
+      {
+        "failed_domain": "SPI3",
+        "failure_type": "bus",
+        "journal_quorum": true,
+        "nor_available": true,
+        "recovery_transaction_possible": true,
+        "remaining_replicas": [
+          1,
+          2
+        ]
+      },
+      {
+        "failed_domain": "SPI1",
+        "failure_type": "bus",
+        "journal_quorum": true,
+        "nor_available": false,
+        "recovery_transaction_possible": false,
+        "remaining_replicas": [
+          0,
+          2
+        ]
+      },
+      {
+        "failed_domain": "I2C1",
+        "failure_type": "bus",
+        "journal_quorum": true,
+        "nor_available": true,
+        "recovery_transaction_possible": true,
+        "remaining_replicas": [
+          0,
+          1
+        ]
+      },
+      {
+        "failed_domain": "NOR_DIE",
+        "failure_type": "nor",
+        "journal_quorum": true,
+        "nor_available": false,
+        "recovery_transaction_possible": false,
+        "remaining_replicas": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "failed_domain": "POWER_3V3",
+        "failure_type": "common",
+        "journal_quorum": false,
+        "nor_available": false,
+        "recovery_transaction_possible": false,
+        "remaining_replicas": []
+      },
+      {
+        "failed_domain": "MCU",
+        "failure_type": "common",
+        "journal_quorum": false,
+        "nor_available": false,
+        "recovery_transaction_possible": false,
+        "remaining_replicas": []
+      }
+    ],
+    "split_brain_policy": "A matching two-of-three map/generation is authoritative. A divergent minority is repaired before the next new commit. No two-device majority is JOURNAL_CORRUPT and fails closed.",
+    "status": "B2-M three-device topology implemented in firmware and CAD; physical qualification pending"
+  },
+  "evidence_class": "architecture dependency model; not FMEDA or field reliability data",
+  "limitations": [
+    "The three journal replicas now occupy three separate FRAM dies and separate SPI3, SPI1 and I2C1 interfaces; a single FRAM die or isolated bus failure leaves a two-device quorum.",
+    "All FRAM devices still share the MCU and 3.3 V rail. A rail collapse or MCU failure remains a total system cut set; there is no per-device power isolation.",
+    "SPI1 failure removes both NOR and R1. R0 and R2 retain journal quorum, but payload access is lost and ECRG must defer relocation.",
+    "Active and backup images remain on one NOR die; NOR package loss prevents payload recovery.",
+    "The authoritative Golden Core reference is in MCU internal flash; the NOR block-0 image is a repairable cache, not an independent bootloader or recovery controller.",
+    "No FIT rates, diagnostic coverage or independence probabilities are supplied; probability is omitted."
+  ],
+  "logical_replica_placement": {
+    "golden_core_cache": "NOR_DIE",
+    "golden_core_reference": "MCU_INTERNAL_FLASH",
+    "journal_replica_0": "FRAM_R0_SPI3",
+    "journal_replica_1": "FRAM_R1_SPI1",
+    "journal_replica_2": "FRAM_R2_I2C1",
+    "task_active_and_backup": "NOR_DIE"
+  },
+  "physical_domain_count": 11,
+  "service_count": 7,
+  "single_domain_impacts": [
+    {
+      "description": "One STM32L432KC contains the engine, policy, map, diagnostics and MCU-flash Golden Core reference; no independent recovery controller exists.",
+      "failed_domain": "MCU",
+      "lost_service_count": 7,
+      "lost_services": [
+        "application_read_and_execute",
+        "golden_cache_maintenance",
+        "golden_reference_integrity",
+        "journal_quorum_and_mapping_commit",
+        "task_backup_recovery",
+        "uart_service_diagnostics",
+        "watchdog_supervision"
+      ],
+      "remaining_service_count": 0
+    },
+    {
+      "description": "One shared 3.3 V rail feeds the MCU, NOR, all three FRAM devices and supervisor; no per-FRAM power isolation is fitted.",
+      "failed_domain": "POWER_3V3",
+      "lost_service_count": 7,
+      "lost_services": [
+        "application_read_and_execute",
+        "golden_cache_maintenance",
+        "golden_reference_integrity",
+        "journal_quorum_and_mapping_commit",
+        "task_backup_recovery",
+        "uart_service_diagnostics",
+        "watchdog_supervision"
+      ],
+      "remaining_service_count": 0
+    },
+    {
+      "description": "One W25Q16RV die contains active images, backups, spares and the repairable Golden Core cache; it does not contain the authoritative MCU-flash reference.",
+      "failed_domain": "NOR_DIE",
+      "lost_service_count": 3,
+      "lost_services": [
+        "application_read_and_execute",
+        "golden_cache_maintenance",
+        "task_backup_recovery"
+      ],
+      "remaining_service_count": 4
+    },
+    {
+      "description": "SPI1 carries the NOR payload device and FRAM R1 on separate chip selects; a bus fault removes both.",
+      "failed_domain": "SPI1",
+      "lost_service_count": 3,
+      "lost_services": [
+        "application_read_and_execute",
+        "golden_cache_maintenance",
+        "task_backup_recovery"
+      ],
+      "remaining_service_count": 4
+    },
+    {
+      "description": "One TPS3828-33DBVR provides external reset/watchdog supervision.",
+      "failed_domain": "SUPERVISOR",
+      "lost_service_count": 1,
+      "lost_services": [
+        "watchdog_supervision"
+      ],
+      "remaining_service_count": 6
+    },
+    {
+      "description": "One MCU UART/pin path provides serial service diagnostics.",
+      "failed_domain": "UART_PATH",
+      "lost_service_count": 1,
+      "lost_services": [
+        "uart_service_diagnostics"
+      ],
+      "remaining_service_count": 6
+    },
+    {
+      "description": "Physical MB85RS64T R0 on SPI3; two alternating journal slots and replicated wear metadata.",
+      "failed_domain": "FRAM_R0_SPI3",
+      "lost_service_count": 0,
+      "lost_services": [],
+      "remaining_service_count": 7
+    },
+    {
+      "description": "Physical MB85RS64T R1 on SPI1; two alternating journal slots and replicated wear metadata.",
+      "failed_domain": "FRAM_R1_SPI1",
+      "lost_service_count": 0,
+      "lost_services": [],
+      "remaining_service_count": 7
+    },
+    {
+      "description": "Physical MB85RC64TA R2 on I2C1; two alternating journal slots and replicated wear metadata.",
+      "failed_domain": "FRAM_R2_I2C1",
+      "lost_service_count": 0,
+      "lost_services": [],
+      "remaining_service_count": 7
+    },
+    {
+      "description": "I2C1 carries only FRAM R2.",
+      "failed_domain": "I2C1",
+      "lost_service_count": 0,
+      "lost_services": [],
+      "remaining_service_count": 7
+    },
+    {
+      "description": "SPI3 carries only FRAM R0.",
+      "failed_domain": "SPI3",
+      "lost_service_count": 0,
+      "lost_services": [],
+      "remaining_service_count": 7
+    }
+  ]
+}

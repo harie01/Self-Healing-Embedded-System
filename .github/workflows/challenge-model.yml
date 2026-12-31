@@ -35,8 +35,10 @@ jobs:
       - name: Install experiment dependency
         run: python -m pip install --upgrade pip matplotlib
 
-      - name: Verify AegisMem STEP connector models and board-surface placement
-        run: python hardware/kicad/aegismem-nucleo-carrier-rev-b2j/verify_step_assembly.py
+      - name: Verify B2-M carrier and FRAM mezzanine STEP connector models
+        run: |
+          python hardware/kicad/aegismem-nucleo-carrier-rev-b2m/verify_step_assembly.py
+          python hardware/kicad/aegismem-b2m-redundancy-mezzanine/verify_mezzanine_step.py
 
       - name: Build strict C99 core and shared FFI library
         run: |
@@ -76,7 +78,7 @@ jobs:
       - name: Run systematic C-engine fault campaign (SECDED, permanent faults, power cuts)
         run: python tools/engineering/run_fault_campaign.py --out "$RUNNER_TEMP/aegismem-fault-campaign.json"
 
-      - name: Verify evidence-gated Rev B2-J power budget and common-cause failure domains
+      - name: Verify Rev B2-J power baseline and B2-M common-cause failure domains
         run: |
           python tools/engineering/power_budget.py --manifest hardware/power_budget_rev_b2j.json --out "$RUNNER_TEMP/aegismem-power-budget.json"
           python - <<'PY'
@@ -183,4 +185,62 @@ jobs:
           python firmware/tools/check_elf.py \
             --elf build/factory/aegismem_stm32l432.elf \
             --build-dir build/factory \
+            --toolchain-bin "$TOOLCHAIN_BIN"
+
+      - name: Build B2-M three-domain NUCLEO-L432KC firmware ELF
+        run: |
+          cmake -S "$GITHUB_WORKSPACE/firmware" -B "$GITHUB_WORKSPACE/build/target-b2m" -G "Unix Makefiles" \
+            -DCMAKE_TOOLCHAIN_FILE="$GITHUB_WORKSPACE/firmware/cmake/arm-none-eabi.cmake" \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DAEGIS_BOARD_NUCLEO_L432KC=ON \
+            -DAEGIS_BOARD_B2M=ON
+          cmake --build build/target-b2m --parallel 2
+
+      - name: Verify B2-M ARM structure budgets and target ELF
+        shell: bash
+        run: |
+          TOOLCHAIN_BIN="$(dirname "$(command -v arm-none-eabi-gcc)")"
+          python firmware/tools/check_target_size.py --toolchain-bin "$TOOLCHAIN_BIN"
+          python firmware/tools/check_elf.py \
+            --elf build/target-b2m/aegismem_stm32l432.elf \
+            --build-dir build/target-b2m \
+            --toolchain-bin "$TOOLCHAIN_BIN"
+
+      - name: Build B2-M factory-provisioning image separately
+        run: |
+          cmake -S "$GITHUB_WORKSPACE/firmware" -B "$GITHUB_WORKSPACE/build/factory-b2m" -G "Unix Makefiles" \
+            -DCMAKE_TOOLCHAIN_FILE="$GITHUB_WORKSPACE/firmware/cmake/arm-none-eabi.cmake" \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DAEGIS_BOARD_NUCLEO_L432KC=ON \
+            -DAEGIS_BOARD_B2M=ON \
+            -DAEGIS_FACTORY_PROVISION=ON
+          cmake --build build/factory-b2m --parallel 2
+
+      - name: Verify B2-M factory ELF, linker sections and stack chains
+        shell: bash
+        run: |
+          TOOLCHAIN_BIN="$(dirname "$(command -v arm-none-eabi-gcc)")"
+          python firmware/tools/check_elf.py \
+            --elf build/factory-b2m/aegismem_stm32l432.elf \
+            --build-dir build/factory-b2m \
+            --toolchain-bin "$TOOLCHAIN_BIN"
+
+      - name: Build B2-M UART lab diagnostic image
+        shell: bash
+        run: |
+          cmake -S "$GITHUB_WORKSPACE/firmware" -B "$GITHUB_WORKSPACE/build/target-b2m-uart-lab" -G "Unix Makefiles" \
+            -DCMAKE_TOOLCHAIN_FILE="$GITHUB_WORKSPACE/firmware/cmake/arm-none-eabi.cmake" \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DAEGIS_BOARD_NUCLEO_L432KC=ON \
+            -DAEGIS_BOARD_B2M=ON \
+            -DAEGIS_ENABLE_UART_FAULT_INJECTION=ON
+          cmake --build build/target-b2m-uart-lab --parallel 2
+
+      - name: Verify B2-M UART lab image is heap-free and within stack budget
+        shell: bash
+        run: |
+          TOOLCHAIN_BIN="$(dirname "$(command -v arm-none-eabi-gcc)")"
+          python firmware/tools/check_elf.py \
+            --elf build/target-b2m-uart-lab/aegismem_stm32l432.elf \
+            --build-dir build/target-b2m-uart-lab \
             --toolchain-bin "$TOOLCHAIN_BIN"

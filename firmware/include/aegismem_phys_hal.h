@@ -13,15 +13,19 @@
  *     across two consecutive 256-byte pages (256 B + 36 B).
  *   - Block 0 (Golden Core) is guarded against erase/program unless explicitly unlocked.
  *
- * Physical layout inside MB85RS64T (8 KiB):
- *   - 6 alternating journal slots x 192-byte fixed-endian wire records = 1,152 bytes
- *     at offsets 0x0000..0x047F (no raw C struct casts).
- *   - Two 80-byte copy-on-write wear-counter records at 0x0500 and 0x0550;
- *     each NOR erase increments and verifies the inactive FRAM copy before erase.
+ * Physical FRAM layout (each device is 8 KiB):
+ *   - B2-J: six alternating journal slots in the single SPI FRAM.
+ *   - B2-M: six journal slots distributed as two slots per physical FRAM
+ *     domain (R0=SPI3 MB85RS64T, R1=SPI1 MB85RS64T, R2=I2C1 MB85RC64TA).
+ *   - Each B2-M FRAM stores two 80-byte copy-on-write wear records at 0x0500
+ *     and 0x0550; a generation is accepted only with a two-device majority.
+ *   - MB85RC64TA 0x1F00..0x1F07 is reserved for reversible startup
+ *     read/write/restore diagnostics; it is outside journal/wear storage.
  */
 
 #include "w25q16rv.h"
 #include "mb85rs64v.h"
+#include "mb85rc64ta.h"
 #include "aegismem_types.h"
 #include "aegismem_storage.h"
 
@@ -44,7 +48,10 @@ typedef struct {
 
 typedef struct {
     w25q16_t    *nor;
-    mb85rs64v_t *fram;
+    mb85rs64v_t *fram;          /* B2-J single FRAM / B2-M replica R0 on SPI3 */
+    mb85rs64v_t *fram_spi1;     /* B2-M replica R1 on SPI1 */
+    mb85rc64ta_t *fram_i2c;     /* B2-M replica R2 on I2C1 */
+    bool         three_domain;
     bool         golden_write_unlocked;
     void       (*progress_callback)(void *ctx);
     void        *progress_callback_ctx;
@@ -54,6 +61,12 @@ typedef struct {
 } aegis_phys_hal_t;
 
 void        aegis_phys_hal_init(aegis_phys_hal_t *phal, w25q16_t *nor, mb85rs64v_t *fram);
+void        aegis_phys_hal_init_3domain(aegis_phys_hal_t *phal, w25q16_t *nor,
+                                       mb85rs64v_t *fram_spi3, mb85rs64v_t *fram_spi1,
+                                       mb85rc64ta_t *fram_i2c);
+/* B2-M startup admits degraded operation only with a two-device majority. */
+uint8_t     aegis_phys_hal_three_domain_count(bool r0_ok, bool r1_ok, bool r2_ok);
+bool        aegis_phys_hal_three_domain_quorum_ready(bool r0_ok, bool r1_ok, bool r2_ok);
 void        aegis_phys_hal_bind_storage(aegis_phys_hal_t *phal, aegis_storage_t *out_storage);
 void        aegis_phys_hal_set_progress_callback(aegis_phys_hal_t *phal,
                                                   void (*callback)(void *ctx),

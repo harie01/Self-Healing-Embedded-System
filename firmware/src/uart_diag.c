@@ -1,7 +1,5 @@
 #include "uart_diag.h"
 #include <string.h>
-#include <stdio.h>
-#include <stdlib.h>
 
 static char hex_digit(uint8_t nibble) {
     nibble &= 0x0FU;
@@ -93,10 +91,63 @@ hw_status_t uart_diag_print_fault_event(const aegis_hw_ops_t *hw, const aegis_fa
     if (st != HW_OK) return st;
     st = uart_diag_print_hex32(hw, "  CONFIDENCE   : ", event->confidence);
     if (st != HW_OK) return st;
-    return uart_diag_print_hex32(hw, "  OUTCOME      : ", event->outcome);
+    st = uart_diag_print_hex32(hw, "  OUTCOME      : ", event->outcome);
+    if (st != HW_OK) return st;
+    return uart_diag_print_hex32(hw, "  ECRG MASK    : ", event->gate_evidence_mask);
 }
 
-#ifdef AEGIS_ENABLE_UART_FAULT_INJECTION
+static bool uart_diag_append_char(char *buffer, size_t capacity, size_t *length, char value) {
+    if (buffer == NULL || length == NULL || *length >= capacity) return false;
+    buffer[(*length)++] = value;
+    return true;
+}
+
+static bool uart_diag_append_text(char *buffer, size_t capacity, size_t *length, const char *value) {
+    if (value == NULL) return false;
+    while (*value != '\0') {
+        if (!uart_diag_append_char(buffer, capacity, length, *value++)) return false;
+    }
+    return true;
+}
+
+static bool uart_diag_append_u32(char *buffer, size_t capacity, size_t *length, uint32_t value) {
+    char digits[10];
+    size_t count = 0U;
+    do {
+        digits[count++] = (char)('0' + (value % 10U));
+        value /= 10U;
+    } while (value != 0U && count < sizeof(digits));
+    while (count > 0U) {
+        if (!uart_diag_append_char(buffer, capacity, length, digits[--count])) return false;
+    }
+    return true;
+}
+
+/* Machine-readable event export. Each line is a standalone JSON object. This
+ * formatter is deliberately libc/heap-free for the STM32 lab image. */
+hw_status_t uart_diag_print_fault_event_json(const aegis_hw_ops_t *hw,
+                                              const aegis_fault_event_t *event) {
+    char line[256];
+    size_t length = 0U;
+    if (hw == NULL || hw->uart_write == NULL || event == NULL) return HW_ERR_INVALID;
+#define JSON_TEXT(value) do { if (!uart_diag_append_text(line, sizeof(line), &length, (value))) return HW_ERR_INVALID; } while (0)
+#define JSON_U32(value) do { if (!uart_diag_append_u32(line, sizeof(line), &length, (uint32_t)(value))) return HW_ERR_INVALID; } while (0)
+    JSON_TEXT("{\"sequence\":"); JSON_U32(event->sequence);
+    JSON_TEXT(",\"timestamp_ms\":"); JSON_U32(event->timestamp_ms);
+    JSON_TEXT(",\"fault_type\":"); JSON_U32(event->fault_type);
+    JSON_TEXT(",\"task_id\":"); JSON_U32(event->task_id);
+    JSON_TEXT(",\"block_id\":"); JSON_U32(event->block_id);
+    JSON_TEXT(",\"evidence\":"); JSON_U32(event->evidence);
+    JSON_TEXT(",\"confidence\":"); JSON_U32(event->confidence);
+    JSON_TEXT(",\"outcome\":"); JSON_U32(event->outcome);
+    JSON_TEXT(",\"gate_evidence_mask\":"); JSON_U32(event->gate_evidence_mask);
+    JSON_TEXT("}\r\n");
+#undef JSON_TEXT
+#undef JSON_U32
+    return hw->uart_write(hw->ctx, (const uint8_t *)line, length, 100U);
+}
+
+#ifdef AEGIS_ENABLE_UART_DIAGNOSTICS
 static char g_uart_command[96];
 static size_t g_uart_command_len;
 
@@ -104,76 +155,165 @@ static hw_status_t uart_diag_command_reply(const aegis_hw_ops_t *hw, const char 
     return uart_diag_print(hw, message);
 }
 
+#ifdef AEGIS_ENABLE_UART_FAULT_INJECTION
+static void uart_diag_skip_spaces(const char **cursor) {
+    while (**cursor == ' ' || **cursor == '\t') (*cursor)++;
+}
+
+static bool uart_diag_parse_number(const char **cursor, uint8_t base,
+                                   uint64_t maximum, uint64_t *value) {
+    const char *p = *cursor;
+    uint64_t parsed = 0U;
+    bool any = false;
+    uart_diag_skip_spaces(&p);
+    if (base == 16U && p[0] == '0' && (p[1] == 'x' || p[1] == 'X')) p += 2;
+    while (*p != '\0') {
+        uint8_t digit;
+        if (*p >= '0' && *p <= '9') digit = (uint8_t)(*p - '0');
+        else if (*p >= 'a' && *p <= 'f') digit = (uint8_t)(*p - 'a' + 10);
+        else if (*p >= 'A' && *p <= 'F') digit = (uint8_t)(*p - 'A' + 10);
+        else break;
+        if (digit >= base || (uint64_t)digit > maximum || parsed > (maximum - digit) / base) return false;
+        parsed = parsed * base + digit;
+        p++;
+        any = true;
+    }
+    if (!any) return false;
+    *cursor = p;
+    *value = parsed;
+    return true;
+}
+
+static bool uart_diag_parse_args(const char *command, const char *prefix,
+                                 const uint8_t *bases, const uint64_t *maxima,
+                                 uint64_t *values, size_t count) {
+    const char *cursor;
+    if (strncmp(command, prefix, strlen(prefix)) != 0) return false;
+    cursor = command + strlen(prefix);
+    for (size_t i = 0U; i < count; ++i) {
+        if (!uart_diag_parse_number(&cursor, bases[i], maxima[i], &values[i])) return false;
+        uart_diag_skip_spaces(&cursor);
+    }
+    return *cursor == '\0';
+}
+#endif /* AEGIS_ENABLE_UART_FAULT_INJECTION */
+
 static hw_status_t uart_diag_handle_command(const aegis_hw_ops_t *hw, aegis_engine_t *eng,
                                              aegis_phys_hal_t *phal, const char *command) {
-    unsigned task = 0U, block = 0U, word = 0U, reads = 0U, value = 0U;
-    unsigned long long mask = 0ULL;
+#ifdef AEGIS_ENABLE_UART_FAULT_INJECTION
+    uint64_t args[4] = {0U, 0U, 0U, 0U};
+#else
+    (void)phal;
+#endif
     if (strcmp(command, "HELP") == 0) {
+#ifdef AEGIS_ENABLE_UART_FAULT_INJECTION
         return uart_diag_print(hw,
-            "Commands: STATUS | APP READ <task> | APP FILL <task> <byte-hex>\r\n"
+            "Commands: STATUS | EVENTS JSON | APP READ <task> | APP FILL <task> <byte-hex>\r\n"
             "FAULT FLIP <block> <word> <xor-hex> <reads> | FAULT BUS <block> <reads>\r\n"
             "FAULT TIMEOUT <block> <reads> | FAULT CLEAR\r\n");
+#else
+        return uart_diag_print(hw, "Commands: STATUS | EVENTS JSON\r\n");
+#endif
     }
     if (strcmp(command, "STATUS") == 0) {
         hw_status_t st = uart_diag_print_hex32(hw, "SYS STATE: ", (uint32_t)eng->map.sys_state);
         if (st != HW_OK) return st;
         return uart_diag_print_hex32(hw, "JOURNAL SEQUENCE: ", eng->map.seq_num);
     }
-    if (sscanf(command, "APP READ %u", &task) == 1 && strncmp(command, "APP READ ", 9U) == 0) {
-        uint8_t record[AEGIS_RECORD_BYTES];
-        if (task >= AEGIS_MAX_TASKS) return uart_diag_command_reply(hw, "ERR task range\r\n");
-        aegis_err_t err = aegis_engine_read_record(eng, (uint8_t)task, record);
-        if (err != AEGIS_OK) return uart_diag_print_hex32(hw, "APP READ ERROR: ", (uint32_t)(int32_t)err);
-        char line[64];
-        size_t pos = (size_t)snprintf(line, sizeof(line), "APP[%u] first16:", task);
-        for (size_t i = 0U; i < 16U && pos + 3U < sizeof(line); ++i) {
-            line[pos++] = ' ';
-            line[pos++] = hex_digit((uint8_t)(record[i] >> 4U));
-            line[pos++] = hex_digit(record[i]);
+    if (strcmp(command, "EVENTS JSON") == 0) {
+        hw_status_t schema_status = uart_diag_command_reply(
+            hw, "{\"schema\":\"aegismem-fault-events-v1\",\"format\":\"jsonl\"}\r\n");
+        if (schema_status != HW_OK) return schema_status;
+        for (uint8_t i = 0U; i < AEGIS_FAULT_LEDGER_CAPACITY; ++i) {
+            const aegis_fault_event_t *event = aegis_engine_fault_event_get(eng, i);
+            if (event == NULL) break;
+            hw_status_t st = uart_diag_print_fault_event_json(hw, event);
+            if (st != HW_OK) return st;
         }
-        line[pos++] = '\r'; line[pos++] = '\n'; line[pos] = '\0';
-        return uart_diag_print(hw, line);
+        return HW_OK;
     }
-    if (sscanf(command, "APP FILL %u %x", &task, &value) == 2 && strncmp(command, "APP FILL ", 9U) == 0) {
-        uint8_t record[AEGIS_RECORD_BYTES];
-        if (task >= AEGIS_MAX_TASKS || value > 0xFFU) return uart_diag_command_reply(hw, "ERR argument range\r\n");
-        memset(record, (int)value, sizeof(record));
-        aegis_err_t err = aegis_engine_write_record(eng, (uint8_t)task, record);
-        if (err != AEGIS_OK) return uart_diag_print_hex32(hw, "APP WRITE ERROR: ", (uint32_t)(int32_t)err);
-        return uart_diag_command_reply(hw, "APP WRITE COMMITTED\r\n");
+#ifdef AEGIS_ENABLE_UART_FAULT_INJECTION
+    {
+        static const uint8_t bases[] = {10U};
+        static const uint64_t maxima[] = {UINT32_MAX};
+        if (uart_diag_parse_args(command, "APP READ ", bases, maxima, args, 1U)) {
+            uint8_t record[AEGIS_RECORD_BYTES];
+            char line[80];
+            size_t pos = 0U;
+            uint32_t task = (uint32_t)args[0];
+            if (task >= AEGIS_MAX_TASKS) return uart_diag_command_reply(hw, "ERR task range\r\n");
+            aegis_err_t err = aegis_engine_read_record(eng, (uint8_t)task, record);
+            if (err != AEGIS_OK) return uart_diag_print_hex32(hw, "APP READ ERROR: ", (uint32_t)(int32_t)err);
+            if (!uart_diag_append_text(line, sizeof(line), &pos, "APP[") ||
+                !uart_diag_append_u32(line, sizeof(line), &pos, task) ||
+                !uart_diag_append_text(line, sizeof(line), &pos, "] first16:")) return HW_ERR_INVALID;
+            for (size_t i = 0U; i < 16U; ++i) {
+                if (!uart_diag_append_char(line, sizeof(line), &pos, ' ') ||
+                    !uart_diag_append_char(line, sizeof(line), &pos, hex_digit((uint8_t)(record[i] >> 4U))) ||
+                    !uart_diag_append_char(line, sizeof(line), &pos, hex_digit(record[i]))) return HW_ERR_INVALID;
+            }
+            if (!uart_diag_append_char(line, sizeof(line), &pos, '\r') ||
+                !uart_diag_append_char(line, sizeof(line), &pos, '\n')) return HW_ERR_INVALID;
+            return hw->uart_write(hw->ctx, (const uint8_t *)line, pos, 100U);
+        }
+    }
+    {
+        static const uint8_t bases[] = {10U, 16U};
+        static const uint64_t maxima[] = {UINT32_MAX, UINT32_MAX};
+        if (uart_diag_parse_args(command, "APP FILL ", bases, maxima, args, 2U)) {
+            uint8_t record[AEGIS_RECORD_BYTES];
+            uint32_t task = (uint32_t)args[0];
+            uint32_t value = (uint32_t)args[1];
+            if (task >= AEGIS_MAX_TASKS || value > 0xFFU) return uart_diag_command_reply(hw, "ERR argument range\r\n");
+            memset(record, (int)value, sizeof(record));
+            aegis_err_t err = aegis_engine_write_record(eng, (uint8_t)task, record);
+            if (err != AEGIS_OK) return uart_diag_print_hex32(hw, "APP WRITE ERROR: ", (uint32_t)(int32_t)err);
+            return uart_diag_command_reply(hw, "APP WRITE COMMITTED\r\n");
+        }
     }
     if (strcmp(command, "FAULT CLEAR") == 0) {
         aegis_phys_hal_fault_clear(phal);
         return uart_diag_command_reply(hw, "FAULT INJECTION CLEARED\r\n");
     }
-    if (sscanf(command, "FAULT FLIP %u %u %llx %u", &block, &word, &mask, &reads) == 4) {
-        aegis_err_t err = aegis_phys_hal_fault_inject_data_xor(phal, (uint8_t)block,
-            (uint8_t)word, (uint64_t)mask, (uint32_t)reads);
-        return (err == AEGIS_OK) ? uart_diag_command_reply(hw, "DATA XOR INJECTION ARMED\r\n")
-                                 : uart_diag_print_hex32(hw, "FAULT ERROR: ", (uint32_t)(int32_t)err);
+    {
+        static const uint8_t bases[] = {10U, 10U, 16U, 10U};
+        static const uint64_t maxima[] = {UINT8_MAX, UINT8_MAX, UINT64_MAX, UINT32_MAX};
+        if (uart_diag_parse_args(command, "FAULT FLIP ", bases, maxima, args, 4U)) {
+            aegis_err_t err = aegis_phys_hal_fault_inject_data_xor(phal, (uint8_t)args[0],
+                (uint8_t)args[1], args[2], (uint32_t)args[3]);
+            return (err == AEGIS_OK) ? uart_diag_command_reply(hw, "DATA XOR INJECTION ARMED\r\n")
+                                     : uart_diag_print_hex32(hw, "FAULT ERROR: ", (uint32_t)(int32_t)err);
+        }
     }
-    if (sscanf(command, "FAULT BUS %u %u", &block, &reads) == 2) {
-        aegis_err_t err = aegis_phys_hal_fault_inject_transport(phal, (uint8_t)block,
-            AEGIS_ERR_BUS_ERROR, (uint32_t)reads);
-        return (err == AEGIS_OK) ? uart_diag_command_reply(hw, "BUS ERROR INJECTION ARMED\r\n")
-                                 : uart_diag_print_hex32(hw, "FAULT ERROR: ", (uint32_t)(int32_t)err);
+    {
+        static const uint8_t bases[] = {10U, 10U};
+        static const uint64_t maxima[] = {UINT8_MAX, UINT32_MAX};
+        if (uart_diag_parse_args(command, "FAULT BUS ", bases, maxima, args, 2U)) {
+            aegis_err_t err = aegis_phys_hal_fault_inject_transport(phal, (uint8_t)args[0],
+                AEGIS_ERR_BUS_ERROR, (uint32_t)args[1]);
+            return (err == AEGIS_OK) ? uart_diag_command_reply(hw, "BUS ERROR INJECTION ARMED\r\n")
+                                     : uart_diag_print_hex32(hw, "FAULT ERROR: ", (uint32_t)(int32_t)err);
+        }
+        if (uart_diag_parse_args(command, "FAULT TIMEOUT ", bases, maxima, args, 2U)) {
+            aegis_err_t err = aegis_phys_hal_fault_inject_transport(phal, (uint8_t)args[0],
+                AEGIS_ERR_TIMEOUT, (uint32_t)args[1]);
+            return (err == AEGIS_OK) ? uart_diag_command_reply(hw, "TIMEOUT INJECTION ARMED\r\n")
+                                     : uart_diag_print_hex32(hw, "FAULT ERROR: ", (uint32_t)(int32_t)err);
+        }
     }
-    if (sscanf(command, "FAULT TIMEOUT %u %u", &block, &reads) == 2) {
-        aegis_err_t err = aegis_phys_hal_fault_inject_transport(phal, (uint8_t)block,
-            AEGIS_ERR_TIMEOUT, (uint32_t)reads);
-        return (err == AEGIS_OK) ? uart_diag_command_reply(hw, "TIMEOUT INJECTION ARMED\r\n")
-                                 : uart_diag_print_hex32(hw, "FAULT ERROR: ", (uint32_t)(int32_t)err);
-    }
+#endif /* AEGIS_ENABLE_UART_FAULT_INJECTION */
     return uart_diag_command_reply(hw, "ERR unknown command; type HELP\r\n");
 }
-#endif
+#endif /* AEGIS_ENABLE_UART_DIAGNOSTICS */
 
 hw_status_t uart_diag_poll_command(const aegis_hw_ops_t *hw, aegis_engine_t *eng,
                                     aegis_phys_hal_t *phal) {
-#ifdef AEGIS_ENABLE_UART_FAULT_INJECTION
+#ifdef AEGIS_ENABLE_UART_DIAGNOSTICS
     if (hw == NULL || hw->uart_read_byte == NULL || eng == NULL || phal == NULL) return HW_ERR_INVALID;
     uint8_t ch = 0U;
-    while (hw->uart_read_byte(hw->ctx, &ch) > 0) {
+    /* Bound RX work per main-loop pass so a noisy UART cannot starve health/watchdog work. */
+    for (uint8_t budget = 0U; budget < 32U; ++budget) {
+        if (hw->uart_read_byte(hw->ctx, &ch) <= 0) break;
         if (ch == '\r' || ch == '\n') {
             if (g_uart_command_len != 0U) {
                 g_uart_command[g_uart_command_len] = '\0';

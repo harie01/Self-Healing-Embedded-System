@@ -1,0 +1,20 @@
+References,Quantity,Value,Footprint,Manufacturer Part Number,Notes
+C1,1,100n U1,<pcbnew.LIB_ID; proxy of <Swig Object of type 'LIB_ID *' at 0x000001FDC6902010> >,,
+C2,1,100n U2,<pcbnew.LIB_ID; proxy of <Swig Object of type 'LIB_ID *' at 0x000001FDC69024C0> >,,
+R3,1,10K CS1,<pcbnew.LIB_ID; proxy of <Swig Object of type 'LIB_ID *' at 0x000001FDC6902010> >,,
+R5,1,10K HOLD1,<pcbnew.LIB_ID; proxy of <Swig Object of type 'LIB_ID *' at 0x000001FDC69024C0> >,,
+R4,1,10K WP1,<pcbnew.LIB_ID; proxy of <Swig Object of type 'LIB_ID *' at 0x000001FDC69024C0> >,,
+R1,1,4K7 I2C SCL,<pcbnew.LIB_ID; proxy of <Swig Object of type 'LIB_ID *' at 0x000001FDC69024C0> >,,
+R2,1,4K7 I2C SDA,<pcbnew.LIB_ID; proxy of <Swig Object of type 'LIB_ID *' at 0x000001FDC69024C0> >,,
+TP6,1,CS#,<pcbnew.LIB_ID; proxy of <Swig Object of type 'LIB_ID *' at 0x000001FDC6902010> >,,
+J2,1,I2C1 / CS / POWER,<pcbnew.LIB_ID; proxy of <Swig Object of type 'LIB_ID *' at 0x000001FDC6902010> >,,
+H1,1,M2.5 CARRIER SUPPORT,<pcbnew.LIB_ID; proxy of <Swig Object of type 'LIB_ID *' at 0x000001FDC6902010> >,,NPTH mechanical support; M2.5 screw/spacer
+H2,1,M2.5 CARRIER SUPPORT,<pcbnew.LIB_ID; proxy of <Swig Object of type 'LIB_ID *' at 0x000001FDC69024C0> >,,NPTH mechanical support; M2.5 screw/spacer
+U2,1,MB85RC64TA,<pcbnew.LIB_ID; proxy of <Swig Object of type 'LIB_ID *' at 0x000001FDC69024C0> >,MB85RC64TA,I2C address 0x50; A0/A1/A2 low; WP low
+U1,1,MB85RS64TPNF-G-AME2,<pcbnew.LIB_ID; proxy of <Swig Object of type 'LIB_ID *' at 0x000001FDC6902010> >,MB85RS64TPNF-G-AME2,64-Kbit SPI FeRAM; 3.3 V rail
+TP2,1,MISO,<pcbnew.LIB_ID; proxy of <Swig Object of type 'LIB_ID *' at 0x000001FDC69024C0> >,,
+TP3,1,MOSI,<pcbnew.LIB_ID; proxy of <Swig Object of type 'LIB_ID *' at 0x000001FDC69024C0> >,,
+TP1,1,SCK,<pcbnew.LIB_ID; proxy of <Swig Object of type 'LIB_ID *' at 0x000001FDC69024C0> >,,
+TP4,1,SCL,<pcbnew.LIB_ID; proxy of <Swig Object of type 'LIB_ID *' at 0x000001FDC6902010> >,,
+TP5,1,SDA,<pcbnew.LIB_ID; proxy of <Swig Object of type 'LIB_ID *' at 0x000001FDC6902010> >,,
+J1,1,SPI1 / GND,<pcbnew.LIB_ID; proxy of <Swig Object of type 'LIB_ID *' at 0x000001FDC69024C0> >,,

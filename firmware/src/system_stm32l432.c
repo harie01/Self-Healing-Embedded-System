@@ -75,17 +75,33 @@ uint32_t stm32l432_cycle_count(void) {
 #define GPIOA_BASE      0x48000000UL
 #define GPIOB_BASE      0x48000400UL
 #define GPIO_MODER(b)   (*(volatile uint32_t *)((b) + 0x00UL))
+#define GPIO_OTYPER(b)   (*(volatile uint32_t *)((b) + 0x04UL))
 #define GPIO_OSPEEDR(b) (*(volatile uint32_t *)((b) + 0x08UL))
+#define GPIO_PUPDR(b)   (*(volatile uint32_t *)((b) + 0x0CUL))
 #define GPIO_IDR(b)     (*(volatile uint32_t *)((b) + 0x10UL))
 #define GPIO_BSRR(b)    (*(volatile uint32_t *)((b) + 0x18UL))
 #define GPIO_AFRL(b)    (*(volatile uint32_t *)((b) + 0x20UL))
 #define GPIO_AFRH(b)    (*(volatile uint32_t *)((b) + 0x24UL))
 
 #define SPI1_BASE       0x40013000UL
-#define SPI_CR1         (*(volatile uint32_t *)(SPI1_BASE + 0x00UL))
-#define SPI_CR2         (*(volatile uint32_t *)(SPI1_BASE + 0x04UL))
-#define SPI_SR          (*(volatile uint32_t *)(SPI1_BASE + 0x08UL))
-#define SPI_DR8         (*(volatile uint8_t  *)(SPI1_BASE + 0x0CUL))
+#define SPI1_CR1        (*(volatile uint32_t *)(SPI1_BASE + 0x00UL))
+#define SPI1_CR2        (*(volatile uint32_t *)(SPI1_BASE + 0x04UL))
+#define SPI1_SR         (*(volatile uint32_t *)(SPI1_BASE + 0x08UL))
+#define SPI1_DR8        (*(volatile uint8_t  *)(SPI1_BASE + 0x0CUL))
+#define SPI3_BASE       0x40003C00UL
+#define SPI3_CR1        (*(volatile uint32_t *)(SPI3_BASE + 0x00UL))
+#define SPI3_CR2        (*(volatile uint32_t *)(SPI3_BASE + 0x04UL))
+#define SPI3_SR         (*(volatile uint32_t *)(SPI3_BASE + 0x08UL))
+#define SPI3_DR8        (*(volatile uint8_t  *)(SPI3_BASE + 0x0CUL))
+
+#define I2C1_BASE       0x40005400UL
+#define I2C1_CR1        (*(volatile uint32_t *)(I2C1_BASE + 0x00UL))
+#define I2C1_CR2        (*(volatile uint32_t *)(I2C1_BASE + 0x04UL))
+#define I2C1_TIMINGR    (*(volatile uint32_t *)(I2C1_BASE + 0x10UL))
+#define I2C1_ISR        (*(volatile uint32_t *)(I2C1_BASE + 0x18UL))
+#define I2C1_ICR        (*(volatile uint32_t *)(I2C1_BASE + 0x1CUL))
+#define I2C1_RXDR       (*(volatile uint8_t  *)(I2C1_BASE + 0x24UL))
+#define I2C1_TXDR       (*(volatile uint8_t  *)(I2C1_BASE + 0x28UL))
 
 #if defined(AEGIS_BOARD_NUCLEO_L432KC)
 /* NUCLEO-L432KC routes PA2/PA15 to the onboard ST-LINK VCP through SB2/SB3. */
@@ -215,30 +231,164 @@ static hw_status_t hw_spi_transfer(void *ctx, const uint8_t *tx, uint8_t *rx, si
     for (i = 0U; i < len; i++) {
         uint8_t out_b = tx ? tx[i] : 0xFFU;
         start = hw_get_tick_ms(ctx);
-        while ((SPI_SR & (1UL << 1)) == 0UL) { /* TXE */
+        while ((SPI1_SR & (1UL << 1)) == 0UL) { /* TXE */
             if ((hw_get_tick_ms(ctx) - start) >= SPI_BYTE_TIMEOUT_MS) {
                 return HW_ERR_TIMEOUT;
             }
         }
-        SPI_DR8 = out_b;
+        SPI1_DR8 = out_b;
         start = hw_get_tick_ms(ctx);
-        while ((SPI_SR & (1UL << 0)) == 0UL) { /* RXNE */
+        while ((SPI1_SR & (1UL << 0)) == 0UL) { /* RXNE */
             if ((hw_get_tick_ms(ctx) - start) >= SPI_BYTE_TIMEOUT_MS) {
                 return HW_ERR_TIMEOUT;
             }
         }
         {
-            uint8_t in_b = SPI_DR8;
+            uint8_t in_b = SPI1_DR8;
             if (rx) {
                 rx[i] = in_b;
             }
         }
     }
     start = hw_get_tick_ms(ctx);
-    while ((SPI_SR & (1UL << 7)) != 0UL) { /* BSY */
+    while ((SPI1_SR & (1UL << 7)) != 0UL) { /* BSY */
         if ((hw_get_tick_ms(ctx) - start) >= SPI_BYTE_TIMEOUT_MS) {
             return HW_ERR_TIMEOUT;
         }
+    }
+    return HW_OK;
+}
+
+static hw_status_t hw_spi3_transfer(void *ctx, const uint8_t *tx, uint8_t *rx, size_t len) {
+    size_t i;
+    uint32_t start;
+    for (i = 0U; i < len; ++i) {
+        uint8_t out_b = tx ? tx[i] : 0xFFU;
+        start = hw_get_tick_ms(ctx);
+        while ((SPI3_SR & (1UL << 1)) == 0UL) {
+            if ((hw_get_tick_ms(ctx) - start) >= SPI_BYTE_TIMEOUT_MS) return HW_ERR_TIMEOUT;
+        }
+        SPI3_DR8 = out_b;
+        start = hw_get_tick_ms(ctx);
+        while ((SPI3_SR & (1UL << 0)) == 0UL) {
+            if ((hw_get_tick_ms(ctx) - start) >= SPI_BYTE_TIMEOUT_MS) return HW_ERR_TIMEOUT;
+        }
+        uint8_t in_b = SPI3_DR8;
+        if (rx != NULL) rx[i] = in_b;
+    }
+    start = hw_get_tick_ms(ctx);
+    while ((SPI3_SR & (1UL << 7)) != 0UL) {
+        if ((hw_get_tick_ms(ctx) - start) >= SPI_BYTE_TIMEOUT_MS) return HW_ERR_TIMEOUT;
+    }
+    return HW_OK;
+}
+
+#define I2C_ISR_TXIS    (1UL << 1)
+#define I2C_ISR_RXNE    (1UL << 2)
+#define I2C_ISR_NACKF   (1UL << 4)
+#define I2C_ISR_STOPF   (1UL << 5)
+#define I2C_ISR_TC      (1UL << 6)
+#define I2C_ISR_BERR    (1UL << 8)
+#define I2C_ISR_ARLO    (1UL << 9)
+#define I2C_ISR_OVR     (1UL << 10)
+#define I2C_ISR_BUSY    (1UL << 15)
+#define I2C_CR2_START   (1UL << 13)
+#define I2C_CR2_STOP    (1UL << 14)
+#define I2C_CR2_RD_WRN  (1UL << 10)
+#define I2C_CR2_AUTOEND (1UL << 25)
+
+static hw_status_t i2c_check_error(void) {
+    uint32_t isr = I2C1_ISR;
+    uint32_t clear = 0U;
+    if ((isr & I2C_ISR_NACKF) != 0UL) clear |= (1UL << 4);
+    if ((isr & I2C_ISR_BERR) != 0UL) clear |= (1UL << 8);
+    if ((isr & I2C_ISR_ARLO) != 0UL) clear |= (1UL << 9);
+    if ((isr & I2C_ISR_OVR) != 0UL) clear |= (1UL << 10);
+    if (clear != 0U) I2C1_ICR = clear;
+    if ((isr & I2C_ISR_NACKF) != 0UL ||
+        (isr & I2C_ISR_BERR) != 0UL ||
+        (isr & I2C_ISR_ARLO) != 0UL ||
+        (isr & I2C_ISR_OVR) != 0UL) return HW_ERR_BUS;
+    return HW_OK;
+}
+
+static hw_status_t i2c_wait_flag(void *ctx, uint32_t flag, uint32_t timeout_ms) {
+    uint32_t start = hw_get_tick_ms(ctx);
+    for (;;) {
+        hw_status_t err = i2c_check_error();
+        if (err != HW_OK) return err;
+        if ((I2C1_ISR & flag) != 0UL) return HW_OK;
+        if ((hw_get_tick_ms(ctx) - start) >= timeout_ms) return HW_ERR_TIMEOUT;
+    }
+}
+
+static void i2c_request_stop(void) {
+    if ((I2C1_ISR & I2C_ISR_BUSY) != 0UL) {
+        I2C1_CR2 |= I2C_CR2_STOP;
+    }
+    I2C1_ICR = (1UL << 5) | (1UL << 4);
+}
+
+static hw_status_t hw_i2c_transfer(void *ctx, uint8_t address_7bit,
+                                    const uint8_t *tx, size_t tx_len,
+                                    uint8_t *rx, size_t rx_len, uint32_t timeout_ms) {
+    if (address_7bit > 0x7FU || (tx_len == 0U && rx_len == 0U) ||
+        (tx_len != 0U && tx == NULL) || (rx_len != 0U && rx == NULL) ||
+        tx_len > 255U || rx_len > 255U || timeout_ms == 0U) return HW_ERR_INVALID;
+
+    uint32_t start = hw_get_tick_ms(ctx);
+    while ((I2C1_ISR & I2C_ISR_BUSY) != 0UL) {
+        if ((hw_get_tick_ms(ctx) - start) >= timeout_ms) return HW_ERR_TIMEOUT;
+    }
+
+    if (tx_len != 0U) {
+        uint32_t cr2 = ((uint32_t)address_7bit << 1U) |
+                       ((uint32_t)tx_len << 16U) | I2C_CR2_START;
+        if (rx_len == 0U) cr2 |= I2C_CR2_AUTOEND;
+        I2C1_CR2 = cr2;
+        for (size_t i = 0U; i < tx_len; ++i) {
+            hw_status_t st = i2c_wait_flag(ctx, I2C_ISR_TXIS, timeout_ms);
+            if (st != HW_OK) {
+                i2c_request_stop();
+                return st;
+            }
+            I2C1_TXDR = tx[i];
+        }
+        if (rx_len != 0U) {
+            hw_status_t st = i2c_wait_flag(ctx, I2C_ISR_TC, timeout_ms);
+            if (st != HW_OK) {
+                i2c_request_stop();
+                return st;
+            }
+        } else {
+            hw_status_t st = i2c_wait_flag(ctx, I2C_ISR_STOPF, timeout_ms);
+            if (st != HW_OK) {
+                i2c_request_stop();
+                return st;
+            }
+            I2C1_ICR = (1UL << 5);
+            return HW_OK;
+        }
+    }
+
+    if (rx_len != 0U) {
+        I2C1_CR2 = ((uint32_t)address_7bit << 1U) |
+                   I2C_CR2_RD_WRN | ((uint32_t)rx_len << 16U) |
+                   I2C_CR2_AUTOEND | I2C_CR2_START;
+        for (size_t i = 0U; i < rx_len; ++i) {
+            hw_status_t st = i2c_wait_flag(ctx, I2C_ISR_RXNE, timeout_ms);
+            if (st != HW_OK) {
+                i2c_request_stop();
+                return st;
+            }
+            rx[i] = I2C1_RXDR;
+        }
+        hw_status_t st = i2c_wait_flag(ctx, I2C_ISR_STOPF, timeout_ms);
+        if (st != HW_OK) {
+            i2c_request_stop();
+            return st;
+        }
+        I2C1_ICR = (1UL << 5);
     }
     return HW_OK;
 }
@@ -357,6 +507,9 @@ hw_status_t stm32l432_board_init(aegis_hw_ops_t *ops) {
     RCC_AHB2ENR |= (1UL << 0) | (1UL << 1);
     /* Enable SPI1 and the selected UART peripheral clock. */
     RCC_APB2ENR |= (1UL << 12);
+#if defined(AEGIS_BOARD_B2M)
+    RCC_APB1ENR1 |= (1UL << 15) | (1UL << 21); /* SPI3EN + I2C1EN */
+#endif
 #if defined(AEGIS_BOARD_NUCLEO_L432KC)
     RCC_APB1ENR1 |= (1UL << 17); /* USART2EN */
 #else
@@ -368,9 +521,38 @@ hw_status_t stm32l432_board_init(aegis_hw_ops_t *ops) {
     hw_gpio_write(NULL, BOARD_PORT_A, BOARD_PIN_FAULT_LED_BIT, true);
     hw_gpio_write(NULL, BOARD_PORT_A, BOARD_PIN_RECOVERED_LED_BIT, true);
     hw_gpio_write(NULL, BOARD_PORT_B, BOARD_PIN_FRAM_CS_BIT, true);
+#if defined(AEGIS_BOARD_B2M)
+    hw_gpio_write(NULL, BOARD_PORT_A, 8U, true); /* SPI1 FRAM CS on PA8 */
+#endif
 
-    /* PA0/PA1/PA4 outputs; PA5/PA6/PA7 AF5 SPI1. UART pins are board-profile specific. */
-#if defined(AEGIS_BOARD_NUCLEO_L432KC)
+    /* PA0/PA1/PA4 outputs; SPI pins depend on the selected carrier revision. */
+#if defined(AEGIS_BOARD_B2M)
+    GPIO_MODER(GPIOA_BASE) &= ~((3UL << 0) | (3UL << 2) | (3UL << 8) |
+                                (3UL << 10) | (3UL << 12) | (3UL << 14) |
+                                (3UL << 16) | (3UL << 30));
+    GPIO_MODER(GPIOA_BASE) |=  (1UL << 0) | (1UL << 2) | (1UL << 8) | (2UL << 4) |
+                               (2UL << 10) | (2UL << 12) | (2UL << 14) |
+                               (1UL << 16) | (2UL << 30);
+    GPIO_OSPEEDR(GPIOA_BASE) &= ~((3UL << 10) | (3UL << 12) | (3UL << 14));
+    GPIO_AFRL(GPIOA_BASE) &= ~((0xFUL << 20) | (0xFUL << 24) | (0xFUL << 28) | (0xFUL << 8));
+    GPIO_AFRL(GPIOA_BASE) |= (7UL << 8) | (5UL << 20) | (5UL << 24) | (5UL << 28);
+    GPIO_AFRH(GPIOA_BASE) &= ~(0xFUL << 28);
+    GPIO_AFRH(GPIOA_BASE) |= (3UL << 28);
+
+    /* SPI3 FRAM0: PB3/PB4/PB5 AF6; I2C1 FRAM2: PB6/PB7 AF4 open-drain. */
+    GPIO_MODER(GPIOB_BASE) &= ~((3UL << 6) | (3UL << 8) | (3UL << 10) |
+                                (3UL << 12) | (3UL << 14));
+    GPIO_MODER(GPIOB_BASE) |=  (2UL << 6) | (2UL << 8) | (2UL << 10) |
+                               (2UL << 12) | (2UL << 14);
+    GPIO_OTYPER(GPIOB_BASE) |= (1UL << 6) | (1UL << 7);
+    GPIO_PUPDR(GPIOB_BASE) &= ~((3UL << 12) | (3UL << 14));
+    GPIO_OSPEEDR(GPIOB_BASE) &= ~((3UL << 6) | (3UL << 8) | (3UL << 10) |
+                                  (3UL << 12) | (3UL << 14));
+    GPIO_AFRL(GPIOB_BASE) &= ~((0xFUL << 12) | (0xFUL << 16) | (0xFUL << 20) |
+                               (0xFUL << 24) | (0xFUL << 28));
+    GPIO_AFRL(GPIOB_BASE) |= (6UL << 12) | (6UL << 16) | (6UL << 20) |
+                             (4UL << 24) | (4UL << 28);
+#elif defined(AEGIS_BOARD_NUCLEO_L432KC)
     /* Nucleo VCP: PA2 AF7 USART2_TX, PA15 AF3 USART2_RX (SB2/SB3 must be ON).
      * PA5/PA6/PA7 remain inputs; SPI1 is routed through PB3/PB4/PB5. */
     GPIO_MODER(GPIOA_BASE) &= ~((3UL << 0) | (3UL << 2) | (3UL << 8) |
@@ -394,7 +576,7 @@ hw_status_t stm32l432_board_init(aegis_hw_ops_t *ops) {
     GPIO_MODER(GPIOA_BASE) &= ~((3UL << 0) | (3UL << 2) | (3UL << 8) |
                                 (3UL << 10) | (3UL << 12) | (3UL << 14) |
                                 (3UL << 18) | (3UL << 20));
-    GPIO_MODER(GPIOA_BASE) |=  (1UL << 0) | (1UL << 2) | (1UL << 8) |
+    GPIO_MODER(GPIOA_BASE) |=  (1UL << 0) | (1UL << 2) | (1UL << 8) | (2UL << 4) |
                                (2UL << 10) | (2UL << 12) | (2UL << 14) |
                                (2UL << 18) | (2UL << 20);
     /* 2 MHz SPI1 only needs low GPIO speed; slower edges reduce ringing/EMI on the shared memory bus. */
@@ -409,10 +591,20 @@ hw_status_t stm32l432_board_init(aegis_hw_ops_t *ops) {
     GPIO_MODER(GPIOB_BASE) &= ~((3UL << 0) | (3UL << 2));
     GPIO_MODER(GPIOB_BASE) |=  (1UL << 0);
 
-    /* SPI1: Master, fPCLK/2 = 2 MHz, SSM+SSI, Mode 0, 8-bit FRXTH */
-    SPI_CR2 = (7UL << 8) | (1UL << 12);
-    SPI_CR1 = (1UL << 2) | (1UL << 8) | (1UL << 9) |
-              ((uint32_t)BOARD_SPI1_BR_BITS << 3) | (1UL << 6);
+    /* SPI1: master, mode 0, 8-bit, 2 MHz at the 4 MHz reset clock. */
+    SPI1_CR2 = (7UL << 8) | (1UL << 12);
+    SPI1_CR1 = (1UL << 2) | (1UL << 8) | (1UL << 9) |
+               ((uint32_t)BOARD_SPI1_BR_BITS << 3) | (1UL << 6);
+#if defined(AEGIS_BOARD_B2M)
+    /* SPI3 is an independent FRAM bus. PB3 uses AF6, not SPI1 AF5. */
+    SPI3_CR2 = (7UL << 8) | (1UL << 12);
+    SPI3_CR1 = (1UL << 2) | (1UL << 8) | (1UL << 9) |
+               ((uint32_t)BOARD_SPI3_BR_BITS << 3) | (1UL << 6);
+    /* I2C1 standard-mode 100 kHz timing for 4 MHz I2CCLK; external 4.7k pull-ups. */
+    I2C1_CR1 &= ~1UL;
+    I2C1_TIMINGR = BOARD_I2C1_TIMINGR;
+    I2C1_CR1 = 1UL; /* PE=1; analog filter enabled, digital filter disabled */
+#endif
 
     /* Selected USART: 115200 baud @ 4 MHz MSI default. */
     USART_BRR = (s_sysclk_hz + 57600U) / 115200U;
@@ -426,6 +618,12 @@ hw_status_t stm32l432_board_init(aegis_hw_ops_t *ops) {
     ops->gpio_read = hw_gpio_read;
     ops->gpio_set_output = hw_gpio_set_output;
     ops->spi_transfer = hw_spi_transfer;
+    ops->spi3_transfer = hw_spi3_transfer;
+#if defined(AEGIS_BOARD_B2M)
+    ops->i2c_transfer = hw_i2c_transfer;
+#else
+    ops->i2c_transfer = NULL;
+#endif
     ops->uart_write = hw_uart_write;
     ops->uart_read_byte = hw_uart_read_byte;
     ops->adc_read_temp_raw = hw_adc_read_temp;

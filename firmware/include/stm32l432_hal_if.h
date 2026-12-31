@@ -33,8 +33,14 @@ typedef struct aegis_hw_ops {
     bool (*gpio_read)(void *ctx, uint8_t port, uint8_t pin_bit);
     void (*gpio_set_output)(void *ctx, uint8_t port, uint8_t pin_bit, bool is_output); /* optional: Hi-Z vs output */
 
-    /* SPI1 full-duplex transfer (mode 0, MSB first) */
+    /* SPI1 and SPI3 full-duplex transfers (mode 0, MSB first). SPI3 is optional. */
     hw_status_t (*spi_transfer)(void *ctx, const uint8_t *tx, uint8_t *rx, size_t len);
+    hw_status_t (*spi3_transfer)(void *ctx, const uint8_t *tx, uint8_t *rx, size_t len);
+
+    /* Bounded I2C controller transaction: optional tx phase, repeated-start rx phase. */
+    hw_status_t (*i2c_transfer)(void *ctx, uint8_t address_7bit,
+                                const uint8_t *tx, size_t tx_len,
+                                uint8_t *rx, size_t rx_len, uint32_t timeout_ms);
 
     /* USART1 diagnostics */
     hw_status_t (*uart_write)(void *ctx, const uint8_t *data, size_t len, uint32_t timeout_ms);

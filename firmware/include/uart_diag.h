@@ -13,6 +13,7 @@
 hw_status_t uart_diag_print(const aegis_hw_ops_t *hw, const char *str);
 hw_status_t uart_diag_print_hex32(const aegis_hw_ops_t *hw, const char *prefix, uint32_t val);
 hw_status_t uart_diag_print_fault_event(const aegis_hw_ops_t *hw, const aegis_fault_event_t *event);
+hw_status_t uart_diag_print_fault_event_json(const aegis_hw_ops_t *hw, const aegis_fault_event_t *event);
 typedef struct {
     uint8_t last_state[12];
     uint8_t heartbeat_cycles;

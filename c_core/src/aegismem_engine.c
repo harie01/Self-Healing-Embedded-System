@@ -26,14 +26,26 @@ aegis_ecrg_decision_t aegis_ecrg_evaluate(const aegis_ecrg_evidence_t *evidence)
     if (!evidence->transport_healthy || !evidence->journal_quorum || !evidence->stable_fault) {
         return AEGIS_ECRG_DEFER;
     }
-    /* At least one distinct fault classifier must support retirement. */
-    if (!evidence->secded_uncorrectable && !evidence->task_crc_mismatch &&
-        !evidence->persistent_suspect && !evidence->persisted_quarantine) {
+    /* Backup refresh is a separate, less destructive action. Never source it
+     * from the suspect backup itself: require a stable, ECC/CRC-verified active
+     * payload and a healthy metadata quorum before touching the backup block. */
+    if (evidence->backup_repair_requested) {
+        if (evidence->backup_integrity_fault && evidence->active_payload_verified) {
+            return AEGIS_ECRG_AUTHORIZE_BACKUP_REPAIR;
+        }
         return AEGIS_ECRG_REJECT;
     }
-    /* No destructive remap/quarantine without a verified recovery source. */
-    if (!evidence->backup_verified) return AEGIS_ECRG_REJECT;
-    return AEGIS_ECRG_AUTHORIZE;
+    /* At least one independent fault classifier must support active-block retirement. */
+    if (!evidence->secded_uncorrectable && !evidence->task_crc_mismatch &&
+        !evidence->persistent_suspect && !evidence->persisted_quarantine &&
+        !(evidence->backup_integrity_fault && evidence->active_payload_verified)) {
+        return AEGIS_ECRG_REJECT;
+    }
+    /* Never remap/quarantine without a separately verified recovery source. */
+    if (!evidence->backup_verified && !evidence->active_payload_verified) {
+        return AEGIS_ECRG_REJECT;
+    }
+    return AEGIS_ECRG_AUTHORIZE_RELOCATION;
 }
 
 static uint64_t storage_time_us(const aegis_engine_t *eng);
@@ -74,6 +86,38 @@ static void ledger_append(aegis_engine_t *eng, uint8_t task_id, uint8_t block_id
     event->outcome = AEGIS_FAULT_OUTCOME_PENDING;
     LEDGER_HEAD(eng) = (uint8_t)((LEDGER_HEAD(eng) + 1U) % AEGIS_FAULT_LEDGER_CAPACITY);
     if (LEDGER_COUNT(eng) < AEGIS_FAULT_LEDGER_CAPACITY) LEDGER_COUNT(eng)++;
+}
+
+static void ledger_append_ecrg(aegis_engine_t *eng, uint8_t task_id, uint8_t block_id,
+                               aegis_ecrg_decision_t decision,
+                               const aegis_ecrg_evidence_t *evidence) {
+    uint8_t event_type;
+    uint16_t mask = 0U;
+    if (evidence == NULL) return;
+    switch (decision) {
+        case AEGIS_ECRG_DEFER: event_type = AEGIS_EVENT_ECRG_DEFERRED; break;
+        case AEGIS_ECRG_REJECT: event_type = AEGIS_EVENT_ECRG_REJECTED; break;
+        case AEGIS_ECRG_AUTHORIZE_RELOCATION:
+            event_type = AEGIS_EVENT_ECRG_RELOCATION_AUTHORIZED; break;
+        case AEGIS_ECRG_AUTHORIZE_BACKUP_REPAIR:
+            event_type = AEGIS_EVENT_ECRG_BACKUP_REPAIR_AUTHORIZED; break;
+        default: event_type = AEGIS_EVENT_ECRG_REJECTED; break;
+    }
+    if (evidence->stable_fault) mask |= AEGIS_ECRG_TRACE_STABLE;
+    if (evidence->secded_uncorrectable) mask |= AEGIS_ECRG_TRACE_SECDED_UNCORRECTABLE;
+    if (evidence->task_crc_mismatch) mask |= AEGIS_ECRG_TRACE_TASK_CRC_MISMATCH;
+    if (evidence->persistent_suspect) mask |= AEGIS_ECRG_TRACE_PERSISTENT_SUSPECT;
+    if (evidence->persisted_quarantine) mask |= AEGIS_ECRG_TRACE_PERSISTED_QUARANTINE;
+    if (evidence->backup_verified) mask |= AEGIS_ECRG_TRACE_BACKUP_VERIFIED;
+    if (evidence->active_payload_verified) mask |= AEGIS_ECRG_TRACE_ACTIVE_VERIFIED;
+    if (evidence->backup_integrity_fault) mask |= AEGIS_ECRG_TRACE_BACKUP_FAULT;
+    if (evidence->transport_healthy) mask |= AEGIS_ECRG_TRACE_TRANSPORT_HEALTHY;
+    if (evidence->journal_quorum) mask |= AEGIS_ECRG_TRACE_JOURNAL_QUORUM;
+    ledger_append(eng, task_id, block_id, event_type, AEGIS_EVIDENCE_ECRG_GATE,
+                  (evidence->stable_fault ? AEGIS_CONFIDENCE_CORROBORATED : AEGIS_CONFIDENCE_OBSERVED));
+    uint8_t index = (uint8_t)((LEDGER_HEAD(eng) + AEGIS_FAULT_LEDGER_CAPACITY - 1U) %
+                              AEGIS_FAULT_LEDGER_CAPACITY);
+    LEDGER_EVENTS(eng)[index].gate_evidence_mask = mask;
 }
 
 static void ledger_set_latest_outcome(aegis_engine_t *eng, uint8_t outcome, uint8_t evidence) {
@@ -642,6 +686,12 @@ static aegis_err_t inspect_task_block(aegis_engine_t *eng, uint8_t task_idx, uin
                                                 integrity_error);
     }
 
+    if (*had_single_bit_fix) {
+        /* A corrected ECC event is still a fault observation. Confirm the raw
+         * codeword/CRC is stable before counting it toward persistent suspicion. */
+        err = confirm_stable_integrity_failure(eng, block_id, words, stored_crc, AEGIS_OK);
+        if (err != AEGIS_OK) return err;
+    }
     storage_progress_checkpoint(eng);
     if (out_plain != NULL) memcpy(out_plain, plain, sizeof(plain));
     return AEGIS_OK;
@@ -916,21 +966,34 @@ static aegis_err_t scrub_one_background_copy(aegis_engine_t *eng) {
     }
     if (backup_err == AEGIS_OK && !backup_corrected) return AEGIS_OK;
 
-    if (backup_err != AEGIS_OK) {
-        uint64_t active_words[AEGIS_BLOCK_WORDS];
-        bool active_corrected = false;
-        aegis_err_t active_err = inspect_task_block(eng, cursor, task->active_block,
-                                                     true, &active_corrected, active_words);
-        if (active_err == AEGIS_ERR_TIMEOUT || active_err == AEGIS_ERR_BUS_ERROR) return active_err;
-        if (active_err == AEGIS_ERR_RECOVERY_PENDING) {
-            ledger_record_read_instability(eng, cursor, task->active_block);
-            return AEGIS_ERR_RECOVERY_PENDING;
-        }
-        if (active_err != AEGIS_OK) return AEGIS_OK;
-        memcpy(backup_words, active_words, sizeof(backup_words));
+    /* Always refresh from the active block, never from the damaged backup. */
+    uint64_t active_words[AEGIS_BLOCK_WORDS];
+    bool active_corrected = false;
+    aegis_err_t active_err = inspect_task_block(eng, cursor, task->active_block,
+                                                 true, &active_corrected, active_words);
+    if (active_err == AEGIS_ERR_TIMEOUT || active_err == AEGIS_ERR_BUS_ERROR) return active_err;
+    if (active_err == AEGIS_ERR_RECOVERY_PENDING) {
+        ledger_record_read_instability(eng, cursor, task->active_block);
+        return AEGIS_ERR_RECOVERY_PENDING;
     }
+    if (active_err != AEGIS_OK) return AEGIS_ERR_RECOVERY_PENDING;
 
-    return write_and_verify_block(eng, task->backup_block, backup_words,
+    aegis_err_t journal_preflight = aegis_journal_validate_quorum_storage(&eng->storage);
+    aegis_ecrg_evidence_t evidence = {0};
+    evidence.stable_fault = true; /* both inspect operations completed stable reads */
+    evidence.backup_verified = false;
+    evidence.active_payload_verified = true;
+    evidence.backup_integrity_fault = true;
+    evidence.backup_repair_requested = true;
+    evidence.transport_healthy = (journal_preflight != AEGIS_ERR_TIMEOUT &&
+                                  journal_preflight != AEGIS_ERR_BUS_ERROR);
+    evidence.journal_quorum = (journal_preflight == AEGIS_OK);
+    aegis_ecrg_decision_t decision = aegis_ecrg_evaluate(&evidence);
+    ledger_append_ecrg(eng, cursor, task->backup_block, decision, &evidence);
+    if (decision == AEGIS_ECRG_DEFER) return AEGIS_ERR_RECOVERY_PENDING;
+    if (decision != AEGIS_ECRG_AUTHORIZE_BACKUP_REPAIR) return AEGIS_ERR_JOURNAL_CORRUPT;
+
+    return write_and_verify_block(eng, task->backup_block, active_words,
                                   task->expected_crc32c, true);
 }
 
@@ -1008,8 +1071,23 @@ aegis_err_t aegis_engine_cold_boot_storage(aegis_engine_t *eng, aegis_engine_mod
                     return AEGIS_ERR_RECOVERY_PENDING;
                 }
                 if (backup_err != AEGIS_OK) {
-                    /* Active SECDED correction plus journal CRC is an independent
-                     * recovery source; rebuild the backup before continuing boot. */
+                    /* ECRG authorizes backup refresh only from the independently
+                     * verified active payload, after stable TRC and journal quorum. */
+                    aegis_err_t preflight = aegis_journal_validate_quorum_storage(&eng->storage);
+                    aegis_ecrg_evidence_t repair_evidence = {0};
+                    repair_evidence.stable_fault = true;
+                    repair_evidence.active_payload_verified = true;
+                    repair_evidence.backup_integrity_fault = true;
+                    repair_evidence.backup_repair_requested = true;
+                    repair_evidence.transport_healthy = (preflight != AEGIS_ERR_TIMEOUT &&
+                                                         preflight != AEGIS_ERR_BUS_ERROR);
+                    repair_evidence.journal_quorum = (preflight == AEGIS_OK);
+                    aegis_ecrg_decision_t repair_decision = aegis_ecrg_evaluate(&repair_evidence);
+                    ledger_append_ecrg(eng, t, task->backup_block, repair_decision, &repair_evidence);
+                    if (repair_decision == AEGIS_ECRG_DEFER) return AEGIS_ERR_RECOVERY_PENDING;
+                    if (repair_decision != AEGIS_ECRG_AUTHORIZE_BACKUP_REPAIR) {
+                        return handle_unrecoverable_task(eng, t, backup_err);
+                    }
                     backup_err = write_and_verify_block(eng, task->backup_block, active_words,
                                                          task->expected_crc32c, true);
                     if (backup_err == AEGIS_ERR_TIMEOUT || backup_err == AEGIS_ERR_BUS_ERROR) return backup_err;
@@ -1049,6 +1127,29 @@ aegis_err_t aegis_engine_cold_boot_storage(aegis_engine_t *eng, aegis_engine_mod
                               AEGIS_CONFIDENCE_OBSERVED);
                 return handle_unrecoverable_task(eng, t, backup_err);
             }
+        }
+
+        aegis_err_t journal_preflight = aegis_journal_validate_quorum_storage(&eng->storage);
+        aegis_ecrg_evidence_t boot_evidence = {0};
+        boot_evidence.stable_fault = (already_quarantined || transient_corrected ||
+                                      active_err == AEGIS_ERR_ECC_DOUBLE_BIT ||
+                                      active_err == AEGIS_ERR_CRC_MISMATCH);
+        boot_evidence.secded_uncorrectable = (active_err == AEGIS_ERR_ECC_DOUBLE_BIT);
+        boot_evidence.task_crc_mismatch = (active_err == AEGIS_ERR_CRC_MISMATCH);
+        boot_evidence.persistent_suspect = (transient_corrected &&
+                                             eng->map.fail_count[failed_block] >= 3U);
+        boot_evidence.persisted_quarantine = already_quarantined;
+        boot_evidence.backup_verified = (backup_err == AEGIS_OK);
+        boot_evidence.active_payload_verified = active_verified;
+        boot_evidence.backup_integrity_fault = (backup_err != AEGIS_OK);
+        boot_evidence.transport_healthy = (journal_preflight != AEGIS_ERR_TIMEOUT &&
+                                           journal_preflight != AEGIS_ERR_BUS_ERROR);
+        boot_evidence.journal_quorum = (journal_preflight == AEGIS_OK);
+        aegis_ecrg_decision_t boot_decision = aegis_ecrg_evaluate(&boot_evidence);
+        ledger_append_ecrg(eng, t, failed_block, boot_decision, &boot_evidence);
+        if (boot_decision == AEGIS_ECRG_DEFER) return AEGIS_ERR_RECOVERY_PENDING;
+        if (boot_decision != AEGIS_ECRG_AUTHORIZE_RELOCATION) {
+            return handle_unrecoverable_task(eng, t, backup_err != AEGIS_OK ? backup_err : active_err);
         }
 
         bool state_changed = false;
@@ -1196,7 +1297,11 @@ aegis_err_t aegis_engine_tick(aegis_engine_t *eng, aegis_telemetry_pkt_t *out_pk
             tick_err = AEGIS_ERR_RECOVERY_PENDING;
             continue;
         }
+        bool backup_payload_verified = (backup_err == AEGIS_OK);
+        bool backup_integrity_fault = (backup_err != AEGIS_OK);
         if (backup_err != AEGIS_OK && ierr == AEGIS_OK && had_secded_fix) {
+            /* The corrected active payload is a valid recovery source, but this
+             * does not retroactively make the physical backup healthy. */
             memcpy(verified_backup, corrected_active, sizeof(verified_backup));
             backup_err = AEGIS_OK;
         }
@@ -1228,30 +1333,31 @@ aegis_err_t aegis_engine_tick(aegis_engine_t *eng, aegis_telemetry_pkt_t *out_pk
         }
         /* ECRG is the sole authorization point before quarantine or relocation.
          * Journal preflight is read-only; commit below rechecks quorum before publishing.
-         * The FRAM replicas still share one die/SPI/power domain, so quorum is logical only. */
-        aegis_ecrg_evidence_t ecrg_evidence;
+         * B2-M maps the three journal slots to distinct FRAM dies and SPI3/SPI1/I2C1 paths. The MCU and supply remain common-mode risks; other board profiles may map logical slots differently. */
+        aegis_ecrg_evidence_t ecrg_evidence = {0};
         ecrg_evidence.stable_fault = (!transient_corrected || persistent_suspect || already_quarantined);
         ecrg_evidence.secded_uncorrectable = (ierr == AEGIS_ERR_ECC_DOUBLE_BIT);
         ecrg_evidence.task_crc_mismatch = (ierr == AEGIS_ERR_CRC_MISMATCH);
         ecrg_evidence.persistent_suspect = persistent_suspect;
         ecrg_evidence.persisted_quarantine = already_quarantined;
-        ecrg_evidence.backup_verified = true;
+        ecrg_evidence.backup_verified = backup_payload_verified;
+        ecrg_evidence.active_payload_verified = (ierr == AEGIS_OK);
+        ecrg_evidence.backup_integrity_fault = backup_integrity_fault;
         aegis_err_t journal_preflight = aegis_journal_validate_quorum_storage(&eng->storage);
         ecrg_evidence.transport_healthy =
             (journal_preflight != AEGIS_ERR_TIMEOUT && journal_preflight != AEGIS_ERR_BUS_ERROR);
         ecrg_evidence.journal_quorum = (journal_preflight == AEGIS_OK);
         aegis_ecrg_decision_t ecrg_decision = aegis_ecrg_evaluate(&ecrg_evidence);
-        if (ecrg_decision != AEGIS_ECRG_AUTHORIZE) {
+        ledger_append_ecrg(eng, t, task->active_block, ecrg_decision, &ecrg_evidence);
+        if (ecrg_decision != AEGIS_ECRG_AUTHORIZE_RELOCATION) {
             if (ecrg_decision == AEGIS_ECRG_DEFER) {
                 tick_err = AEGIS_ERR_RECOVERY_PENDING;
-            } else {
-                ledger_append(eng, t, task->active_block, AEGIS_EVENT_READ_INSTABILITY,
-                              AEGIS_EVIDENCE_READ_INSTABILITY, AEGIS_CONFIDENCE_OBSERVED);
-                ledger_set_latest_outcome(eng, AEGIS_FAULT_OUTCOME_PENDING,
-                                          AEGIS_EVIDENCE_READ_INSTABILITY);
-                return AEGIS_ERR_RECOVERY_PENDING;
+                continue; /* incomplete evidence: retry without mutating the map */
             }
-            continue; /* no quarantine, erase, allocation, or mapping mutation */
+            /* A contradictory/insufficient evidence set is not a retryable
+             * transport anomaly. Stop serving the affected task fail-closed. */
+            ledger_set_latest_outcome(eng, AEGIS_FAULT_OUTCOME_FAILED, 0U);
+            return handle_unrecoverable_task(eng, t, AEGIS_ERR_JOURNAL_CORRUPT);
         }
 
         eng->last_fault_type = (transient_corrected || active_state == BLOCK_SUSPECT)

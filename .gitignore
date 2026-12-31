@@ -44,7 +44,7 @@ docs/audit/antigravity-implementation-spec.md
 tools/freerouting-2.6.0/bin/
 tools/freerouting-2.6.0/freerouting-cli.zip
 tools/freerouting-2.6.0/user-data/
-# Superseded local PCB drafts; Rev B2-I is the historical baseline and Rev B2-J is current
+# Superseded local PCB drafts; Rev B2-I and B2-J are historical baselines; Rev B2-M is current
 hardware/kicad/aegismem-nucleo-carrier-rev-b2/
 hardware/kicad/aegismem-nucleo-carrier/
 hardware/kicad/aegismem-rev-a/output/
@@ -76,3 +76,11 @@ results/power_budget_rev_b2j.json
 results/spice/
 /build/
 **/~*.kicad_pro.lck
+
+# Local web console dependencies, build output and security-audit logs
+/web/node_modules/
+/web/dist/
+/web/*.log
+/web/audit-*.json
+/web/audit-*.txt
+/web/public/vendor/

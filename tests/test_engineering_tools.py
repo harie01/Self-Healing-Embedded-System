@@ -1,7 +1,7 @@
 import unittest
 
 from tools.engineering.power_budget import default_manifest, estimate
-from tools.engineering.failure_domains import ARCHITECTURE, analyze
+from tools.engineering.failure_domains import ARCHITECTURE, analyze, analyze_candidate
 
 
 class PowerTests(unittest.TestCase):
@@ -139,20 +139,60 @@ class DomainTests(unittest.TestCase):
         self.assertEqual(domains["MCU"]["lost_service_count"], result["service_count"])
         self.assertEqual(domains["POWER_3V3"]["lost_service_count"], result["service_count"])
 
-    def test_fram_failure_takes_down_all_logical_replicas(self):
+    def test_each_fram_die_failure_preserves_two_of_three_quorum(self):
         result = analyze()
-        domain = next(item for item in result["single_domain_impacts"]
-                      if item["failed_domain"] == "FRAM_DIE")
-        self.assertIn("journal_quorum_and_mapping_commit", domain["lost_services"])
+        domains = {item["failed_domain"]: item for item in result["single_domain_impacts"]}
+        for domain in ("FRAM_R0_SPI3", "FRAM_R1_SPI1", "FRAM_R2_I2C1"):
+            self.assertNotIn("journal_quorum_and_mapping_commit", domains[domain]["lost_services"])
+            self.assertEqual(domains[domain]["lost_service_count"], 0)
         self.assertEqual(
             {result["logical_replica_placement"][f"journal_replica_{index}"] for index in range(3)},
-            {"FRAM_DIE"}
+            {"FRAM_R0_SPI3", "FRAM_R1_SPI1", "FRAM_R2_I2C1"}
         )
 
-    def test_spi_failure_leaves_uart_diagnostics(self):
-        domain = next(item for item in analyze()["single_domain_impacts"]
-                      if item["failed_domain"] == "SPI_BUS")
-        self.assertNotIn("uart_service_diagnostics", domain["lost_services"])
+    def test_bus_failure_matrix_preserves_quorum_and_exposes_spi1_payload_dependency(self):
+        domains = {item["failed_domain"]: item for item in analyze()["single_domain_impacts"]}
+        self.assertNotIn("journal_quorum_and_mapping_commit", domains["SPI1"]["lost_services"])
+        self.assertIn("application_read_and_execute", domains["SPI1"]["lost_services"])
+        self.assertIn("task_backup_recovery", domains["SPI1"]["lost_services"])
+        self.assertNotIn("journal_quorum_and_mapping_commit", domains["SPI3"]["lost_services"])
+        self.assertNotIn("journal_quorum_and_mapping_commit", domains["I2C1"]["lost_services"])
+        self.assertNotIn("uart_service_diagnostics", domains["SPI1"]["lost_services"])
+
+    def test_nor_failure_does_not_destroy_mcu_flash_golden_reference(self):
+        result = analyze()
+        domains = {item["failed_domain"]: item for item in result["single_domain_impacts"]}
+        self.assertNotIn("golden_reference_integrity", domains["NOR_DIE"]["lost_services"])
+        self.assertIn("golden_cache_maintenance", domains["NOR_DIE"]["lost_services"])
+        self.assertEqual(result["logical_replica_placement"]["golden_core_reference"], "MCU_INTERNAL_FLASH")
+        self.assertEqual(result["logical_replica_placement"]["golden_core_cache"], "NOR_DIE")
+
+    def test_candidate_three_domain_journal_single_fault_matrix(self):
+        candidate = analyze_candidate()
+        cases = {item["failed_domain"]: item for item in candidate["single_failure_cases"]}
+        for domain in ("FRAM_R0_SPI3", "FRAM_R1_SPI1", "FRAM_R2_I2C1", "SPI3", "SPI1", "I2C1"):
+            self.assertTrue(cases[domain]["journal_quorum"], domain)
+        self.assertFalse(cases["SPI1"]["recovery_transaction_possible"])
+        self.assertTrue(cases["NOR_DIE"]["journal_quorum"])
+        self.assertFalse(cases["NOR_DIE"]["recovery_transaction_possible"])
+        self.assertTrue(cases["SPI3"]["recovery_transaction_possible"])
+        self.assertTrue(cases["I2C1"]["recovery_transaction_possible"])
+        self.assertFalse(cases["POWER_3V3"]["journal_quorum"])
+        self.assertFalse(cases["MCU"]["recovery_transaction_possible"])
+
+    def test_two_fram_failures_remove_quorum_and_block_commit(self):
+        candidate = analyze_candidate()
+        cases = candidate["double_fram_failure_cases"]
+        self.assertEqual(len(cases), 3)
+        for case in cases:
+            self.assertEqual(len(case["remaining_replicas"]), 1)
+            self.assertFalse(case["journal_quorum"])
+            self.assertFalse(case["commit_allowed"])
+
+    def test_split_brain_policy_is_explicit_and_fail_closed_without_majority(self):
+        candidate = analyze_candidate()
+        self.assertIn("two-of-three", candidate["split_brain_policy"])
+        self.assertIn("fails closed", candidate["split_brain_policy"])
 
 
 if __name__ == "__main__":

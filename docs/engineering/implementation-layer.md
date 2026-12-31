@@ -29,7 +29,7 @@ A quarantined active block may remain SUSPECT or DEAD while relocation is pendin
 
 ## 3. Executable, evidence-gated power budget
 
-Run the current Rev B2-J carrier model:
+Run the historical Rev B2-J baseline carrier model (not a B2-M complete-node power measurement):
 
 ```sh
 python tools/engineering/power_budget.py \
@@ -120,18 +120,19 @@ The deterministic model maps required physical domains to service capabilities. 
 
 | Failed physical domain | Service capabilities lost |
 |---|---:|
-| MCU | 6 / 6 |
-| 3.3-V rail | 6 / 6 |
-| SPI bus | 4 / 6 |
-| NOR die | 3 / 6 |
-| FRAM die | 2 / 6 |
-| Supervisor | 1 / 6 |
-| UART path | 1 / 6 |
+| MCU | 7 / 7 |
+| 3.3-V rail | 7 / 7 |
+| SPI bus | 4 / 7 |
+| NOR die | 3 / 7 |
+| FRAM die | 2 / 7 |
+| Supervisor | 1 / 7 |
+| UART path | 1 / 7 |
 
 This exposes the actual common-mode limitations:
-- Three logical journal replicas are all on one MB85RS64T package. They are not three independent physical fault domains.
-- Active data, backup data and Golden Core share one NOR die.
-- MCU, power and SPI are common cut sets.
+- Rev B2-J baseline: three logical journal replicas and persistent wear metadata shared one MB85RS64T package; they were not independent physical fault domains.
+- Rev B2-M implementation: journal and wear replicas are distributed across three FRAM dies on SPI3, SPI1 and I2C1 with 2-of-3 commit and split-brain fail-closed handling. MCU and 3.3 V remain common-cause domains; SPI1 is shared with NOR.
+- Active data, backup data and the repairable Golden Core cache share one NOR die. The authoritative Golden Core reference/anchor is in MCU internal flash; it survives a NOR-die fault but is not an independent recovery controller and does not survive MCU failure. The 80-byte flash anchor is not a standalone executable bootloader.
+- MCU, power and SPI are common cut sets. The MCU-flash Golden Core reference is independent of the external NOR die, but not of the MCU package.
 - UART may still support service diagnostics after an SPI failure, but not after MCU or 3.3-V loss.
 
 No FIT rates, failure probabilities, diagnostic coverage or independence factors are fabricated. This is an architecture dependency analysis, not an FMEDA or reliability prediction.

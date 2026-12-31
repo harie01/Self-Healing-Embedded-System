@@ -1,5 +1,16 @@
 #include "mb85rs64v.h"
 
+static hw_status_t spi_xfer(const mb85rs64v_t *dev, const uint8_t *tx,
+                             uint8_t *rx, size_t len) {
+    if (dev == NULL || dev->hw == NULL) return HW_ERR_INVALID;
+    if (dev->use_spi3) {
+        if (dev->hw->spi3_transfer == NULL) return HW_ERR_UNSUPPORTED;
+        return dev->hw->spi3_transfer(dev->hw->ctx, tx, rx, len);
+    }
+    if (dev->hw->spi_transfer == NULL) return HW_ERR_UNSUPPORTED;
+    return dev->hw->spi_transfer(dev->hw->ctx, tx, rx, len);
+}
+
 static void cs_low(const mb85rs64v_t *dev) {
     dev->hw->gpio_write(dev->hw->ctx, dev->cs_port, dev->cs_bit, false);
 }
@@ -8,13 +19,21 @@ static void cs_high(const mb85rs64v_t *dev) {
     dev->hw->gpio_write(dev->hw->ctx, dev->cs_port, dev->cs_bit, true);
 }
 
-hw_status_t mb85rs64v_init(mb85rs64v_t *dev, const aegis_hw_ops_t *hw, uint8_t cs_port, uint8_t cs_bit) {
-    if (!dev || !hw || !hw->spi_transfer || !hw->gpio_write) {
+hw_status_t mb85rs64v_init(mb85rs64v_t *dev, const aegis_hw_ops_t *hw,
+                              uint8_t cs_port, uint8_t cs_bit) {
+    return mb85rs64v_init_bus(dev, hw, cs_port, cs_bit, false);
+}
+
+hw_status_t mb85rs64v_init_bus(mb85rs64v_t *dev, const aegis_hw_ops_t *hw,
+                               uint8_t cs_port, uint8_t cs_bit, bool use_spi3) {
+    if (!dev || !hw || !hw->gpio_write ||
+        (use_spi3 ? (hw->spi3_transfer == NULL) : (hw->spi_transfer == NULL))) {
         return HW_ERR_INVALID;
     }
     dev->hw = hw;
     dev->cs_port = cs_port;
     dev->cs_bit = cs_bit;
+    dev->use_spi3 = use_spi3;
     cs_high(dev);
     uint8_t status = 0U;
     hw_status_t st = mb85rs64v_read_status(dev, &status);
@@ -33,7 +52,7 @@ hw_status_t mb85rs64v_read_id(mb85rs64v_t *dev, uint8_t out_id[4]) {
         return HW_ERR_INVALID;
     }
     cs_low(dev);
-    st = dev->hw->spi_transfer(dev->hw->ctx, tx, rx, sizeof(tx));
+    st = spi_xfer(dev, tx, rx, sizeof(tx));
     cs_high(dev);
     if (st != HW_OK) {
         return st;
@@ -50,7 +69,7 @@ hw_status_t mb85rs64v_read_status(mb85rs64v_t *dev, uint8_t *out_status) {
     uint8_t rx[2] = { 0U, 0U };
     if (dev == NULL || out_status == NULL) return HW_ERR_INVALID;
     cs_low(dev);
-    hw_status_t st = dev->hw->spi_transfer(dev->hw->ctx, tx, rx, sizeof(tx));
+    hw_status_t st = spi_xfer(dev, tx, rx, sizeof(tx));
     cs_high(dev);
     if (st == HW_OK) *out_status = rx[1];
     return st;
@@ -71,7 +90,7 @@ hw_status_t mb85rs64v_write_enable(mb85rs64v_t *dev) {
         return HW_ERR_INVALID;
     }
     cs_low(dev);
-    st = dev->hw->spi_transfer(dev->hw->ctx, &cmd, NULL, 1U);
+    st = spi_xfer(dev, &cmd, NULL, 1U);
     cs_high(dev);
     if (st != HW_OK) return st;
     uint8_t status = 0U;
@@ -94,9 +113,9 @@ hw_status_t mb85rs64v_read(mb85rs64v_t *dev, uint16_t addr, uint8_t *out_buf, si
     hdr[2] = (uint8_t)(addr & 0xFFU);
 
     cs_low(dev);
-    st = dev->hw->spi_transfer(dev->hw->ctx, hdr, NULL, sizeof(hdr));
+    st = spi_xfer(dev, hdr, NULL, sizeof(hdr));
     if (st == HW_OK) {
-        st = dev->hw->spi_transfer(dev->hw->ctx, NULL, out_buf, len);
+        st = spi_xfer(dev, NULL, out_buf, len);
     }
     cs_high(dev);
     return st;
@@ -120,14 +139,14 @@ hw_status_t mb85rs64v_write(mb85rs64v_t *dev, uint16_t addr, const uint8_t *data
     hdr[2] = (uint8_t)(addr & 0xFFU);
 
     cs_low(dev);
-    st = dev->hw->spi_transfer(dev->hw->ctx, hdr, NULL, sizeof(hdr));
+    st = spi_xfer(dev, hdr, NULL, sizeof(hdr));
     if (st == HW_OK) {
-        st = dev->hw->spi_transfer(dev->hw->ctx, data, NULL, len);
+        st = spi_xfer(dev, data, NULL, len);
     }
     cs_high(dev);
     uint8_t disable_cmd = MB85RS64V_CMD_WRDI;
     cs_low(dev);
-    hw_status_t disable_st = dev->hw->spi_transfer(dev->hw->ctx, &disable_cmd, NULL, 1U);
+    hw_status_t disable_st = spi_xfer(dev, &disable_cmd, NULL, 1U);
     cs_high(dev);
     return (st != HW_OK) ? st : disable_st;
 }

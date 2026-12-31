@@ -2,6 +2,7 @@
 #include "stm32l432_hal_if.h"
 #include "w25q16rv.h"
 #include "mb85rs64v.h"
+#include "mb85rc64ta.h"
 #include "aegismem_phys_hal.h"
 #include "aegismem_engine.h"
 #include "health_policy.h"
@@ -78,6 +79,10 @@ int main(void) {
     aegis_hw_ops_t hw;
     w25q16_t nor;
     mb85rs64v_t fram;
+#if defined(AEGIS_BOARD_B2M)
+    mb85rs64v_t fram_spi1;
+    mb85rc64ta_t fram_i2c;
+#endif
     aegis_phys_hal_t phal;
     aegis_storage_t storage;
     aegis_engine_t eng;
@@ -88,16 +93,38 @@ int main(void) {
 
     uint8_t nor_id[3] = { 0U, 0U, 0U };
     uint8_t fram_id[4] = { 0U, 0U, 0U, 0U };
+#if defined(AEGIS_BOARD_B2M)
+    uint8_t fram_spi1_id[4] = { 0U, 0U, 0U, 0U };
+#endif
     const aegis_mem_profile_t *nor_profile = NULL;
     const aegis_mem_profile_t *fram_profile = NULL;
+#if defined(AEGIS_BOARD_B2M)
+    const aegis_mem_profile_t *fram_spi1_profile = NULL;
+    const aegis_mem_profile_t *fram_i2c_profile = NULL;
+#endif
     const aegis_supervisor_profile_t *supervisor_profile = NULL;
     bool nor_profile_ok = false;
     bool fram_profile_ok = false;
+#if defined(AEGIS_BOARD_B2M)
+    bool fram_spi1_profile_ok = false;
+    bool fram_i2c_profile_ok = false;
+    bool fram0_ok = false;
+    bool fram1_ok = false;
+    bool fram2_ok = false;
+    uint8_t fram_domains_healthy = 0U;
+#endif
     bool supervisor_profile_ok = false;
     bool nor_ok;
     bool fram_ok;
     hw_status_t nor_init_rc;
     hw_status_t fram_init_rc;
+#if defined(AEGIS_BOARD_B2M)
+    hw_status_t fram_spi1_init_rc = HW_ERR_BUS;
+    hw_status_t fram_i2c_init_rc = HW_ERR_BUS;
+    hw_status_t fram_i2c_probe_rc = HW_ERR_BUS;
+    hw_status_t fram_i2c_self_test_rc = HW_ERR_BUS;
+    hw_status_t fram_spi1_id_rc = HW_ERR_BUS;
+#endif
     hw_status_t nor_id_rc = HW_ERR_BUS;
     hw_status_t fram_id_rc = HW_ERR_BUS;
     bool env_ok;
@@ -125,8 +152,17 @@ int main(void) {
     aegis_watchdog_enable_output(&wd);
 
     nor_init_rc = w25q16_init(&nor, &hw, BOARD_PIN_NOR_CS_PORT, BOARD_PIN_NOR_CS_BIT);
+#if defined(AEGIS_BOARD_B2M)
+    fram_init_rc = mb85rs64v_init_bus(&fram, &hw, BOARD_PIN_FRAM_CS_PORT,
+                                      BOARD_PIN_FRAM_CS_BIT, true);
+    fram_spi1_init_rc = mb85rs64v_init_bus(&fram_spi1, &hw, BOARD_PIN_FRAM1_CS_PORT,
+                                           BOARD_PIN_FRAM1_CS_BIT, false);
+    fram_i2c_init_rc = mb85rc64ta_init(&fram_i2c, &hw, MB85RC64TA_DEFAULT_ADDRESS);
+    aegis_phys_hal_init_3domain(&phal, &nor, &fram, &fram_spi1, &fram_i2c);
+#else
     fram_init_rc = mb85rs64v_init(&fram, &hw, BOARD_PIN_FRAM_CS_PORT, BOARD_PIN_FRAM_CS_BIT);
     aegis_phys_hal_init(&phal, &nor, &fram);
+#endif
     aegis_phys_hal_set_progress_callback(&phal, aegis_physical_progress_watchdog, &wd);
     aegis_phys_hal_bind_storage(&phal, &storage);
 
@@ -136,9 +172,24 @@ int main(void) {
     if (fram_init_rc == HW_OK) {
         fram_id_rc = mb85rs64v_read_id(&fram, fram_id);
     }
+#if defined(AEGIS_BOARD_B2M)
+    if (fram_spi1_init_rc == HW_OK) {
+        fram_spi1_id_rc = mb85rs64v_read_id(&fram_spi1, fram_spi1_id);
+    }
+    if (fram_i2c_init_rc == HW_OK) {
+        fram_i2c_probe_rc = mb85rc64ta_probe(&fram_i2c);
+        if (fram_i2c_probe_rc == HW_OK) {
+            fram_i2c_self_test_rc = mb85rc64ta_self_test(&fram_i2c);
+        }
+    }
+#endif
 
     if (nor_id_rc == HW_OK) nor_profile = aegis_find_nor_profile_by_id(nor_id);
     if (fram_id_rc == HW_OK) fram_profile = aegis_find_fram_profile_by_id(fram_id);
+#if defined(AEGIS_BOARD_B2M)
+    if (fram_spi1_id_rc == HW_OK) fram_spi1_profile = aegis_find_fram_profile_by_id(fram_spi1_id);
+    fram_i2c_profile = aegis_find_i2c_fram_profile("MB85RC64TA");
+#endif
     supervisor_profile = aegis_get_supervisor_profile(BOARD_SUPERVISOR_OPEN_DRAIN_RESET != 0U);
 
     nor_profile_ok = nor_profile != NULL && nor_profile->approved_for_default &&
@@ -147,10 +198,33 @@ int main(void) {
                      nor_profile->page_size_bytes == 256U &&
                      nor_profile->erase_sector_bytes == 4096U &&
                      BOARD_SPI1_SCK_HZ <= nor_profile->max_spi_hz;
+#if defined(AEGIS_BOARD_B2M)
+    fram0_ok = (fram_init_rc == HW_OK) && (fram_id_rc == HW_OK) &&
+               mb85rs64v_is_supported_id(fram_id) &&
+               fram_profile != NULL && fram_profile->approved_for_default &&
+               strcmp(fram_profile->mpn, "MB85RS64TPNF-G-AME2") == 0 &&
+               fram_profile->capacity_bytes == 8192U &&
+               BOARD_SPI3_SCK_HZ <= fram_profile->max_spi_hz;
+    fram_spi1_profile_ok = fram_spi1_profile != NULL && fram_spi1_profile->approved_for_default &&
+                           strcmp(fram_spi1_profile->mpn, "MB85RS64TPNF-G-AME2") == 0 &&
+                           fram_spi1_profile->capacity_bytes == 8192U &&
+                           BOARD_SPI1_SCK_HZ <= fram_spi1_profile->max_spi_hz;
+    fram1_ok = (fram_spi1_init_rc == HW_OK) && (fram_spi1_id_rc == HW_OK) &&
+               mb85rs64v_is_supported_id(fram_spi1_id) && fram_spi1_profile_ok;
+    fram_i2c_profile_ok = fram_i2c_profile != NULL && fram_i2c_profile->approved_for_default &&
+                          strcmp(fram_i2c_profile->mpn, "MB85RC64TA") == 0 &&
+                          fram_i2c_profile->capacity_bytes == 8192U &&
+                          BOARD_I2C1_SCL_HZ <= 1000000U;
+    fram2_ok = (fram_i2c_init_rc == HW_OK) && (fram_i2c_probe_rc == HW_OK) &&
+               (fram_i2c_self_test_rc == HW_OK) && fram_i2c_profile_ok;
+    fram_domains_healthy = aegis_phys_hal_three_domain_count(fram0_ok, fram1_ok, fram2_ok);
+    fram_profile_ok = aegis_phys_hal_three_domain_quorum_ready(fram0_ok, fram1_ok, fram2_ok);
+#else
     fram_profile_ok = fram_profile != NULL && fram_profile->approved_for_default &&
                       strcmp(fram_profile->mpn, "MB85RS64TPNF-G-AME2") == 0 &&
                       fram_profile->capacity_bytes == 8192U &&
                       BOARD_SPI1_SCK_HZ <= fram_profile->max_spi_hz;
+#endif
     supervisor_profile_ok = supervisor_profile != NULL &&
                             supervisor_profile->open_drain_reset &&
                             strcmp(supervisor_profile->mpn, "TPS3828-33DBVR") == 0 &&
@@ -160,8 +234,17 @@ int main(void) {
 
     nor_ok = (nor_init_rc == HW_OK) && (nor_id_rc == HW_OK) &&
              w25q16_is_approved_jedec_id(nor_id) && nor_profile_ok;
+#if defined(AEGIS_BOARD_B2M)
+    /* Operational image tolerates one failed FRAM domain; factory provisioning
+     * remains all-three-only because it creates the initial durable quorum. */
+    fram_ok = fram_profile_ok;
+#ifdef AEGIS_FACTORY_PROVISION
+    fram_ok = (fram_domains_healthy == 3U);
+#endif
+#else
     fram_ok = (fram_init_rc == HW_OK) && (fram_id_rc == HW_OK) &&
               mb85rs64v_is_supported_id(fram_id) && fram_profile_ok;
+#endif
     if (!nor_profile_ok || !fram_profile_ok || !supervisor_profile_ok) {
         boot_status = AEGIS_ERR_DEVICE_PROFILE;
     }
@@ -174,7 +257,28 @@ int main(void) {
                                         env_ok ? env.vdd_mv : 0U,
                                         stm32l432_get_reset_cause());
     if (nor_profile_ok) (void)uart_diag_print(&hw, "NOR BOM PROFILE: W25Q16RVCNJM (RV-M)\r\n");
+#if defined(AEGIS_BOARD_B2M)
+    if (fram_profile_ok) {
+        (void)uart_diag_print(&hw, "FRAM TOPOLOGY: R0 SPI3 + R1 SPI1 + R2 I2C1\r\n");
+        (void)uart_diag_print(&hw, "FRAM BOM: 2x MB85RS64TPNF-G-AME2 + 1x MB85RC64TA\r\n");
+        (void)uart_diag_print(&hw, "I2C1 PROFILE: MB85RC64TA address 0x50, 100 kHz initial\r\n");
+        (void)uart_diag_print(&hw, fram0_ok ? "R0 SPI3: READY\r\n" : "R0 SPI3: OFFLINE\r\n");
+        (void)uart_diag_print(&hw, fram1_ok ? "R1 SPI1: READY\r\n" : "R1 SPI1: OFFLINE\r\n");
+        (void)uart_diag_print(&hw, fram2_ok ? "R2 I2C1: READY\r\n" : "R2 I2C1: OFFLINE\r\n");
+        if (fram_domains_healthy == 2U) {
+            (void)uart_diag_print(&hw, "FRAM DEGRADED: 2/3 domains; journal and wear quorum required\r\n");
+        }
+#ifdef AEGIS_FACTORY_PROVISION
+        if (fram_domains_healthy != 3U) {
+            (void)uart_diag_print(&hw, "FACTORY PROVISION REQUIRES ALL 3 FRAM DOMAINS\r\n");
+        }
+#endif
+    } else {
+        (void)uart_diag_print(&hw, "FRAM QUORUM UNAVAILABLE: at least 2 of 3 domains required\r\n");
+    }
+#else
     if (fram_profile_ok) (void)uart_diag_print(&hw, "FRAM BOM PROFILE: MB85RS64TPNF-G-AME2\r\n");
+#endif
     if (supervisor_profile_ok) {
         (void)uart_diag_print(&hw, "SUPERVISOR BOM PROFILE: TPS3828-33DBVR\r\n");
         (void)uart_diag_print_hex32(&hw, "TPS3828 WDI MIN MS: ", supervisor_profile->wdi_timeout_min_ms);

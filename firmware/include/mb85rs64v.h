@@ -35,9 +35,12 @@ typedef struct {
     const aegis_hw_ops_t *hw;
     uint8_t cs_port;
     uint8_t cs_bit;
+    bool use_spi3;
 } mb85rs64v_t;
 
 hw_status_t mb85rs64v_init(mb85rs64v_t *dev, const aegis_hw_ops_t *hw, uint8_t cs_port, uint8_t cs_bit);
+hw_status_t mb85rs64v_init_bus(mb85rs64v_t *dev, const aegis_hw_ops_t *hw,
+                               uint8_t cs_port, uint8_t cs_bit, bool use_spi3);
 hw_status_t mb85rs64v_read_id(mb85rs64v_t *dev, uint8_t out_id[4]);
 hw_status_t mb85rs64v_read_status(mb85rs64v_t *dev, uint8_t *out_status);
 bool mb85rs64v_is_supported_id(const uint8_t id[4]);

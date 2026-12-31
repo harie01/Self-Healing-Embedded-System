@@ -1,0 +1,30 @@
+{
+  "board": "mezzanine",
+  "board_revision": "B2-M",
+  "board_source": "aegismem-b2m-redundancy-mezzanine.kicad_pcb",
+  "generated_utc": "2026-12-31T12:55:59.972091+00:00",
+  "kicad_cli_version": "10.0.6",
+  "source_sha256": {
+    "aegismem-b2m-redundancy-mezzanine.kicad_pcb": "31D061C1A0028F6D6A2DFB12472602155DA8E42A363C5DA744488581A268EB2C",
+    "aegismem-b2m-redundancy-mezzanine.kicad_pro": "C03B92132F73C8D406A22A6E3F008D0C6F09DA15281D7BE2631734722AAFEFB5",
+    "bom.csv": "BA9ADFEB1B5DFF1B1867AA38906FA4141829579418E5257E34862A9B7EA91B23",
+    "pin-map.csv": "CDAD35FA76344A486D262F41C03F2D3DC8B3ACDBB8276FC854A752FE1F2E46C9",
+    "README.md": "4947F84EE7B4477E79899767B1319D821B99DB415AF8CFC531F1C3853A281DA7",
+    "CONNECTIVITY.md": "C37A7F6A661D4FCAD08EF3C81F9EF2DD7C0EC608647852A51039BBCB662177EF",
+    "verify_mezzanine.py": "B4203CFB13B627CCF64F3CB9AC9EE622A9F709BBE100D6CC2C925958350D9655",
+    "verify_mezzanine_step.py": "A7126D490461AAC8D4A58D453ADA8031C3CB5B75752515E53185D4685A0A5ADB",
+    "verify_release_manifest.py": "69DAD1919B8202D8168994B1704482C06D2773F7921A1596157C076F300FC8DC",
+    "aegismem-b2m-redundancy-mezzanine.dsn": "225C3089BB8F3D3647DA9DD514F99BF4453C1A33FD726B2BB7C1AC4D700DCEF4",
+    "aegismem-b2m-redundancy-mezzanine.ses": "C3B1C31CD635786517C8F5131E2D01E9B683B8D981B88D2A55ACAF4633888F9F"
+  },
+  "release_file_count": 50,
+  "release_hash_manifest": "SHA256SUMS.csv",
+  "qualification_status": "CAD-verified engineering candidate; physical assembly and electrical validation not completed",
+  "drc_summary": {
+    "violations": 0,
+    "unconnected_pads": 0,
+    "schematic_parity_issues": null
+  },
+  "erc_summary": null,
+  "step_export": "no-optimize-step"
+}

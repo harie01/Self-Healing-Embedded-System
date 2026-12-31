@@ -104,12 +104,15 @@ def main() -> int:
 
     fw = FW_SOURCE.read_text(encoding="utf-8-sig")
     pins = BOARD_PINS.read_text(encoding="utf-8-sig")
-    nucleo_low_speed = "GPIO_OSPEEDR(GPIOB_BASE) &= ~((3UL << 6) | (3UL << 8) | (3UL << 10));"
-    rev_a_low_speed = "GPIO_OSPEEDR(GPIOA_BASE) &= ~((3UL << 10) | (3UL << 12) | (3UL << 14));"
-    if fw.count(nucleo_low_speed) != 1 or fw.count(rev_a_low_speed) != 1:
-        raise SystemExit("SPI1 must use low GPIO speed on PB3/PB4/PB5 for NUCLEO and PA5/PA6/PA7 for legacy Rev A")
-    if "BOARD_SPI1_SCK_HZ              2000000U" not in pins:
-        raise SystemExit("expected the validated 2 MHz SPI1 clock profile")
+    # The original NUCLEO baseline used PB3/PB4/PB5 for SPI1. B2-M
+    # deliberately separates buses: SPI1 is PA5/PA6/PA7, SPI3 is PB3/PB4/PB5,
+    # and both groups retain low GPIO slew. Rev-A also uses PA5/PA6/PA7.
+    pa_spi_low_speed = "GPIO_OSPEEDR(GPIOA_BASE) &= ~((3UL << 10) | (3UL << 12) | (3UL << 14));"
+    b2m_pb_spi3_low_speed = "GPIO_OSPEEDR(GPIOB_BASE) &= ~((3UL << 6) | (3UL << 8) | (3UL << 10) |\n                                  (3UL << 12) | (3UL << 14));"
+    if fw.count(pa_spi_low_speed) < 2 or b2m_pb_spi3_low_speed not in fw:
+        raise SystemExit("B2-M SPI1 PA5/PA6/PA7 and SPI3 PB3/PB4/PB5 must retain low GPIO speed")
+    if not re.search(r"#define BOARD_SPI1_SCK_HZ\s+2000000U", pins) or not re.search(r"#define BOARD_SPI3_SCK_HZ\s+2000000U", pins):
+        raise SystemExit("expected validated 2 MHz SPI1 and SPI3 clock profiles")
 
     result = {
         "status": "PASS",
@@ -117,7 +120,7 @@ def main() -> int:
         "revision": "B2-J",
         "component_checks": len(expected_components),
         "net_checks": len(expected_nodes),
-        "firmware_spi_speed": "LOW (OSPEEDR=00)",
+        "firmware_spi_speed": "LOW (OSPEEDR=00; B2-M SPI1+SPI3)",
         "spi_clock_hz": 2000000,
         "components": expected_components,
     }

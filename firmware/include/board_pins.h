@@ -25,15 +25,46 @@
 #define BOARD_PIN_RECOVERED_LED_PORT  BOARD_PORT_A
 #define BOARD_PIN_RECOVERED_LED_BIT   1U
 
-/* Shared SPI1 bus to U2 (W25Q16RV NOR) and U3 (MB85RS64T FRAM).
- * Rev B2-J NUCLEO-L432KC carrier routing uses the dedicated D13/D12/D11
- * SPI1 pins PB3/PB4/PB5. Legacy PA5/PA6/PA7 pads are no longer connected
- * to the SPI nets, so default SB16/SB18 states do not affect SPI. PB3/D13
- * is shared with LD3 through SB15; see hardware bring-up notes. */
+/* Carrier bus routing:
+ * B2-J: NOR + R0 FRAM share SPI1 on PB3/PB4/PB5.
+ * B2-M: R0 uses SPI3 on PB3/PB4/PB5; NOR + R1 share SPI1 on PA5/PA6/PA7;
+ *       R2 uses I2C1 on PB6/PB7. SB15, SB16 and SB18 must be OPEN.
+ * PB3 is shared with LD3 through SB15; opening SB15 removes that load.
+ * B2-M is three FRAM dies / three bus domains, not independent power or MCU. */
 #define BOARD_PIN_NOR_CS_NUM          10U  /* UFQFPN32 PA4, NUCLEO CN4-9 */
 #define BOARD_PIN_NOR_CS_PORT         BOARD_PORT_A
 #define BOARD_PIN_NOR_CS_BIT          4U
-#if defined(AEGIS_BOARD_NUCLEO_L432KC)
+#if defined(AEGIS_BOARD_B2M)
+#define BOARD_PIN_SPI_SCK_NUM         26U  /* PB3 / D13, SPI3 AF6 */
+#define BOARD_PIN_SPI_SCK_PORT        BOARD_PORT_B
+#define BOARD_PIN_SPI_SCK_BIT         3U
+#define BOARD_PIN_SPI_MISO_NUM        27U  /* PB4 / D12, SPI3 AF6 */
+#define BOARD_PIN_SPI_MISO_PORT       BOARD_PORT_B
+#define BOARD_PIN_SPI_MISO_BIT        4U
+#define BOARD_PIN_SPI_MOSI_NUM        28U  /* PB5 / D11, SPI3 AF6 */
+#define BOARD_PIN_SPI_MOSI_PORT       BOARD_PORT_B
+#define BOARD_PIN_SPI_MOSI_BIT        5U
+#define BOARD_PIN_SPI1_SCK_NUM        11U  /* PA5 / CN4-8 */
+#define BOARD_PIN_SPI1_MISO_NUM       12U  /* PA6 / CN4-7 */
+#define BOARD_PIN_SPI1_MOSI_NUM       13U  /* PA7 / CN4-6 */
+#define BOARD_PIN_SPI1_PORT           BOARD_PORT_A
+#define BOARD_PIN_SPI1_SCK_BIT        5U
+#define BOARD_PIN_SPI1_MISO_BIT       6U
+#define BOARD_PIN_SPI1_MOSI_BIT       7U
+#define BOARD_PIN_FRAM1_CS_PORT       BOARD_PORT_A
+#define BOARD_PIN_FRAM1_CS_BIT        8U  /* PA8, J7 pin 5 */
+#define BOARD_PIN_I2C_SCL_PORT        BOARD_PORT_B
+#define BOARD_PIN_I2C_SCL_BIT         6U  /* PB6, J7 pin 3 */
+#define BOARD_PIN_I2C_SDA_PORT        BOARD_PORT_B
+#define BOARD_PIN_I2C_SDA_BIT         7U  /* PB7, J7 pin 4 */
+#define BOARD_NUCLEO_SPI_SB16_MUST_BE_OPEN 1U
+#define BOARD_NUCLEO_SPI_SB18_MUST_BE_OPEN 1U
+#define BOARD_NUCLEO_SPI_SCK_LED_SB15_SHARED 1U
+#define BOARD_SPI3_BR_BITS            0U
+#define BOARD_SPI3_SCK_HZ             2000000U
+#define BOARD_I2C1_TIMINGR            0x00000E14UL
+#define BOARD_I2C1_SCL_HZ             100000U
+#elif defined(AEGIS_BOARD_NUCLEO_L432KC)
 #define BOARD_PIN_SPI_SCK_NUM         26U  /* UFQFPN32 PB3, D13 / CN4-15 */
 #define BOARD_PIN_SPI_SCK_PORT        BOARD_PORT_B
 #define BOARD_PIN_SPI_SCK_BIT         3U

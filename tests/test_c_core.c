@@ -117,20 +117,25 @@ static void test_hamming7264_double_bit_detection(void) {
 }
 
 static void test_ecrg_requires_convergent_evidence(void) {
-    aegis_ecrg_evidence_t e = { true, true, false, false, false, true, true, true };
-    ASSERT_TRUE(aegis_ecrg_evaluate(&e) == AEGIS_ECRG_AUTHORIZE,
+    aegis_ecrg_evidence_t e = {0};
+    e.stable_fault = true;
+    e.secded_uncorrectable = true;
+    e.backup_verified = true;
+    e.transport_healthy = true;
+    e.journal_quorum = true;
+    ASSERT_TRUE(aegis_ecrg_evaluate(&e) == AEGIS_ECRG_AUTHORIZE_RELOCATION,
                 "stable uncorrectable ECC plus verified backup and journal quorum authorizes recovery");
     e.secded_uncorrectable = false;
     e.task_crc_mismatch = true;
-    ASSERT_TRUE(aegis_ecrg_evaluate(&e) == AEGIS_ECRG_AUTHORIZE,
+    ASSERT_TRUE(aegis_ecrg_evaluate(&e) == AEGIS_ECRG_AUTHORIZE_RELOCATION,
                 "stable task CRC mismatch is an independent fault classifier");
     e.task_crc_mismatch = false;
     e.persistent_suspect = true;
-    ASSERT_TRUE(aegis_ecrg_evaluate(&e) == AEGIS_ECRG_AUTHORIZE,
+    ASSERT_TRUE(aegis_ecrg_evaluate(&e) == AEGIS_ECRG_AUTHORIZE_RELOCATION,
                 "repeated corrected events authorize only after persistent suspect threshold");
     e.persistent_suspect = false;
     e.persisted_quarantine = true;
-    ASSERT_TRUE(aegis_ecrg_evaluate(&e) == AEGIS_ECRG_AUTHORIZE,
+    ASSERT_TRUE(aegis_ecrg_evaluate(&e) == AEGIS_ECRG_AUTHORIZE_RELOCATION,
                 "previously committed quarantine can resume after reset");
     e.persisted_quarantine = false;
     e.transport_healthy = false;
@@ -145,12 +150,25 @@ static void test_ecrg_requires_convergent_evidence(void) {
     ASSERT_TRUE(aegis_ecrg_evaluate(&e) == AEGIS_ECRG_DEFER,
                 "unstable temporal evidence must defer destructive recovery");
     e.stable_fault = true;
+    e.secded_uncorrectable = false;
     ASSERT_TRUE(aegis_ecrg_evaluate(&e) == AEGIS_ECRG_REJECT,
                 "one correctable event cannot authorize block retirement");
+    e.backup_repair_requested = true;
+    e.backup_integrity_fault = true;
+    e.active_payload_verified = true;
+    ASSERT_TRUE(aegis_ecrg_evaluate(&e) == AEGIS_ECRG_AUTHORIZE_BACKUP_REPAIR,
+                "backup repair requires stable active source and journal quorum");
+    e.active_payload_verified = false;
+    ASSERT_TRUE(aegis_ecrg_evaluate(&e) == AEGIS_ECRG_REJECT,
+                "backup repair cannot source data from an unverified active block");
+    e.backup_repair_requested = false;
     e.persistent_suspect = true;
     e.backup_verified = false;
     ASSERT_TRUE(aegis_ecrg_evaluate(&e) == AEGIS_ECRG_REJECT,
-                "unverified backup must reject recovery");
+                "unverified backup and active source must reject recovery");
+    e.active_payload_verified = true;
+    ASSERT_TRUE(aegis_ecrg_evaluate(&e) == AEGIS_ECRG_AUTHORIZE_RELOCATION,
+                "corrected active payload can be a verified recovery source when backup is corrupt");
     ASSERT_TRUE(aegis_ecrg_evaluate(NULL) == AEGIS_ECRG_REJECT,
                 "null evidence must fail closed");
 }
@@ -178,6 +196,64 @@ static void test_tmr_journal_requires_two_replica_quorum(void) {
                 "one valid replica must not establish authority");
 }
 
+static void test_journal_split_brain_uses_two_device_majority_and_heals_on_commit(void) {
+    aegis_engine_t eng;
+    aegis_engine_t rebooted;
+    aegis_fault_map_t divergent;
+    aegis_fault_map_t loaded;
+    uint8_t wire[AEGIS_JOURNAL_WIRE_BYTES];
+    ASSERT_TRUE(aegis_engine_init(&eng, AEGIS_MODE_AEGISMEM, 100000U) == AEGIS_OK,
+                "initialize a three-replica journal");
+    divergent = eng.map;
+    divergent.seq_num += 1U;
+    divergent.sys_state = SYS_DEGRADED;
+    ASSERT_TRUE(aegis_journal_encode_wire(&divergent, wire) == AEGIS_OK,
+                "encode a valid but divergent generation");
+    for (uint8_t slot = 0U; slot < AEGIS_JOURNAL_SLOTS_PER_REPLICA; ++slot) {
+        ASSERT_TRUE(eng.storage.ops->journal_write(eng.storage.ctx, slot, wire, sizeof(wire)) == AEGIS_OK,
+                    "write divergent generation to both slots of replica zero");
+    }
+
+    ASSERT_TRUE(aegis_journal_validate_quorum_storage(&eng.storage) == AEGIS_OK,
+                "two matching physical replicas remain authoritative over one divergent replica");
+    ASSERT_TRUE(aegis_journal_load_storage(&eng.storage, &loaded, NULL) == AEGIS_OK &&
+                loaded.seq_num == eng.map.seq_num && loaded.sys_state == eng.map.sys_state,
+                "recovery selects the two-vote generation rather than the higher unquorate record");
+
+    eng.map.sys_state = SYS_DEGRADED;
+    ASSERT_TRUE(aegis_journal_commit(&eng.hal, &eng.map) == AEGIS_OK,
+                "commit repairs the divergent replica before publishing the next generation");
+    ASSERT_TRUE(aegis_engine_cold_boot(&rebooted, AEGIS_MODE_AEGISMEM, &eng.hal) == AEGIS_OK,
+                "reboot after split-brain repair");
+    ASSERT_TRUE(rebooted.map.sys_state == SYS_DEGRADED,
+                "the post-repair quorum converges on the committed map");
+}
+
+static void test_journal_split_brain_without_majority_fails_closed(void) {
+    aegis_engine_t eng;
+    uint8_t wire[AEGIS_JOURNAL_WIRE_BYTES];
+    ASSERT_TRUE(aegis_engine_init(&eng, AEGIS_MODE_AEGISMEM, 100000U) == AEGIS_OK,
+                "initialize three journal replicas");
+    for (uint8_t replica = 0U; replica < AEGIS_TMR_COPIES; ++replica) {
+        aegis_fault_map_t divergent = eng.map;
+        divergent.seq_num += (uint32_t)replica + 1U;
+        divergent.sys_state = (replica == 0U) ? SYS_NORMAL :
+                             (replica == 1U) ? SYS_DEGRADED : SYS_FAIL_CLOSED;
+        ASSERT_TRUE(aegis_journal_encode_wire(&divergent, wire) == AEGIS_OK,
+                    "encode independently valid conflicting generations");
+        for (uint8_t slot = 0U; slot < AEGIS_JOURNAL_SLOTS_PER_REPLICA; ++slot) {
+            uint8_t physical_slot = (uint8_t)(replica * AEGIS_JOURNAL_SLOTS_PER_REPLICA + slot);
+            ASSERT_TRUE(eng.storage.ops->journal_write(eng.storage.ctx, physical_slot,
+                                                       wire, sizeof(wire)) == AEGIS_OK,
+                        "write conflicting generation to one complete replica");
+        }
+    }
+    ASSERT_TRUE(aegis_journal_validate_quorum_storage(&eng.storage) == AEGIS_ERR_JOURNAL_CORRUPT,
+                "three different valid generations must not produce a majority");
+    ASSERT_TRUE(aegis_journal_commit(&eng.hal, &eng.map) == AEGIS_ERR_JOURNAL_CORRUPT,
+                "split-brain without a two-device majority must fail closed");
+}
+
 static void test_journal_progress_with_one_permanently_failed_fram_slot(void) {
     aegis_engine_t eng;
     aegis_engine_t rebooted;
@@ -200,6 +276,153 @@ static void test_journal_progress_with_one_permanently_failed_fram_slot(void) {
                 "reboot must select the two matching healthy replicas");
     ASSERT_TRUE(rebooted.map.sys_state == SYS_DEGRADED && rebooted.map.fail_count[15] == 1U,
                 "latest quorum state must survive the failed slot");
+}
+
+static void test_ecrg_missing_journal_quorum_prevents_destructive_recovery(void) {
+    aegis_engine_t eng;
+    aegis_telemetry_pkt_t pkt;
+    ASSERT_TRUE(aegis_engine_init(&eng, AEGIS_MODE_AEGISMEM, 100000U) == AEGIS_OK,
+                "initialize ECRG no-quorum scenario");
+    uint8_t active = eng.map.tasks[0].active_block;
+    ASSERT_TRUE(aegis_hal_inject_stuck_at(&eng.hal, active, 0U, 0xFFULL, 0ULL) == AEGIS_OK,
+                "inject stable active NOR fault");
+    /* Remove two complete logical replicas. The remaining single replica cannot authorize a commit. */
+    ASSERT_TRUE(aegis_hal_inject_fram_corrupt(&eng.hal, 0U, 8U, 0xA5U) == AEGIS_OK,
+                "corrupt replica zero slot zero");
+    ASSERT_TRUE(aegis_hal_inject_fram_corrupt(&eng.hal, 1U, 8U, 0x5AU) == AEGIS_OK,
+                "corrupt replica zero slot one");
+    ASSERT_TRUE(aegis_hal_inject_fram_corrupt(&eng.hal, 2U, 8U, 0xA5U) == AEGIS_OK,
+                "corrupt replica one slot zero");
+    ASSERT_TRUE(aegis_hal_inject_fram_corrupt(&eng.hal, 3U, 8U, 0x5AU) == AEGIS_OK,
+                "corrupt replica one slot one");
+    ASSERT_TRUE(aegis_engine_tick(&eng, &pkt) == AEGIS_ERR_RECOVERY_PENDING,
+                "ECRG must defer when only one logical journal replica remains");
+    ASSERT_TRUE(eng.map.tasks[0].active_block == active,
+                "no-quorum gate must preserve active mapping");
+    ASSERT_TRUE(eng.map.block_state[active] == BLOCK_HEALTHY,
+                "no-quorum gate must not quarantine the active block");
+    ASSERT_TRUE(eng.hal.blocks[active].erase_count == 0U,
+                "no-quorum gate must not issue an erase");
+    ASSERT_TRUE(eng.metrics.relocations_succeeded == 0U,
+                "no-quorum gate must not publish a relocation");
+    const aegis_fault_event_t *gate_event = aegis_engine_fault_event_get(&eng, 0U);
+    ASSERT_TRUE(gate_event != NULL && gate_event->fault_type == AEGIS_EVENT_ECRG_DEFERRED,
+                "no-quorum decision must be retained in the fault ledger");
+    ASSERT_TRUE((gate_event->gate_evidence_mask & AEGIS_ECRG_TRACE_STABLE) != 0U &&
+                (gate_event->gate_evidence_mask & AEGIS_ECRG_TRACE_TRANSPORT_HEALTHY) != 0U &&
+                (gate_event->gate_evidence_mask & AEGIS_ECRG_TRACE_JOURNAL_QUORUM) == 0U,
+                "ECRG trace must preserve stable-fault, transport and missing-quorum predicates");
+}
+
+static void test_three_physical_fram_domains_tolerate_one_die_failure(void) {
+    for (uint8_t failed_device = 0U; failed_device < AEGIS_TMR_COPIES; ++failed_device) {
+        aegis_engine_t eng;
+        aegis_telemetry_pkt_t pkt;
+        ASSERT_TRUE(aegis_engine_init(&eng, AEGIS_MODE_AEGISMEM, 100000U) == AEGIS_OK,
+                    "initialize three-domain journal topology");
+        ASSERT_TRUE(aegis_hal_configure_three_fram_domains(&eng.hal) == AEGIS_OK,
+                    "configure one journal replica per physical FRAM domain");
+        ASSERT_TRUE(aegis_hal_inject_fram_device_failure(&eng.hal, failed_device, true) == AEGIS_OK,
+                    "fail one physical FRAM package");
+        ASSERT_TRUE(aegis_journal_validate_quorum_storage(&eng.storage) == AEGIS_OK,
+                    "two surviving physical FRAM domains must retain journal quorum");
+        uint8_t old_active = eng.map.tasks[0].active_block;
+        ASSERT_TRUE(aegis_hal_inject_stuck_at(&eng.hal, old_active, 0U, 0xFFULL, 0ULL) == AEGIS_OK,
+                    "inject active NOR block fault");
+        ASSERT_TRUE(aegis_engine_tick(&eng, &pkt) == AEGIS_ERR_RECOVERY_PENDING,
+                    "ECRG and journal commit must recover with one FRAM die unavailable");
+        ASSERT_TRUE(eng.map.tasks[0].active_block != old_active &&
+                    eng.metrics.relocations_succeeded == 1U,
+                    "single FRAM die failure must not prevent verified relocation");
+        ASSERT_TRUE(aegis_journal_validate_quorum_storage(&eng.storage) == AEGIS_OK,
+                    "post-recovery journal remains readable from the two surviving domains");
+    }
+}
+
+static void test_three_physical_fram_domains_defer_with_two_dies_failed(void) {
+    static const uint8_t failed_pairs[3][2] = {{0U, 1U}, {0U, 2U}, {1U, 2U}};
+    for (uint8_t pair = 0U; pair < 3U; ++pair) {
+        aegis_engine_t eng;
+        aegis_telemetry_pkt_t pkt;
+        ASSERT_TRUE(aegis_engine_init(&eng, AEGIS_MODE_AEGISMEM, 100000U) == AEGIS_OK,
+                    "initialize two-domain-loss scenario");
+        ASSERT_TRUE(aegis_hal_configure_three_fram_domains(&eng.hal) == AEGIS_OK,
+                    "configure three physical journal domains");
+        ASSERT_TRUE(aegis_hal_inject_fram_device_failure(&eng.hal, failed_pairs[pair][0], true) == AEGIS_OK &&
+                    aegis_hal_inject_fram_device_failure(&eng.hal, failed_pairs[pair][1], true) == AEGIS_OK,
+                    "fail two independent FRAM packages");
+        uint8_t active = eng.map.tasks[0].active_block;
+        ASSERT_TRUE(aegis_hal_inject_stuck_at(&eng.hal, active, 0U, 0xFFULL, 0ULL) == AEGIS_OK,
+                    "inject active NOR fault");
+        ASSERT_TRUE(aegis_engine_tick(&eng, &pkt) == AEGIS_ERR_RECOVERY_PENDING,
+                    "ECRG must defer when fewer than two physical journal domains survive");
+        ASSERT_TRUE(eng.map.tasks[0].active_block == active &&
+                    eng.map.block_state[active] == BLOCK_HEALTHY &&
+                    eng.hal.blocks[active].erase_count == 0U &&
+                    eng.metrics.relocations_succeeded == 0U,
+                    "two-domain loss must not quarantine, erase or remap the active block");
+    }
+}
+
+static void test_three_domain_spi3_and_i2c1_bus_faults_preserve_recovery(void) {
+    static const aegis_sim_bus_t buses[2] = { AEGIS_SIM_BUS_SPI3, AEGIS_SIM_BUS_I2C1 };
+    for (uint8_t i = 0U; i < 2U; ++i) {
+        aegis_engine_t eng;
+        aegis_telemetry_pkt_t pkt;
+        ASSERT_TRUE(aegis_engine_init(&eng, AEGIS_MODE_AEGISMEM, 100000U) == AEGIS_OK,
+                    "initialize independent-bus fault scenario");
+        ASSERT_TRUE(aegis_hal_configure_three_fram_domains(&eng.hal) == AEGIS_OK,
+                    "configure three physical FRAM domains");
+        ASSERT_TRUE(aegis_hal_inject_fram_bus_failure(&eng.hal, buses[i], true) == AEGIS_OK,
+                    "fail one non-NOR journal bus");
+        ASSERT_TRUE(aegis_journal_validate_quorum_storage(&eng.storage) == AEGIS_OK,
+                    "the two remaining buses must retain journal quorum");
+        uint8_t old_active = eng.map.tasks[0].active_block;
+        ASSERT_TRUE(aegis_hal_inject_stuck_at(&eng.hal, old_active, 0U, 0xFFULL, 0ULL) == AEGIS_OK,
+                    "inject active NOR fault");
+        ASSERT_TRUE(aegis_engine_tick(&eng, &pkt) == AEGIS_ERR_RECOVERY_PENDING,
+                    "recovery must complete with either SPI3 or I2C1 unavailable");
+        ASSERT_TRUE(eng.map.tasks[0].active_block != old_active &&
+                    eng.metrics.relocations_succeeded == 1U,
+                    "remaining physical journal domains must authorize relocation");
+    }
+}
+
+static void test_three_domain_common_power_failure_blocks_all_recovery_io(void) {
+    aegis_engine_t eng;
+    aegis_telemetry_pkt_t pkt;
+    ASSERT_TRUE(aegis_engine_init(&eng, AEGIS_MODE_AEGISMEM, 100000U) == AEGIS_OK,
+                "initialize common-power failure scenario");
+    ASSERT_TRUE(aegis_hal_configure_three_fram_domains(&eng.hal) == AEGIS_OK,
+                "configure three physical journal domains");
+    ASSERT_TRUE(aegis_hal_inject_common_power_failure(&eng.hal, true) == AEGIS_OK,
+                "remove common memory/MCU supply domain");
+    uint8_t active = eng.map.tasks[0].active_block;
+    ASSERT_TRUE(aegis_engine_tick(&eng, &pkt) == AEGIS_ERR_BUS_ERROR,
+                "common supply loss must stop all memory operations");
+    ASSERT_TRUE(eng.map.tasks[0].active_block == active &&
+                eng.hal.blocks[active].erase_count == 0U &&
+                eng.metrics.relocations_succeeded == 0U,
+                "common supply loss must not mutate mappings or erase NOR");
+}
+
+static void test_three_domain_spi1_fault_preserves_journal_but_blocks_nor_recovery(void) {
+    aegis_engine_t eng;
+    aegis_telemetry_pkt_t pkt;
+    ASSERT_TRUE(aegis_engine_init(&eng, AEGIS_MODE_AEGISMEM, 100000U) == AEGIS_OK,
+                "initialize shared SPI1 failure scenario");
+    ASSERT_TRUE(aegis_hal_configure_three_fram_domains(&eng.hal) == AEGIS_OK,
+                "configure SPI3/SPI1/I2C1 journal topology");
+    ASSERT_TRUE(aegis_hal_inject_fram_bus_failure(&eng.hal, AEGIS_SIM_BUS_SPI1, true) == AEGIS_OK,
+                "fail SPI1, shared by NOR and one FRAM domain");
+    ASSERT_TRUE(aegis_journal_validate_quorum_storage(&eng.storage) == AEGIS_OK,
+                "SPI3 and I2C1 replicas must retain a 2-of-3 journal quorum");
+    uint8_t active = eng.map.tasks[0].active_block;
+    ASSERT_TRUE(aegis_engine_tick(&eng, &pkt) == AEGIS_ERR_BUS_ERROR,
+                "NOR data path failure must abort recovery without treating it as media corruption");
+    ASSERT_TRUE(eng.map.tasks[0].active_block == active &&
+                eng.hal.blocks[active].erase_count == 0U,
+                "shared SPI1 failure must not cause destructive NOR recovery");
 }
 
 static void test_journal_power_cut_preserves_old_quorum(void) {
@@ -1428,6 +1651,25 @@ static void test_temporal_read_corroboration_prevents_false_quarantine(void) {
                 "valid media remains mapped after a one-shot read-path anomaly");
 }
 
+static void test_temporal_corroboration_defers_one_shot_correctable_sample(void) {
+    aegis_engine_t eng;
+    aegis_telemetry_pkt_t pkt;
+    ASSERT_TRUE(aegis_engine_init(&eng, AEGIS_MODE_AEGISMEM, 100000U) == AEGIS_OK,
+                "initialize corrected-sample corroboration test");
+    uint8_t active = eng.map.tasks[0].active_block;
+    ASSERT_TRUE(aegis_hal_inject_read_corruption(&eng.hal, active, 0U, 1ULL, 0U, 1U) == AEGIS_OK,
+                "inject a one-shot single-bit read-path anomaly");
+    ASSERT_TRUE(aegis_engine_tick(&eng, &pkt) == AEGIS_ERR_RECOVERY_PENDING,
+                "single corrected sample must be corroborated before counting");
+    ASSERT_TRUE(eng.map.tasks[0].active_block == active &&
+                eng.map.block_state[active] == BLOCK_HEALTHY,
+                "one-shot corrected sample must not alter active mapping or quarantine");
+    ASSERT_TRUE(eng.map.fail_count[active] == 0U && eng.metrics.relocations_succeeded == 0U,
+                "unstable corrected sample must not increment persistent fault history");
+    ASSERT_TRUE(aegis_engine_tick(&eng, &pkt) == AEGIS_OK,
+                "clean subsequent health cycle must resume without a false fault");
+}
+
 static void test_temporal_corroboration_defers_when_backup_sample_is_unstable(void) {
     aegis_engine_t eng;
     aegis_telemetry_pkt_t pkt;
@@ -1687,7 +1929,21 @@ static void test_fault_ledger_records_correlated_recovery(void) {
     ASSERT_TRUE((event->evidence & AEGIS_EVIDENCE_BACKUP_VERIFIED) != 0U, "backup evidence retained");
     ASSERT_TRUE(event->outcome == AEGIS_FAULT_OUTCOME_RECOVERED, "successful relocation closes event");
     ASSERT_TRUE((event->evidence & AEGIS_EVIDENCE_REPLACEMENT_READBACK) != 0U, "readback evidence retained");
-    ASSERT_TRUE(aegis_engine_fault_event_get(&eng, 3U) == NULL, "out-of-range history returns NULL");
+    bool found_authorization = false;
+    for (uint8_t i = 0U; i < AEGIS_FAULT_LEDGER_CAPACITY; ++i) {
+        const aegis_fault_event_t *trace = aegis_engine_fault_event_get(&eng, i);
+        if (trace == NULL) break;
+        if (trace->fault_type == AEGIS_EVENT_ECRG_RELOCATION_AUTHORIZED) {
+            found_authorization = true;
+            ASSERT_TRUE((trace->gate_evidence_mask & AEGIS_ECRG_TRACE_PERSISTENT_SUSPECT) != 0U &&
+                        (trace->gate_evidence_mask & AEGIS_ECRG_TRACE_BACKUP_VERIFIED) != 0U &&
+                        (trace->gate_evidence_mask & AEGIS_ECRG_TRACE_JOURNAL_QUORUM) != 0U,
+                        "authorization trace must preserve the convergent evidence set");
+        }
+    }
+    ASSERT_TRUE(found_authorization, "ECRG relocation authorization must be auditable");
+    ASSERT_TRUE(aegis_engine_fault_event_get(&eng, AEGIS_FAULT_LEDGER_CAPACITY) == NULL,
+                "out-of-range history returns NULL");
 }
 
 int main(void) {
@@ -1697,7 +1953,15 @@ int main(void) {
     RUN_TEST(test_hamming7264_all_single_bit_flips);
     RUN_TEST(test_hamming7264_double_bit_detection);
     RUN_TEST(test_ecrg_requires_convergent_evidence);
+    RUN_TEST(test_ecrg_missing_journal_quorum_prevents_destructive_recovery);
+    RUN_TEST(test_three_physical_fram_domains_tolerate_one_die_failure);
+    RUN_TEST(test_three_physical_fram_domains_defer_with_two_dies_failed);
+    RUN_TEST(test_three_domain_spi3_and_i2c1_bus_faults_preserve_recovery);
+    RUN_TEST(test_three_domain_common_power_failure_blocks_all_recovery_io);
+    RUN_TEST(test_three_domain_spi1_fault_preserves_journal_but_blocks_nor_recovery);
     RUN_TEST(test_tmr_journal_requires_two_replica_quorum);
+    RUN_TEST(test_journal_split_brain_uses_two_device_majority_and_heals_on_commit);
+    RUN_TEST(test_journal_split_brain_without_majority_fails_closed);
     RUN_TEST(test_journal_power_cut_preserves_old_quorum);
     RUN_TEST(test_journal_progress_with_one_permanently_failed_fram_slot);
     RUN_TEST(test_journal_sequence_not_reused_after_repeated_torn_commits);
@@ -1739,6 +2003,7 @@ int main(void) {
     RUN_TEST(test_active_fallback_and_journal_crc_trust);
     RUN_TEST(test_transport_read_errors_retry_without_quarantining_media);
     RUN_TEST(test_temporal_read_corroboration_prevents_false_quarantine);
+    RUN_TEST(test_temporal_corroboration_defers_one_shot_correctable_sample);
     RUN_TEST(test_temporal_corroboration_defers_when_backup_sample_is_unstable);
     RUN_TEST(test_background_scrub_defers_on_unstable_backup_sample);
     RUN_TEST(test_transport_error_on_spare_does_not_retire_candidate);

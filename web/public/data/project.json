@@ -8,32 +8,40 @@
     "branch": "challenge",
     "branch_api": "https://api.github.com/repos/harie01/Self-Healing-Embedded-System/branches/challenge",
     "raw_base": "https://raw.githubusercontent.com/harie01/Self-Healing-Embedded-System/challenge",
-    "description": "Embedded persistent-memory integrity, fault containment and recovery prototype.",
+    "description": "Three-device FRAM quorum, deterministic recovery firmware and read-only AI fault triage.",
     "status": "engineering-prototype",
     "physical_validation": "not-performed",
     "claims_policy": "Separate host simulation, virtual SPI tests, ARM cross-build, CAD checks and physical measurements. Never infer physical validation from software or CAD evidence."
   },
   "hardware": {
-    "revision": "Rev B2-J",
-    "board": "AegisMem carrier",
+    "revision": "Rev B2-M",
+    "board": "AegisMem B2-M NUCLEO carrier plus three-FRAM redundancy mezzanine",
     "dimensions_mm": {
-      "width": 62.1,
-      "height": 48.1
+      "width": 70.0,
+      "height": 48.0
     },
     "copper_layers": 2,
-    "footprint_count": 31,
+    "footprint_count": 34,
     "cad": {
-      "pcb": "hardware/kicad/aegismem-nucleo-carrier-rev-b2j/aegismem-nucleo-carrier.kicad_pcb",
-      "schematic": "hardware/kicad/aegismem-nucleo-carrier-rev-b2j/aegismem-nucleo-carrier.kicad_sch",
-      "project": "hardware/kicad/aegismem-nucleo-carrier-rev-b2j/aegismem-nucleo-carrier.kicad_pro",
-      "step": "hardware/kicad/aegismem-nucleo-carrier-rev-b2j/release/assembly.step",
-      "board_layers_pdf": "hardware/kicad/aegismem-nucleo-carrier-rev-b2j/release/board-layers.pdf",
-      "schematic_pdf": "hardware/kicad/aegismem-nucleo-carrier-rev-b2j/release/schematic.pdf",
-      "gerbers": "hardware/kicad/aegismem-nucleo-carrier-rev-b2j/release/gerbers/",
-      "drill": "hardware/kicad/aegismem-nucleo-carrier-rev-b2j/release/drill/",
-      "bom": "hardware/kicad/aegismem-nucleo-carrier-rev-b2j/bom.csv",
-      "release_manifest": "hardware/kicad/aegismem-nucleo-carrier-rev-b2j/release/manifest.md",
-      "fabrication_hold_notice": "hardware/kicad/aegismem-nucleo-carrier-rev-b2j/release/DO_NOT_FABRICATE_WITHOUT_SIGNOFF.txt"
+      "pcb": "hardware/kicad/aegismem-nucleo-carrier-rev-b2m/aegismem-nucleo-carrier.kicad_pcb",
+      "schematic": "hardware/kicad/aegismem-nucleo-carrier-rev-b2m/aegismem-nucleo-carrier.kicad_sch",
+      "project": "hardware/kicad/aegismem-nucleo-carrier-rev-b2m/aegismem-nucleo-carrier.kicad_pro",
+      "step": "hardware/kicad/aegismem-nucleo-carrier-rev-b2m/release/aegismem-nucleo-carrier-rev-b2m.step",
+      "schematic_pdf": "hardware/kicad/aegismem-nucleo-carrier-rev-b2m/release/schematic.pdf",
+      "gerbers": "hardware/kicad/aegismem-nucleo-carrier-rev-b2m/release/gerbers/",
+      "drill": "hardware/kicad/aegismem-nucleo-carrier-rev-b2m/release/drill/",
+      "bom": "hardware/kicad/aegismem-nucleo-carrier-rev-b2m/release/bom.csv",
+      "release_manifest": "hardware/kicad/aegismem-nucleo-carrier-rev-b2m/release/README.md",
+      "fabrication_hold_notice": "hardware/kicad/aegismem-nucleo-carrier-rev-b2m/README.md",
+      "board_front_copper_svg": "hardware/kicad/aegismem-nucleo-carrier-rev-b2m/release/renders/aegismem-nucleo-carrier-F_Cu.svg",
+      "board_back_copper_svg": "hardware/kicad/aegismem-nucleo-carrier-rev-b2m/release/renders/aegismem-nucleo-carrier-B_Cu.svg",
+      "board_front_silkscreen_svg": "hardware/kicad/aegismem-nucleo-carrier-rev-b2m/release/renders/aegismem-nucleo-carrier-F_Silkscreen.svg",
+      "mezzanine_pcb": "hardware/kicad/aegismem-b2m-redundancy-mezzanine/aegismem-b2m-redundancy-mezzanine.kicad_pcb",
+      "mezzanine_project": "hardware/kicad/aegismem-b2m-redundancy-mezzanine/aegismem-b2m-redundancy-mezzanine.kicad_pro",
+      "mezzanine_step": "hardware/kicad/aegismem-b2m-redundancy-mezzanine/release/aegismem-b2m-redundancy-mezzanine.step",
+      "mezzanine_front_copper_svg": "hardware/kicad/aegismem-b2m-redundancy-mezzanine/release/renders/aegismem-b2m-redundancy-mezzanine-F_Cu.svg",
+      "mezzanine_bom": "hardware/kicad/aegismem-b2m-redundancy-mezzanine/release/bom.csv",
+      "mezzanine_release_manifest": "hardware/kicad/aegismem-b2m-redundancy-mezzanine/release/README.md"
     },
     "verification": {
       "erc_errors": 0,
@@ -43,13 +51,13 @@
       "footprint_errors": 0,
       "nucleo_connector_assignments_passed": 16,
       "nucleo_connector_assignments_total": 16,
-      "note": "Reported CAD checks only; not physical fit, electrical or manufacturing qualification."
+      "note": "B2-M carrier and mezzanine CAD checks and SHA-256 release manifests pass; not physical fit, electrical or manufacturing qualification."
     },
     "physical_status": "not-assembled-not-electrically-validated"
   },
   "firmware": {
     "mcu": "STM32L432KC",
-    "board_profile": "AEGIS_BOARD_NUCLEO_L432KC",
+    "board_profile": "AEGIS_BOARD_NUCLEO_L432KC + AEGIS_BOARD_B2M",
     "uart": {
       "peripheral": "USART2",
       "tx": "PA2",
@@ -58,19 +66,24 @@
     },
     "pins": {
       "nor_cs": "PA4",
-      "spi_sck": "PA5",
-      "spi_miso": "PA6",
-      "spi_mosi": "PA7",
-      "fram_cs": "PB0",
+      "nor_spi1": "PA5/PA6/PA7",
+      "fram_r0_spi3": "PB3/PB4/PB5; CS PB0",
+      "fram_r1_spi1": "PA5/PA6/PA7; CS PA8",
+      "fram_r2_i2c1": "PB6/PB7; address 0x50",
       "watchdog_input": "PB1",
       "fault_led": "PA0",
-      "recovery_led": "PA1"
+      "recovery_led": "PA1",
+      "nucleo_bridges": "SB15, SB16 and SB18 OPEN"
     },
     "build_workflow": ".github/workflows/challenge-model.yml"
   },
   "storage": {
-    "nor": "W25Q16RVCNJM",
-    "fram": "MB85RS64T",
+    "nor": "W25Q16RVCNJM on SPI1",
+    "fram_devices": "R0 MB85RS64T on SPI3; R1 MB85RS64T on SPI1; R2 MB85RC64TA on I2C1",
+    "journal_layout": "Six 192-byte journal slots; two alternating slots per physical FRAM device",
+    "journal_commit": "Cross-device two-of-three commit; each device write is read-back verified",
+    "split_brain": "A matching two-of-three map/generation is authoritative; divergent minority replica is healed before a new commit; no majority fails closed",
+    "common_cause": "Single STM32L432KC and shared 3.3 V rail; SPI1 is shared by NOR payload storage and FRAM R1",
     "supervisor": "TPS3828-33"
   },
   "evidence": {
@@ -87,12 +100,12 @@
       "results/plots/memory_and_telemetry_overhead.png"
     ],
     "power_budget": {
-      "path": "hardware/power_budget_rev_b2j.json",
-      "status": "incomplete",
+      "path": "hardware/power_measurement_template.json",
+      "status": "incomplete; B2-M complete-node current and transient measurements pending",
       "pass_claim_permitted": false
     },
-    "failure_domains": "tools/engineering/failure_domains.py",
-    "audit": "docs/audit/live-readiness-2026-12-29.md"
+    "failure_domains": "results/data/b2m-failure-domains.json",
+    "audit": "docs/research/three-domain-journal-hardware-feasibility.md"
   },
   "simulation": {
     "current_browser_wasm_status": "feasibility-harness-only",
@@ -104,7 +117,7 @@
   "links": {
     "source": "https://github.com/harie01/Self-Healing-Embedded-System/tree/challenge",
     "actions": "https://github.com/harie01/Self-Healing-Embedded-System/actions",
-    "hardware": "https://github.com/harie01/Self-Healing-Embedded-System/tree/challenge/hardware/kicad/aegismem-nucleo-carrier-rev-b2j",
+    "hardware": "https://github.com/harie01/Self-Healing-Embedded-System/tree/challenge/hardware/kicad/aegismem-nucleo-carrier-rev-b2m",
     "results": "https://github.com/harie01/Self-Healing-Embedded-System/tree/challenge/results",
     "docs": "https://github.com/harie01/Self-Healing-Embedded-System/tree/challenge/docs"
   }

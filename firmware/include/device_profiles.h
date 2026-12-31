@@ -12,7 +12,8 @@
 
 typedef enum {
     MEM_KIND_SPI_NOR = 1,
-    MEM_KIND_SPI_FRAM = 2
+    MEM_KIND_SPI_FRAM = 2,
+    MEM_KIND_I2C_FRAM = 3
 } aegis_mem_kind_t;
 
 typedef struct {
@@ -54,6 +55,7 @@ typedef struct {
 
 const aegis_mem_profile_t *aegis_find_nor_profile_by_id(const uint8_t jedec_id[3]);
 const aegis_mem_profile_t *aegis_find_fram_profile_by_id(const uint8_t rdid[4]);
+const aegis_mem_profile_t *aegis_find_i2c_fram_profile(const char *mpn);
 size_t aegis_get_mem_profile_count(void);
 const aegis_mem_profile_t *aegis_get_mem_profile(size_t idx);
 const aegis_supervisor_profile_t *aegis_get_supervisor_profile(bool open_drain);
