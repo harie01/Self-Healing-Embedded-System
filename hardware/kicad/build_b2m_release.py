@@ -31,11 +31,22 @@ BOARDS={
    "aegismem-b2m-redundancy-mezzanine.ses"],
  },
 }
+
+TEXT_SUFFIXES = {".c", ".h", ".py", ".md", ".csv", ".json", ".txt", ".rpt",
+    ".drl", ".gbr", ".gbl", ".gbs", ".gbp", ".gbo", ".gm1",
+    ".gtl", ".gts", ".gtp", ".gbrjob", ".svg", ".kicad_pcb",
+    ".kicad_sch", ".kicad_pro", ".kicad_sym", ".dsn", ".ses",
+    ".xml", ".net"}
+
+def canonical_hash_bytes(path: Path, data: bytes) -> bytes:
+    """Return platform-independent bytes for release sizes and SHA-256."""
+    if path.suffix.lower() not in TEXT_SUFFIXES:
+        return data
+    return data.replace(b"\\r\\n", b"\\n").replace(b"\\r", b"\\n").replace(b"\\n", b"\\r\\n")
+
+
 def digest(p:Path)->str:
- h=hashlib.sha256()
- with p.open("rb") as f:
-  for chunk in iter(lambda:f.read(1024*1024),b""): h.update(chunk)
- return h.hexdigest().upper()
+ return hashlib.sha256(canonical_hash_bytes(p,p.read_bytes())).hexdigest().upper()
 def run(cli:Path,args:list[str],cwd:Path)->str:
  cmd=[str(cli),*args]
  print("+"," ".join(f'"{x}"' if " " in x else x for x in cmd),flush=True)
@@ -120,7 +131,7 @@ def export_one(cli:Path,key:str)->None:
  files=sorted(f for f in release.rglob("*") if f.is_file() and f.name!="SHA256SUMS.csv")
  with (release/"SHA256SUMS.csv").open("w",newline="",encoding="utf-8") as h:
   w=csv.writer(h); w.writerow(["Path","Bytes","SHA256"])
-  for f in files: w.writerow([f.relative_to(release).as_posix(),f.stat().st_size,digest(f)])
+  for f in files: w.writerow([f.relative_to(release).as_posix(),len(canonical_hash_bytes(f,f.read_bytes())),digest(f)])
  print(f"PASS: {key} B2-M release generated ({len(files)} hashed files); DRC clean.",flush=True)
 def main()->int:
  ap=argparse.ArgumentParser()
