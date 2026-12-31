@@ -34,7 +34,7 @@ BOARDS={
 
 TEXT_SUFFIXES = {".c", ".h", ".py", ".md", ".csv", ".json", ".txt", ".rpt",
     ".drl", ".gbr", ".gbl", ".gbs", ".gbp", ".gbo", ".gm1",
-    ".gtl", ".gts", ".gtp", ".gbrjob", ".svg", ".kicad_pcb",
+    ".gtl", ".gts", ".gtp", ".gto", ".gbrjob", ".svg", ".kicad_pcb",
     ".kicad_sch", ".kicad_pro", ".kicad_sym", ".dsn", ".ses",
     ".xml", ".net"}
 
