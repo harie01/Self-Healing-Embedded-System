@@ -283,6 +283,7 @@ static hw_status_t hw_spi3_transfer(void *ctx, const uint8_t *tx, uint8_t *rx, s
     return HW_OK;
 }
 
+#if defined(AEGIS_BOARD_B2M)
 #define I2C_ISR_TXIS    (1UL << 1)
 #define I2C_ISR_RXNE    (1UL << 2)
 #define I2C_ISR_NACKF   (1UL << 4)
@@ -392,6 +393,8 @@ static hw_status_t hw_i2c_transfer(void *ctx, uint8_t address_7bit,
     }
     return HW_OK;
 }
+
+#endif /* AEGIS_BOARD_B2M */
 
 static hw_status_t hw_uart_write(void *ctx, const uint8_t *data, size_t len, uint32_t timeout_ms) {
     size_t i;
