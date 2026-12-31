@@ -43,10 +43,17 @@ jobs:
           sudo apt-get install -y software-properties-common
           sudo add-apt-repository --yes ppa:kicad/kicad-10.0-releases
           sudo apt-get update
-          # KiCad 10 ships pcbnew bindings inside the kicad package; there is
-          # no separate python3-pcbnew package in this PPA.
-          sudo apt-get install -y --install-recommends kicad
+          # Install the CLI, official symbol/footprint libraries and templates.
+          # KiCad CLI does not create the per-user global library tables on first run.
+          sudo apt-get install -y --install-recommends kicad kicad-symbols kicad-footprints kicad-templates
           kicad-cli version | grep -E '^10\.0\.'
+          test -d /usr/share/kicad/symbols
+          test -d /usr/share/kicad/footprints
+          mkdir -p "$HOME/.config/kicad/10.0"
+          cp /usr/share/kicad/template/sym-lib-table "$HOME/.config/kicad/10.0/sym-lib-table"
+          cp /usr/share/kicad/template/fp-lib-table "$HOME/.config/kicad/10.0/fp-lib-table"
+          export KICAD_SYMBOL_DIR=/usr/share/kicad/symbols
+          export KICAD_FOOTPRINT_DIR=/usr/share/kicad/footprints
           export PYTHONPATH="/usr/lib/kicad/lib/python3/dist-packages${PYTHONPATH:+:$PYTHONPATH}"
           export LD_LIBRARY_PATH="/usr/lib/kicad/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
           python3 -c 'import pcbnew; print("pcbnew Python binding: PASS")'
