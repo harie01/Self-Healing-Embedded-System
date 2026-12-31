@@ -1,4 +1,5 @@
 name: AegisMem KiCad CAD validation
+# Keep release-integrity diagnostics explicit across Windows and Linux checkouts.
 
 on:
   push:
