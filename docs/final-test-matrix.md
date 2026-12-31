@@ -1,3 +1,5 @@
+> **Historical snapshot warning (2026-12-31):** This matrix contains 2026-12-28-era counts, paths and board revisions. It is retained for provenance and is not the current acceptance record. Current hosted gates are .github/workflows/challenge-model.yml and .github/workflows/cad-validation.yml; current finding disposition is docs/audit/grok-fixes-closure.md.
+
 # AegisMem — Authoritative Final Test Matrix
 
 **Branch:** `challenge` | **HEAD:** `bd2b4393c2cb5402609cff39f4bcc4c858cde7e722fd85ff5bf9aa8ebc00e403`

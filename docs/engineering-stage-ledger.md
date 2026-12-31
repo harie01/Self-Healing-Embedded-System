@@ -1,3 +1,5 @@
+> **Superseded snapshot (2026-12-31):** The original 2026-12-30 ledger below predates hosted CAD CI completion and final CI hardening. Its statement that no commit/push occurred and its 28/16/3 count are historical. Current status: 29 closed, 15 partial, 3 open; see docs/audit/grok-fixes-closure.md.
+
 # AegisMem engineering stage ledger — Rev B2-J baseline / B2-K candidate
 
 **Snapshot:** 2026-12-30

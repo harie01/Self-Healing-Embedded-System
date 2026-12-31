@@ -2,9 +2,9 @@
 
 **Audit baseline:** original Grok review preserved in docs/audit/grok-fixes-original.txt.
 **Working-tree base:** challenge branch, pre-change commit a050dbd8142376046704d92c513e0c05ee9f4c3364947f8433152ce5cfb7f072.
-**Assessment date:** 2026-12-30.
+**Assessment date:** 2026-12-31 (post-CI reconciliation).
 
-## Closure summary: 28 closed, 16 partial, 3 open (47 total)
+## Closure summary: 29 closed, 15 partial, 3 open (47 total)
 
 **This is not a 100% closure.** Closed means the software/design change is present and named automated evidence passes. Partial means a material engineering, fairness, or physical-validation dependency remains. Open means the proposed hardware change has not been implemented in the current Rev B2-K candidate.
 
@@ -72,7 +72,7 @@
 | P3-8 | Busy-waiting and unused features. | **PARTIAL** | Target delay path uses WFI, ADC1 VREFINT and temperature channels are implemented, and stack-watermark high-water/budget is reported. Runtime watermark measurement on hardware remains open. |
 | P3-9 | Unfinished or orphaned modules. | **PARTIAL** | E-02 FRAM stride is corrected from 128 to current 192-byte journal wire size with a geometry regression. E-02 remains a separate reduced physical-layout model; F411 header is not a validated second target. |
 | P3-10 | The Unicorn emulation script cannot be reused. | **CLOSED** | Unicorn runner accepts explicit ELF path, discovers symbols from ELF symbol table and no longer depends on a fixed D: path/address list. |
-| P3-11 | CI gaps. | **PARTIAL** | CI now has runtime and factory ARM build/ELF verification, current-source M2/M3 campaigns and host/HIL regression. KiCad ERC/DRC is not yet a CI job, ARM compiler version is not pinned to local 15.2 release, and web dependency-lockfile/pinning review remains. |
+| P3-11 | CI gaps. | **CLOSED** | Hosted challenge CI runs current-source M2/M3/M4 campaigns, host regression, systematic fault campaign, runtime and factory ARM builds with pinned Arm GNU 15.2.Rel1 archive SHA-256, and SHA-pinned checkout. Separate hosted KiCad 10 CI runs B2-J/B2-K ERC/DRC and schematic parity, connector-map, STEP and release-manifest checks. The web frontend uses committed package-lock.json and npm ci. Physical validation remains outside CI and is not claimed. |
 | P3-12 | Minor documentation and drawing errors. | **PARTIAL** | B2-J README, connector map, BOM, HIL procedure, SPI pinout and M3 interpretation were corrected. Repository-wide historical-document/drawing audit is still needed; superseded Rev A/B2-I material must stay labelled. |
 
 ## Release decision
@@ -85,4 +85,4 @@ After the final BOM and metadata refresh, rerun the release-manifest verifier an
 
 M4 is implemented in `experiments/run_m4_cross_task.py`, verified by `experiments/verify_m4_cross_task.py`, and included in `.github/workflows/challenge-model.yml`. The current 2,400-trial campaign passed provenance, schedule-pairing, architecture-coverage, complete-AegisMem-injection and summary-recomputation checks. Results and methodological limitations are documented in `docs/research/m4-cross-task-methodology.md`.
 
-The 47-finding count remains **28 closed, 16 partial, 3 open**. P2-14 remains partial because equal-storage N-copy+ECC has not been implemented. P2-15 remains partial because the original 25-mutant set is not available for an auditable rerun. P3-1 and P3-11 remain partial because the full repository metric pipeline and KiCad/toolchain CI gates are not complete. No physical hardware gate is closed by M4.
+The 2026-12-30 M4 addendum recorded **28 closed, 16 partial, 3 open** before final CI hardening. On 2026-12-31, P3-11 was closed after hosted challenge and CAD workflows passed with SHA-pinned checkout, pinned ARM toolchain and locked web dependencies. Current reconciled count: **29 closed, 15 partial, 3 open**. P2-14 remains partial because equal-storage N-copy+ECC has not been implemented. P2-15 remains partial because the original 25-mutant campaign has not been reproduced as an auditable mutation run. P3-1 remains partial because all current metrics are not yet generated directly from CI. No physical hardware gate is closed by M4 or CI.

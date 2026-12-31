@@ -1,3 +1,5 @@
+> **Historical snapshot warning (2026-12-31):** This report describes a 2026-12-28 worktree and commit and must not be used as current branch or validation status. It is retained as historical provenance. Current hosted validation is defined by .github/workflows/challenge-model.yml and .github/workflows/cad-validation.yml; current finding disposition is docs/audit/grok-fixes-closure.md.
+
 > **M3 evidence update (2026-12-30):** Any earlier 4,800-trial M3 percentages in this report are superseded. The current-source campaign drains RECOVERY_PENDING, validates AegisMem through its ECC/CRC application read API, and reports raw-media cleanliness separately. See docs/final-benchmark-summary.md and results/m3_after_transaction_drain/.
 
 # AegisMem — Final Verification Report
