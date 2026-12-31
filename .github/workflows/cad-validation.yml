@@ -61,14 +61,26 @@ jobs:
         shell: bash
         run: |
           mkdir -p "$RUNNER_TEMP/kicad-reports"
+          status=0
           for revision in b2j b2k; do
             dir="hardware/kicad/aegismem-nucleo-carrier-rev-${revision}"
-            kicad-cli sch erc --output "$RUNNER_TEMP/kicad-reports/erc-${revision}.rpt" \
-              --severity-all --exit-code-violations "$dir/aegismem-nucleo-carrier.kicad_sch"
-            kicad-cli pcb drc --output "$RUNNER_TEMP/kicad-reports/drc-${revision}.rpt" \
+            erc_report="$RUNNER_TEMP/kicad-reports/erc-${revision}.rpt"
+            drc_report="$RUNNER_TEMP/kicad-reports/drc-${revision}.rpt"
+            if ! kicad-cli sch erc --output "$erc_report" \
+              --severity-all --exit-code-violations "$dir/aegismem-nucleo-carrier.kicad_sch"; then
+              status=1
+            fi
+            echo "===== ERC report: ${revision} ====="
+            cat "$erc_report"
+            if ! kicad-cli pcb drc --output "$drc_report" \
               --severity-all --units mm --refill-zones --all-track-errors \
-              --schematic-parity --exit-code-violations "$dir/aegismem-nucleo-carrier.kicad_pcb"
+              --schematic-parity --exit-code-violations "$dir/aegismem-nucleo-carrier.kicad_pcb"; then
+              status=1
+            fi
+            echo "===== DRC report: ${revision} ====="
+            cat "$drc_report"
           done
+          exit "$status"
 
       - name: Upload KiCad reports
         if: always()
