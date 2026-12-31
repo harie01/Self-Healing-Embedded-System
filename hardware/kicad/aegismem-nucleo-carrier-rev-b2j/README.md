@@ -94,6 +94,8 @@ The current native sources and release exports are generated with KiCad 10.0.6. 
 
 Run `powershell -ExecutionPolicy Bypass -File export_rev_b2j.ps1` from the repository root to regenerate the candidate manufacturing package. Run `python verify_release_manifest.py` to verify its file set and checksums. The top/bottom 3D renders and schematic SVG are in `renders/` and are regenerated from the KiCad native sources.
 
+**Headless CI library setup:** KiCad 10 validation installs the official `kicad-symbols`, `kicad-footprints` and `kicad-templates` packages, then copies the standard `sym-lib-table` and `fp-lib-table` into `$HOME/.config/kicad/10.0/` before ERC/DRC. The checks remain strict: unresolved library links are not suppressed or counted as a clean electrical pass.
+
 ## Physical and manufacturing boundary
 
 **Not physically validated.** No assembled target was available. Connector fit, solderability, actual power/current, rail transients, SPI signal integrity, watchdog/reset timing, brownout recovery, runtime stack watermark and fault-injection behaviour on the populated board remain untested.
