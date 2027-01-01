@@ -239,6 +239,10 @@ def main():
         "hardware/kicad/aegismem-b2m-redundancy-mezzanine/release/renders/aegismem-b2m-redundancy-mezzanine-F_Cu.svg",
         "docs/research/three-domain-journal-hardware-feasibility.md",
         "docs/hardware/b2m-assembly-and-bringup.md",
+        "hardware/kicad/mechanical/b2m-outrigger-rails/README.md",
+        "hardware/kicad/mechanical/b2m-outrigger-rails/release/b2m-outrigger-stack-iso.png",
+        "hardware/kicad/mechanical/b2m-outrigger-rails/release/b2m-outrigger-rail-lower.stl",
+        "hardware/kicad/mechanical/b2m-outrigger-rails/release/b2m-outrigger-rail-upper.stl",
     ):
         if link not in readme: errors.append(f"root README missing B2-M link {link}")
     if errors:

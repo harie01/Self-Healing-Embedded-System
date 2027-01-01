@@ -6,7 +6,10 @@ The B2-M assembly consists of:
 - NUCLEO-L432KC module;
 - B2-M carrier PCB;
 - B2-M FRAM redundancy mezzanine;
-- two M2.5 screws and nominal 8 mm spacers for the mezzanine supports.
+- two printed B2-M outrigger rails (8.0 mm support height);
+- two M2.5 × 16 mm anchor screws, two M2.5 nuts and four M2.5 flat washers;
+- two M2.5 × 5 mm mezzanine screws;
+- two M2.5 brass heat-set inserts (3.6 mm OD × 4.0 mm long, subject to the selected insert datasheet).
 
 Mount the NUCLEO face-up with its USB connector pointing right. Carrier J1 mates with NUCLEO CN3 (upper row) and carrier J2 mates with CN4 (lower row).
 
@@ -22,12 +25,20 @@ Mount the mezzanine above the carrier with components facing away from the carri
 
 - Mezzanine J2 (1x5) mates with carrier J7 (1x5).
 - Mezzanine J1 (1x4) mates with carrier J8 (1x4).
-- Mezzanine H1 aligns with carrier H5.
-- Mezzanine H2 aligns with carrier H6.
+- Mezzanine H1 aligns with carrier H5 at global (66.0, 4.0) mm.
+- Mezzanine H2 aligns with carrier H6 at global (66.0, 44.0) mm.
+- Mezzanine H3 is the lower outrigger support at global (88.5, 10.0) mm.
+- Mezzanine H4 is the upper outrigger support at global (88.5, 42.0) mm.
 
-The CAD translation is +50.0 mm X and +2.0 mm Y. Use M2.5 hardware and nominal 8 mm spacers. Verify the actual socket engagement depth, board separation and component clearance using a 1:1 print and physical sample fit before fabrication.
+The CAD translation is +50.0 mm X and +2.0 mm Y. The two rails replace the simple 8 mm spacers: each rail bridges from the aligned H5/H1 or H6/H2 anchor to the corresponding far-edge H3/H4 support. The rail body spans the 8.0 mm gap between the carrier top and mezzanine underside; it does not span the two PCB thicknesses.
+
+At each aligned anchor, fit an M2.5 × 16 mm screw from the carrier underside through the carrier, rail and mezzanine, then secure it with an M2.5 nut and washers on the exterior faces. At each far-edge support, fit an M2.5 × 5 mm screw from the mezzanine top into the M2.5 heat-set insert in the rail. The nominal mezzanine insert engagement is 3.4 mm (5.0 mm screw minus 1.6 mm PCB). The anchor screw stack is 11.2 mm board/rail/board, plus a nominal 2.0 mm nut and two 0.5 mm washers; confirm actual hardware thickness and thread projection before assembly.
+
+The outrigger support is CAD-verified only. Confirm actual socket engagement, board separation, insert fit, screw/nut access, underside clearance and component clearance using the actual PCBs and a physical print before fabrication.
 
 ## 3. Pre-power inspection
+
+Before electrical bring-up, inspect the rail assembly separately: verify that the two heat-set inserts are seated flush, the anchor through-bolts and far-end screws are the specified lengths, the boards remain parallel, and no rail or fastener touches a component, solder joint or exposed copper. Do not infer mechanical strength from the STL manifold check.
 
 1. Inspect solder joints, polarity, package orientation, connector pin 1 and board revisions.
 2. Verify SB15/SB16/SB18 are open.

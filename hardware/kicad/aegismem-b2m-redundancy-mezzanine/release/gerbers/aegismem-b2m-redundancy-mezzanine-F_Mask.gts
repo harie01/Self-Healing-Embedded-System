@@ -1,12 +1,12 @@
 %TF.GenerationSoftware,KiCad,Pcbnew,10.0.6*%
-%TF.CreationDate,2026-12-31T18:25:44+05:30*%
+%TF.CreationDate,2027-01-01T09:52:29+05:30*%
 %TF.ProjectId,aegismem-b2m-redundancy-mezzanine,61656769-736d-4656-9d2d-62326d2d7265,B2-M*%
 %TF.SameCoordinates,Original*%
 %TF.FileFunction,Soldermask,Top*%
 %TF.FilePolarity,Negative*%
 %FSLAX46Y46*%
 G04 Gerber Fmt 4.6, Leading zero omitted, Abs format (unit mm)*
-G04 Created by KiCad (PCBNEW 10.0.6) date 2026-12-31 18:25:44*
+G04 Created by KiCad (PCBNEW 10.0.6) date 2027-01-01 09:52:29*
 %MOMM*%
 %LPD*%
 G01*
@@ -54,6 +54,10 @@ D12*
 %TO.C,C2*%
 X37225000Y-30000000D03*
 X38775000Y-30000000D03*
+%TD*%
+D13*
+%TO.C,H3*%
+X38500000Y-8000000D03*
 %TD*%
 D11*
 %TO.C,R5*%
@@ -109,6 +113,10 @@ X35825000Y-13500000D03*
 D10*
 %TO.C,TP6*%
 X42000000Y-36000000D03*
+%TD*%
+D13*
+%TO.C,H4*%
+X38500000Y-40000000D03*
 %TD*%
 D11*
 %TO.C,R2*%

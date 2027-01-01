@@ -26,7 +26,8 @@ BOARDS={
   "step":"aegismem-b2m-redundancy-mezzanine.step",
   "sources":["aegismem-b2m-redundancy-mezzanine.kicad_pcb",
    "aegismem-b2m-redundancy-mezzanine.kicad_pro","bom.csv","pin-map.csv",
-   "README.md","CONNECTIVITY.md","verify_mezzanine.py","verify_mezzanine_step.py",
+   "README.md","CONNECTIVITY.md","add_mezzanine_outrigger_mounts.py",
+   "verify_mezzanine.py","verify_mezzanine_step.py",
    "verify_release_manifest.py","aegismem-b2m-redundancy-mezzanine.dsn",
    "aegismem-b2m-redundancy-mezzanine.ses"],
  },
@@ -106,6 +107,12 @@ def export_one(cli:Path,key:str)->None:
           "--mode-multi","--fit-page-to-board","--output",str(release/"renders"/"top"),str(pcb)],base)
  run(cli,["pcb","export","svg","--layers","B.Cu,B.Silkscreen,Edge.Cuts",
           "--mode-multi","--mirror","--fit-page-to-board","--output",str(release/"renders"/"bottom"),str(pcb)],base)
+ # KiCad 10 SVG exports append trailing spaces to some self-closing tags.
+ # Normalize generated SVG text before checksumming so git diff --check stays clean.
+ for svg in release.rglob("*.svg"):
+  lines=svg.read_text(encoding="utf-8").splitlines()
+  with svg.open("w",encoding="utf-8",newline="\n") as stream:
+   stream.write("\n".join(line.rstrip() for line in lines)+"\n")
  for name in cfg["sources"]:
   src=base/name
   if not src.is_file(): raise FileNotFoundError(f"missing source file: {src}")
@@ -143,6 +150,9 @@ def main()->int:
  if not a.kicad_cli.is_file(): ap.error(f"KiCad CLI not found: {a.kicad_cli}")
  if a.pcbnew_python and not a.pcbnew_python.is_file(): ap.error(f"KiCad Python not found: {a.pcbnew_python}")
  for key in (("carrier","mezzanine") if a.board=="all" else (a.board,)): export_one(a.kicad_cli,key)
+ if a.board in ("all", "mezzanine"):
+  run(Path(sys.executable),["hardware/kicad/mechanical/b2m-outrigger-rails/generate_b2m_outrigger_rails.py"],ROOT)
+  run(Path(sys.executable),["hardware/kicad/mechanical/b2m-outrigger-rails/verify_b2m_outrigger_rails.py"],ROOT)
  run(Path(sys.executable),["hardware/kicad/verify_b2m_release.py"],ROOT)
  run(Path(sys.executable),["hardware/kicad/aegismem-nucleo-carrier-rev-b2m/verify_step_assembly.py"],ROOT)
  run(Path(sys.executable),["hardware/kicad/aegismem-b2m-redundancy-mezzanine/verify_mezzanine_step.py"],ROOT)

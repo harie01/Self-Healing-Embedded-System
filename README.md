@@ -26,7 +26,15 @@ The current hardware is a two-board stack: the NUCLEO carrier holds the controll
 
 [Open mezzanine KiCad project and release files](hardware/kicad/aegismem-b2m-redundancy-mezzanine/)
 
-The mezzanine mounts above the carrier through J7/J8 and two aligned M2.5 supports. CAD connector-pad and mounting-hole alignment is checked; physical mating, spacer height and underside clearance are not yet validated.
+The mezzanine mounts above the carrier through J7/J8 and four M2.5 support points: two aligned carrier/mezzanine anchors and two far-edge outrigger holes. The two printed rails bridge the nominal 8.0 mm board-plane gap. CAD connector-pad alignment, mounting-hole geometry, copper keepouts and rail solid topology are checked; physical mating, insert retention, board strain and load behaviour remain unqualified.
+
+### B2-M outrigger support concept
+
+![B2-M assembled stack with outrigger rails](hardware/kicad/mechanical/b2m-outrigger-rails/release/b2m-outrigger-stack-iso.png)
+
+![B2-M outrigger support plan view](hardware/kicad/mechanical/b2m-outrigger-rails/release/b2m-outrigger-stack-top.png)
+
+[Mechanical support design, fastener stack-up and validation boundary](hardware/kicad/mechanical/b2m-outrigger-rails/README.md) · [Lower rail STL](hardware/kicad/mechanical/b2m-outrigger-rails/release/b2m-outrigger-rail-lower.stl) · [Upper rail STL](hardware/kicad/mechanical/b2m-outrigger-rails/release/b2m-outrigger-rail-upper.stl)
 
 ## System block diagram
 
@@ -42,6 +50,7 @@ The mezzanine mounts above the carrier through J7/J8 and two aligned M2.5 suppor
 - [B2-M mezzanine PCB](hardware/kicad/aegismem-b2m-redundancy-mezzanine/aegismem-b2m-redundancy-mezzanine.kicad_pcb)
 - [Mezzanine connectivity map](hardware/kicad/aegismem-b2m-redundancy-mezzanine/CONNECTIVITY.md)
 - [Mezzanine release package](hardware/kicad/aegismem-b2m-redundancy-mezzanine/release/)
+- [B2-M mechanical outrigger rails and STL release](hardware/kicad/mechanical/b2m-outrigger-rails/README.md)
 - [B2-M architecture and acceptance design](docs/research/three-domain-journal-hardware-feasibility.md)
 
 The B2-J carrier source and release remain available as the earlier baseline under hardware/kicad/aegismem-nucleo-carrier-rev-b2j/. Historical B2-J assets retained for reproducibility: [top render](hardware/kicad/aegismem-nucleo-carrier-rev-b2j/renders/aegismem-b2j-top.png), [bottom render](hardware/kicad/aegismem-nucleo-carrier-rev-b2j/renders/aegismem-b2j-bottom.png), and [schematic render](hardware/kicad/aegismem-nucleo-carrier-rev-b2j/renders/schematic/aegismem-nucleo-carrier.svg).
@@ -58,7 +67,7 @@ The B2-J carrier source and release remain available as the earlier baseline und
 | Supervisor | TI TPS3828-33, reset and watchdog |
 | Bus rates | SPI1/SPI3 2 MHz; I2C1 100 kHz initial |
 | Carrier | 2 layers; 70 x 48 mm; 6 M2.5 NPTH support/mounting holes |
-| Mezzanine | 2 layers; 44 x 46 mm; 2 aligned M2.5 support holes |
+| Mezzanine | 2 layers; 44 x 46 mm; 4 M2.5 mounting holes (2 aligned + 2 outrigger) |
 | CAD | KiCad 10.0.6 |
 | Board status | CAD-verified engineering candidate; not fabricated or physically qualified |
 
@@ -80,7 +89,7 @@ The recovery innovation is the combination of Temporal-Replica Corroboration (TR
 
 B2-M takes the journal beyond logical replication: R0 is on SPI3, R1 shares SPI1 with the NOR on a separate chip select, and R2 is on I2C1. Wear metadata is also replicated to all three FRAM devices with a 2-of-3 generation/CRC quorum. Normal operation admits two healthy domains; initial factory provisioning requires all three. The I2C FRAM driver uses a reversible eight-byte scratch test to verify the read/write path, not to claim silicon identification. ECRG decisions and ten predicate bits are retained in a bounded RAM ledger for in-session audit; this ledger is not power-loss-persistent history.
 
-The B2-M firmware driver suite passed 24/24 tests after adding split-brain quorum recovery and machine-readable UART event export. The latest integrated core/firmware/HIL/release/failure-domain suite passed 20/20 steps (64 C-core tests, 5 E-02 tests, 93 Python tests with one historical skip, and 51 virtual-SPI HIL checks). Both B2-M operational and factory-provisioning ARM ELFs built locally and passed the target ELF/stack checker. Hosted GitHub Actions run #262 passed both validation and target-build jobs on the current challenge revision, including the B2-M operational/factory and UART diagnostic images. This is software/CI evidence, not physical-board qualification. The operational image's static worst-case call-chain estimate is 3,876 B against 8,192 B reserved (4,316 B margin); this is static analysis, not a measured runtime stack watermark. Carrier ERC reports 0 errors/0 warnings; carrier DRC reports 0 violations, 0 unconnected pads and 0 schematic-parity/footprint issues; mezzanine DRC reports 0 violations and 0 unconnected pads. The reproducible B2-M package contains 60 carrier and 50 mezzanine hashed release artifacts. These are local software/CAD results, not physical signal-integrity or power-fault validation.
+The B2-M firmware driver suite passed 24/24 tests after adding split-brain quorum recovery and machine-readable UART event export. The latest integrated core/firmware/HIL/release/failure-domain suite passed 20/20 steps (64 C-core tests, 5 E-02 tests, 93 Python tests with one historical skip, and 51 virtual-SPI HIL checks). Both B2-M operational and factory-provisioning ARM ELFs built locally and passed the target ELF/stack checker. Hosted GitHub Actions run #262 passed both validation and target-build jobs on the pre-outrigger challenge revision, including the B2-M operational/factory and UART diagnostic images. The new PCB/mechanical revision still requires its own hosted CI run. This is software/CI evidence, not physical-board qualification. The operational image's static worst-case call-chain estimate is 3,876 B against 8,192 B reserved (4,316 B margin); this is static analysis, not a measured runtime stack watermark. Carrier ERC reports 0 errors/0 warnings; carrier DRC reports 0 violations, 0 unconnected pads and 0 schematic-parity/footprint issues; mezzanine DRC reports 0 violations and 0 unconnected pads. The reproducible B2-M package contains 60 carrier and 51 mezzanine hashed release artifacts. These are local software/CAD results, not physical signal-integrity or power-fault validation.
 
 The topology still has hard limits: SPI1 failure removes both R1 and the NOR payload path; the MCU and 3.3 V rail remain common-cause domains. If SPI1 is unavailable, journal quorum alone is not enough to authorize relocation because the application payload cannot be verified. ECRG must defer. In the tested model AegisMem contains deeper sequential faults than the dual-bank baseline, but costs more recovery time and write/erase work. It is a fault-containment design, not a latency-optimised memory driver.
 
@@ -92,7 +101,7 @@ The engineering workflow separates software, target-build, CAD and circuit-model
 
 - **Software:** strict C99 build, unit/regression tests, deterministic seeded fault injection and paired architecture comparisons.
 - **Target:** GNU Arm cross-build for STM32L432KC, ELF/linker checks and static memory/stack-budget analysis.
-- **CAD:** KiCad ERC/DRC, carrier schematic-to-PCB net checks, NUCLEO/J7/J8 connector mapping, mezzanine connector/hole alignment, STEP placement review and release-file SHA-256 verification.
+- **CAD:** KiCad ERC/DRC, carrier schematic-to-PCB net checks, NUCLEO/J7/J8 connector mapping, mezzanine connector/hole alignment, F.Cu/B.Cu keepout and copper-clearance checks, STEP placement review, STL manifold/fastener-stack verification and release-file SHA-256 verification.
 - **Circuit models:** 17 ngspice cases for the B2-J baseline covering rail/source corners, brownout/reset, WDI bias, watchdog timing, SPI edge loading and an intentional MISO-contention negative test. These are not extracted B2-M signal-integrity simulations.
 
 ### Selected benchmark results

@@ -1,5 +1,5 @@
 Drill report for aegismem-b2m-redundancy-mezzanine.kicad_pcb
-Created on 2026-12-31T18:25:46
+Created on 2027-01-01T09:52:31
 
 Copper Layer Stackup:
     =============================================================
@@ -19,6 +19,6 @@ Drill file 'aegismem-b2m-redundancy-mezzanine-PTH.drl' contains
 Drill file 'aegismem-b2m-redundancy-mezzanine-NPTH.drl' contains
     unplated through holes:
     =============================================================
-    T1  2.700mm  0.1063"  (2 holes))
+    T1  2.700mm  0.1063"  (4 holes))
 
-    Total unplated holes count 2
+    Total unplated holes count 4
