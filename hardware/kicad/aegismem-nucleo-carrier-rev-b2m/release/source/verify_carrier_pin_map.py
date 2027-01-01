@@ -128,6 +128,37 @@ text_items = [d.GetText() for d in board.GetDrawings() if isinstance(d, pcbnew.P
 if "SB15+SB16+SB18 OPEN (SPI3/I2C1)" not in text_items:
     fail("carrier silkscreen is missing the SB15/SB16/SB18 open instruction")
 
+# Ensure visible reference/value fields and board text are not clipped by
+# either board edge. Copper-only release plots intentionally omit these labels.
+outline = board.GetBoardEdgesBoundingBox()
+outline_min_x = outline.GetX() / 1_000_000
+outline_min_y = outline.GetY() / 1_000_000
+outline_max_x = (outline.GetX() + outline.GetWidth()) / 1_000_000
+outline_max_y = (outline.GetY() + outline.GetHeight()) / 1_000_000
+silk_layers = {pcbnew.F_SilkS, pcbnew.B_SilkS}
+
+
+def verify_silkscreen_bounds(item, label):
+    if not item.IsVisible() or item.GetLayer() not in silk_layers:
+        return
+    bounds = item.GetBoundingBox()
+    min_x = bounds.GetX() / 1_000_000
+    min_y = bounds.GetY() / 1_000_000
+    max_x = (bounds.GetX() + bounds.GetWidth()) / 1_000_000
+    max_y = (bounds.GetY() + bounds.GetHeight()) / 1_000_000
+    margin = 0.05
+    if (min_x < outline_min_x + margin or min_y < outline_min_y + margin
+            or max_x > outline_max_x - margin or max_y > outline_max_y - margin):
+        fail(f"carrier silkscreen text outside board outline: {label}")
+
+
+for fp in board.GetFootprints():
+    verify_silkscreen_bounds(fp.Reference(), f"{fp.GetReference()} reference")
+    verify_silkscreen_bounds(fp.Value(), f"{fp.GetReference()} value")
+for drawing in board.GetDrawings():
+    if isinstance(drawing, pcbnew.PCB_TEXT):
+        verify_silkscreen_bounds(drawing, f"board text {drawing.GetText()!r}")
+
 if not PIN_MAP_CSV.is_file():
     fail("pin-map.csv is missing")
 import csv
@@ -145,3 +176,4 @@ if "ERC messages: 0  Errors 0  Warnings 0" not in erc:
 print(f"PASS: {len(EXPECTED)} connector pin assignments match PCB and schematic.")
 print(f"PASS: {len(MACROS)} B2-M firmware pin/bus macros match the carrier routing.")
 print("PASS: solder-bridge warning and stale-label checks.")
+print("PASS: all visible F/B silkscreen text bounds remain inside the carrier outline.")

@@ -15,8 +15,8 @@ RELEASE = HERE / "release"
 METADATA = RELEASE / "b2m-outrigger-metadata.json"
 MANIFEST = RELEASE / "SHA256SUMS.csv"
 EXPECTED = {
-    "lower": {"carrier_anchor": (66.0, 4.0), "mezz_anchor": (87.5, 10.0)},
-    "upper": {"carrier_anchor": (66.0, 44.0), "mezz_anchor": (87.5, 42.0)},
+    "lower": {"carrier_anchor": (66.0, 4.0), "mezz_anchor": (88.5, 10.0)},
+    "upper": {"carrier_anchor": (66.0, 44.0), "mezz_anchor": (88.5, 42.0)},
 }
 PCB_THICKNESS = 1.6
 GAP = 8.0

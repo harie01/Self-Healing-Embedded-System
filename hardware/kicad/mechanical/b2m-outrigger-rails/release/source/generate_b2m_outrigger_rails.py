@@ -51,11 +51,11 @@ CIRCLE_SECTIONS = 96
 RAILS = {
     "lower": {
         "carrier_anchor": (66.0, 4.0),
-        "mezz_anchor": (87.5, 10.0),
+        "mezz_anchor": (88.5, 10.0),
     },
     "upper": {
         "carrier_anchor": (66.0, 44.0),
-        "mezz_anchor": (87.5, 42.0),
+        "mezz_anchor": (88.5, 42.0),
     },
 }
 
@@ -147,8 +147,8 @@ def add_box(ax, x0, y0, z0, x1, y1, z1, color, alpha=1.0, edgecolor="#263238"):
 
 def add_mesh(ax, mesh, color, alpha=1.0):
     ax.add_collection3d(Poly3DCollection(
-        mesh.triangles, facecolors=color, edgecolors="#4a4a4a",
-        linewidths=0.08, alpha=alpha
+        mesh.triangles, facecolors=color, edgecolors=color,
+        linewidths=0.02, alpha=alpha
     ))
 
 
@@ -171,7 +171,7 @@ def render_stack(rails: dict[str, trimesh.Trimesh]) -> None:
     # Mounting-hole centres and board edges are shown as assembly references.
     for x, y, z in [
         (66.0, 4.0, PCB_THICKNESS), (66.0, 44.0, PCB_THICKNESS),
-        (87.5, 10.0, Z_MEZZ_BOTTOM), (87.5, 42.0, Z_MEZZ_BOTTOM),
+        (88.5, 10.0, Z_MEZZ_BOTTOM), (88.5, 42.0, Z_MEZZ_BOTTOM),
     ]:
         ax.scatter([x], [y], [z], s=18, c="#202020", depthshade=False)
 
@@ -218,6 +218,97 @@ def render_stack(rails: dict[str, trimesh.Trimesh]) -> None:
     ax.grid(True, linewidth=0.35, alpha=0.35)
     fig.tight_layout()
     fig.savefig(OUTPUT / "b2m-outrigger-stack-top.png", dpi=220, bbox_inches="tight")
+    plt.close(fig)
+
+
+def render_stack_v2(rails: dict[str, trimesh.Trimesh]) -> None:
+    """Render a readable, dimensionally grounded plan and translucent 3D stack."""
+    carrier_color = "#1f6b5b"
+    mezz_color = "#246b91"
+    rail_color = "#c47d2c"
+    ink = "#24313d"
+    paper = "#f7f9fb"
+
+    # 3D assembly view: translucent mezzanine keeps both real rail solids visible.
+    fig = plt.figure(figsize=(12.5, 8.2), facecolor=paper)
+    ax = fig.add_subplot(111, projection="3d")
+    ax.set_facecolor(paper)
+    add_box(ax, 0, 0, 0, 70, 48, PCB_THICKNESS, carrier_color, alpha=0.82)
+    add_box(ax, 50, 2, Z_MEZZ_BOTTOM, 94, 48, Z_MEZZ_TOP, mezz_color, alpha=0.22)
+    for rail in rails.values():
+        add_mesh(ax, rail, rail_color, alpha=1.0)
+
+    # Board-to-board connector envelopes are deliberately schematic, not vendor STEP models.
+    add_box(ax, 53.5, 10.8, Z_CARRIER_TOP, 56.5, 13.2, Z_MEZZ_BOTTOM, "#59636e", alpha=0.82)
+    add_box(ax, 64.0, 24.2, Z_CARRIER_TOP, 68.0, 26.8, Z_MEZZ_BOTTOM, "#59636e", alpha=0.82)
+
+    # Show the four support locations on the actual board planes.
+    for x, y in ((66.0, 4.0), (66.0, 44.0)):
+        ax.scatter([x], [y], [Z_CARRIER_TOP], s=30, c="#17212b", depthshade=False)
+    for x, y in ((88.5, 10.0), (88.5, 42.0)):
+        ax.scatter([x], [y], [Z_MEZZ_BOTTOM], s=30, c="#17212b", depthshade=False)
+
+    ax.set_xlim(-2, 98)
+    ax.set_ylim(-2, 52)
+    ax.set_zlim(0, 14)
+    ax.set_box_aspect((100, 54, 30))
+    ax.view_init(elev=29, azim=-56)
+    ax.set_xlabel("X (mm)", labelpad=8)
+    ax.set_ylabel("Y (mm)", labelpad=8)
+    ax.set_zlabel("Z (mm)", labelpad=8)
+    ax.set_title("B2-M mezzanine support assembly", fontsize=16, pad=18, color=ink)
+    ax.text2D(
+        0.02, 0.025,
+        "Translucent mezzanine exposes both rail bodies. Connector blocks are schematic envelopes. "
+        "Physical mating and load qualification remain open.",
+        transform=ax.transAxes, fontsize=8.5, color="#46525e"
+    )
+    fig.tight_layout()
+    fig.savefig(OUTPUT / "b2m-outrigger-stack-iso.png", dpi=240, bbox_inches="tight", facecolor=paper)
+    plt.close(fig)
+
+    # Dimensioned plan: draw the true beam width, boss rings and hole bores,
+    # rather than centreline-only strokes that conceal the support footprint.
+    from matplotlib.patches import Circle, Polygon, Rectangle
+    fig, ax = plt.subplots(figsize=(13, 7.5), facecolor=paper)
+    ax.set_facecolor(paper)
+    ax.add_patch(Rectangle((0, 0), 70, 48, fill=False, linewidth=2.2, edgecolor=carrier_color, label="Carrier 70 × 48 mm"))
+    ax.add_patch(Rectangle((50, 2), 44, 46, fill=False, linewidth=2.2, edgecolor=mezz_color, label="Mezzanine 44 × 46 mm"))
+
+    for name, spec in RAILS.items():
+        a = np.asarray(spec["carrier_anchor"], dtype=float)
+        b = np.asarray(spec["mezz_anchor"], dtype=float)
+        direction = b - a
+        length = float(np.linalg.norm(direction))
+        normal = np.array([-direction[1], direction[0]]) / length
+        half = normal * (BEAM_WIDTH / 2)
+        beam = np.vstack((a + half, b + half, b - half, a - half))
+        ax.add_patch(Polygon(beam, closed=True, facecolor=rail_color, edgecolor="#824b18", linewidth=1.2, alpha=0.88, zorder=4))
+        for point, label in ((a, f"{name[0].upper()} carrier"), (b, f"{name[0].upper()} mezz")):
+            ax.add_patch(Circle(point, BOSS_OD / 2, facecolor=rail_color, edgecolor="#824b18", linewidth=1.4, alpha=0.95, zorder=5))
+            ax.add_patch(Circle(point, ANCHOR_CLEARANCE_DIA / 2 if label.endswith("carrier") else INSERT_PILOT_DIA / 2,
+                                facecolor=paper, edgecolor=ink, linewidth=1.1, zorder=6))
+
+    # Mark connector envelopes without confusing them with support geometry.
+    ax.add_patch(Rectangle((53.5, 10.8), 3.0, 2.4, facecolor="#65717d", edgecolor=ink, alpha=0.7, zorder=2))
+    ax.add_patch(Rectangle((64.0, 24.2), 4.0, 2.6, facecolor="#65717d", edgecolor=ink, alpha=0.7, zorder=2))
+
+    ax.annotate("Carrier H5/H6\nM2.5 through-bolts", xy=(66, 4), xytext=(48, -8),
+                arrowprops={"arrowstyle": "->", "color": ink}, fontsize=9, color=ink, ha="center")
+    ax.annotate("Mezzanine H3/H4\nM2.5 insert supports", xy=(88.5, 42), xytext=(91, 54),
+                arrowprops={"arrowstyle": "->", "color": ink}, fontsize=9, color=ink, ha="center")
+    ax.text(4, 44, "CARRIER", color=carrier_color, fontsize=10, weight="bold")
+    ax.text(52, 5, "MEZZANINE", color=mezz_color, fontsize=10, weight="bold")
+    ax.set_aspect("equal", adjustable="box")
+    ax.set_xlim(-7, 103)
+    ax.set_ylim(-11, 61)
+    ax.set_xlabel("X (mm)")
+    ax.set_ylabel("Y (mm)")
+    ax.set_title("B2-M outrigger support layout — true plan footprint", fontsize=15, color=ink, pad=14)
+    ax.grid(True, linewidth=0.45, alpha=0.28)
+    ax.legend(loc="upper left", frameon=True, framealpha=0.94, fontsize=9)
+    fig.tight_layout()
+    fig.savefig(OUTPUT / "b2m-outrigger-stack-top.png", dpi=240, bbox_inches="tight", facecolor=paper)
     plt.close(fig)
 
 
@@ -294,7 +385,7 @@ def main() -> None:
         scene.add_geometry(mesh, node_name=f"outrigger_{name}", geom_name=f"outrigger_{name}")
     scene.export(OUTPUT / "b2m-outrigger-assembly.glb")
 
-    render_stack(rails)
+    render_stack_v2(rails)
     (OUTPUT / "b2m-outrigger-metadata.json").write_text(
         json.dumps(metadata, indent=2) + "\n", encoding="utf-8"
     )

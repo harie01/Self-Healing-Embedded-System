@@ -8,13 +8,15 @@ The current three-domain engineering candidate is **B2-M**: a NUCLEO-L432KC carr
 
 ## Latest PCB design — B2-M
 
-The current hardware is a two-board stack: the NUCLEO carrier holds the controller, NOR, R0 FRAM and supervisor; the separate mezzanine adds R1 and R2. The following are the **latest KiCad-generated copper-layer plots** from the B2-M release directories (not 3D renders).
+The current hardware is a two-board stack: the NUCLEO carrier holds the controller, NOR, R0 FRAM and supervisor; the separate mezzanine adds R1 and R2. The following are **copper-only KiCad plots** from the B2-M release directories. Silkscreen and fabrication annotations are deliberately excluded from these routing views so they cannot obscure traces or clip at board edges.
 
 ### NUCLEO carrier · 70 × 48 mm · 2 copper layers
 
 | Top copper · F.Cu | Bottom copper · B.Cu |
 |---|---|
 | ![B2-M carrier top copper layer](hardware/kicad/aegismem-nucleo-carrier-rev-b2m/release/renders/aegismem-nucleo-carrier-F_Cu.svg) | ![B2-M carrier bottom copper layer](hardware/kicad/aegismem-nucleo-carrier-rev-b2m/release/renders/aegismem-nucleo-carrier-B_Cu.svg) |
+
+Silkscreen, shown separately: [front](hardware/kicad/aegismem-nucleo-carrier-rev-b2m/release/renders/aegismem-nucleo-carrier-F_Silkscreen.svg) · [back](hardware/kicad/aegismem-nucleo-carrier-rev-b2m/release/renders/aegismem-nucleo-carrier-B_Silkscreen.svg)
 
 [Open carrier KiCad project and release files](hardware/kicad/aegismem-nucleo-carrier-rev-b2m/)
 
@@ -23,6 +25,8 @@ The current hardware is a two-board stack: the NUCLEO carrier holds the controll
 | Top copper · F.Cu | Bottom copper · B.Cu |
 |---|---|
 | ![B2-M mezzanine top copper layer](hardware/kicad/aegismem-b2m-redundancy-mezzanine/release/renders/aegismem-b2m-redundancy-mezzanine-F_Cu.svg) | ![B2-M mezzanine bottom copper layer](hardware/kicad/aegismem-b2m-redundancy-mezzanine/release/renders/aegismem-b2m-redundancy-mezzanine-B_Cu.svg) |
+
+Silkscreen, shown separately: [front](hardware/kicad/aegismem-b2m-redundancy-mezzanine/release/renders/aegismem-b2m-redundancy-mezzanine-F_Silkscreen.svg) · [back](hardware/kicad/aegismem-b2m-redundancy-mezzanine/release/renders/aegismem-b2m-redundancy-mezzanine-B_Silkscreen.svg)
 
 [Open mezzanine KiCad project and release files](hardware/kicad/aegismem-b2m-redundancy-mezzanine/)
 
@@ -89,7 +93,7 @@ The recovery innovation is the combination of Temporal-Replica Corroboration (TR
 
 B2-M takes the journal beyond logical replication: R0 is on SPI3, R1 shares SPI1 with the NOR on a separate chip select, and R2 is on I2C1. Wear metadata is also replicated to all three FRAM devices with a 2-of-3 generation/CRC quorum. Normal operation admits two healthy domains; initial factory provisioning requires all three. The I2C FRAM driver uses a reversible eight-byte scratch test to verify the read/write path, not to claim silicon identification. ECRG decisions and ten predicate bits are retained in a bounded RAM ledger for in-session audit; this ledger is not power-loss-persistent history.
 
-The B2-M firmware driver suite passed 24/24 tests after adding split-brain quorum recovery and machine-readable UART event export. The latest integrated core/firmware/HIL/release/failure-domain suite passed 20/20 steps (64 C-core tests, 5 E-02 tests, 93 Python tests with one historical skip, and 51 virtual-SPI HIL checks). Both B2-M operational and factory-provisioning ARM ELFs built locally and passed the target ELF/stack checker. Hosted GitHub Actions run #262 passed both validation and target-build jobs on the pre-outrigger challenge revision, including the B2-M operational/factory and UART diagnostic images. The new PCB/mechanical revision still requires its own hosted CI run. This is software/CI evidence, not physical-board qualification. The operational image's static worst-case call-chain estimate is 3,876 B against 8,192 B reserved (4,316 B margin); this is static analysis, not a measured runtime stack watermark. Carrier ERC reports 0 errors/0 warnings; carrier DRC reports 0 violations, 0 unconnected pads and 0 schematic-parity/footprint issues; mezzanine DRC reports 0 violations and 0 unconnected pads. The reproducible B2-M package contains 60 carrier and 51 mezzanine hashed release artifacts. These are local software/CAD results, not physical signal-integrity or power-fault validation.
+The B2-M firmware driver suite passed 24/24 tests after adding split-brain quorum recovery and machine-readable UART event export. The latest integrated core/firmware/HIL/release/failure-domain suite passed 20/20 steps (64 C-core tests, 5 E-02 tests, 93 Python tests with one historical skip, and 51 virtual-SPI HIL checks). Both B2-M operational and factory-provisioning ARM ELFs built locally and passed the target ELF/stack checker. Hosted GitHub Actions run #266 passed both validation and target-build jobs on the previous outrigger revision, including the B2-M operational/factory and UART diagnostic images. Current-commit hosted validation is tracked in the repository Actions history. This is software/CI evidence, not physical-board qualification. The operational image's static worst-case call-chain estimate is 3,876 B against 8,192 B reserved (4,316 B margin); this is static analysis, not a measured runtime stack watermark. Carrier ERC reports 0 errors/0 warnings; carrier DRC reports 0 violations, 0 unconnected pads and 0 schematic-parity/footprint issues; mezzanine DRC reports 0 violations and 0 unconnected pads. The reproducible B2-M package contains 60 carrier and 51 mezzanine hashed release artifacts. These are local software/CAD results, not physical signal-integrity or power-fault validation.
 
 The topology still has hard limits: SPI1 failure removes both R1 and the NOR payload path; the MCU and 3.3 V rail remain common-cause domains. If SPI1 is unavailable, journal quorum alone is not enough to authorize relocation because the application payload cannot be verified. ECRG must defer. In the tested model AegisMem contains deeper sequential faults than the dual-bank baseline, but costs more recovery time and write/erase work. It is a fault-containment design, not a latency-optimised memory driver.
 
@@ -121,7 +125,7 @@ The engineering workflow separates software, target-build, CAD and circuit-model
 | B2-M ARM operational + factory images | Both builds and ELF/stack checks passed locally | Hosted ARM validation on the new commit is still pending |
 | B2-M failure-domain matrix | 11 physical domains; 7 service dependencies; 2-of-3 single/double-fault matrix generated | Deterministic dependency model; no invented FIT rates |
 | B2-M CAD | Carrier ERC 0/0; DRC 0; parity 0; mezzanine DRC 0 | CAD-only; physical fit, signal integrity and power validation remain open |
-| B2-M release integrity | 60 carrier + 50 mezzanine files SHA-256 verified | Includes Gerber copper/mask/paste/silkscreen/fab, PTH/NPTH drill, placement, STEP and SVG layers |
+| B2-M release integrity | 60 carrier + 51 mezzanine files SHA-256 verified | Includes Gerber copper/mask/paste/silkscreen/fab, PTH/NPTH drill, placement, STEP and copper-only SVG routing layers; visible silkscreen text bounds are checked separately |
 
 The comparison is deliberately not framed as a speed win: dual-bank was faster at k=1 in the same model, while its verified task-0 recovery fell to 0% from k>=2. At k>=10, the earlier campaign reports explicit fail-closed rather than continued service; those historical results are not mixed into the current k=1..9 campaign. See [the M4 cross-task methodology and results](docs/research/m4-cross-task-methodology.md), [the current M3 benchmark](docs/final-benchmark-summary.md), [the M3 audit history](docs/audit/m3-sequential-fault-campaign-2026-12-29.md) and [the M2 benchmark audit](docs/audit/m2-current-source-benchmark-2026-12-29.md).
 

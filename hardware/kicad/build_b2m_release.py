@@ -100,17 +100,39 @@ def export_one(cli:Path,key:str)->None:
  if key=="mezzanine": step_args.append("--no-optimize-step")
  step_args.append(str(pcb)); run(cli,step_args,base)
  run(cli,["pcb","export","svg","--layers","F.Cu,F.Silkscreen,F.Mask,Edge.Cuts",
-          "--mode-multi","--fit-page-to-board","--output",str(release/"renders"),str(pcb)],base)
+          "--mode-multi","--page-size-mode","2","--exclude-drawing-sheet","--fit-page-to-board","--output",str(release/"renders"),str(pcb)],base)
  run(cli,["pcb","export","svg","--layers","B.Cu,B.Silkscreen,B.Mask,Edge.Cuts",
-          "--mode-multi","--mirror","--fit-page-to-board","--output",str(release/"renders"),str(pcb)],base)
+          "--mode-multi","--mirror","--page-size-mode","2","--exclude-drawing-sheet","--fit-page-to-board","--output",str(release/"renders"),str(pcb)],base)
  run(cli,["pcb","export","svg","--layers","F.Cu,F.Silkscreen,Edge.Cuts",
-          "--mode-multi","--fit-page-to-board","--output",str(release/"renders"/"top"),str(pcb)],base)
+          "--mode-multi","--page-size-mode","2","--exclude-drawing-sheet","--fit-page-to-board","--output",str(release/"renders"/"top"),str(pcb)],base)
  run(cli,["pcb","export","svg","--layers","B.Cu,B.Silkscreen,Edge.Cuts",
-          "--mode-multi","--mirror","--fit-page-to-board","--output",str(release/"renders"/"bottom"),str(pcb)],base)
+          "--mode-multi","--mirror","--page-size-mode","2","--exclude-drawing-sheet","--fit-page-to-board","--output",str(release/"renders"/"bottom"),str(pcb)],base)
+
+ # README F.Cu/B.Cu plots are intentionally copper-only: do not mix silkscreen,
+ # mask openings or fabrication annotations into the routing illustrations.
+ # The companion F/B silkscreen and mask SVGs remain available in the release.
+ run(cli,["pcb","export","svg","--layers","F.Cu,Edge.Cuts",
+          "--mode-single","--page-size-mode","2","--exclude-drawing-sheet","--fit-page-to-board",
+          "--output",str(release/"renders"/f"{pcb.stem}-F_Cu.svg"),str(pcb)],base)
+ run(cli,["pcb","export","svg","--layers","B.Cu,Edge.Cuts",
+          "--mode-single","--mirror","--page-size-mode","2","--exclude-drawing-sheet","--fit-page-to-board",
+          "--output",str(release/"renders"/f"{pcb.stem}-B_Cu.svg"),str(pcb)],base)
+ run(cli,["pcb","export","svg","--layers","F.Cu,Edge.Cuts",
+          "--mode-multi","--page-size-mode","2","--exclude-drawing-sheet","--fit-page-to-board","--output",str(release/"renders"/"top"),str(pcb)],base)
+ run(cli,["pcb","export","svg","--layers","B.Cu,Edge.Cuts",
+          "--mode-multi","--mirror","--page-size-mode","2","--exclude-drawing-sheet","--fit-page-to-board","--output",str(release/"renders"/"bottom"),str(pcb)],base)
+
  # KiCad 10 SVG exports append trailing spaces to some self-closing tags.
  # Normalize generated SVG text before checksumming so git diff --check stays clean.
  for svg in release.rglob("*.svg"):
-  lines=svg.read_text(encoding="utf-8").splitlines()
+  svg_text=svg.read_text(encoding="utf-8")
+  # Edge.Cuts is a very pale grey in the default theme; darken and thicken
+  # its SVG stroke for README readability without changing copper or Gerbers.
+  svg_text=svg_text.replace(
+   "stroke:#D0D2CD; stroke-width:0.0500;",
+   "stroke:#344054; stroke-width:0.2500;",
+  )
+  lines=svg_text.splitlines()
   with svg.open("w",encoding="utf-8",newline="\n") as stream:
    stream.write("\n".join(line.rstrip() for line in lines)+"\n")
  for name in cfg["sources"]:

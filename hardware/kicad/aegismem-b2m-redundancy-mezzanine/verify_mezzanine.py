@@ -177,8 +177,8 @@ for ref, (cx, cy) in OUTRIGGER_HOLES.items():
 # this a conservative XY clearance screen; the final assembled STEP/fit check
 # and physical inspection are still required.
 RAIL_PATHS = (
-    ((66.0, 4.0), (87.5, 10.0)),
-    ((66.0, 44.0), (87.5, 42.0)),
+    ((66.0, 4.0), (88.5, 10.0)),
+    ((66.0, 44.0), (88.5, 42.0)),
 )
 MIN_COMPONENT_GAP_MM = 0.5
 
@@ -230,10 +230,50 @@ for fp in mezz.GetFootprints():
         if boss_gap < MIN_COMPONENT_GAP_MM:
             fail(f"rail end-boss XY envelope conflicts with mezzanine bottom-side {fp.GetReference()}: {boss_gap:.3f} mm")
 
+# Reject visible reference/value or drawing text that extends beyond the
+# physical board outline. This catches the H1 reference-field clipping that
+# previously appeared in the mezzanine layer artwork.
+outline = mezz.GetBoardEdgesBoundingBox()
+outline_min_x = outline.GetX() / 1_000_000
+outline_min_y = outline.GetY() / 1_000_000
+outline_max_x = (outline.GetX() + outline.GetWidth()) / 1_000_000
+outline_max_y = (outline.GetY() + outline.GetHeight()) / 1_000_000
+silk_layers = {pcbnew.F_SilkS, pcbnew.B_SilkS}
+
+
+def verify_silkscreen_text(item, description):
+    if not item.IsVisible() or item.GetLayer() not in silk_layers:
+        return
+    bounds = item.GetBoundingBox()
+    min_x = bounds.GetX() / 1_000_000
+    min_y = bounds.GetY() / 1_000_000
+    max_x = (bounds.GetX() + bounds.GetWidth()) / 1_000_000
+    max_y = (bounds.GetY() + bounds.GetHeight()) / 1_000_000
+    margin = 0.05
+    if (
+        min_x < outline_min_x + margin
+        or min_y < outline_min_y + margin
+        or max_x > outline_max_x - margin
+        or max_y > outline_max_y - margin
+    ):
+        fail(
+            f"silkscreen text outside board outline: {description} "
+            f"bounds=({min_x:.2f},{min_y:.2f})..({max_x:.2f},{max_y:.2f}) mm"
+        )
+
+
+for fp in mezz.GetFootprints():
+    verify_silkscreen_text(fp.Reference(), f"{fp.GetReference()} reference")
+    verify_silkscreen_text(fp.Value(), f"{fp.GetReference()} value")
+for drawing in mezz.GetDrawings():
+    if isinstance(drawing, pcbnew.PCB_TEXT):
+        verify_silkscreen_text(drawing, f"board text {drawing.GetText()!r}")
+
 print(f"PASS: {len(EXPECTED)} mezzanine pad nets match the circuit definition.")
 print("PASS: J1/J2 connector pads align to carrier J8/J7, including net names.")
 print("PASS: H1/H2 carrier alignment and H3/H4 outrigger mounting-hole geometry.")
 print("PASS: F.Cu/B.Cu keepouts and measured pad/track/via clearances.")
 if math.isfinite(min_projected_gap):
     print(f"PASS: minimum projected XY gap from rail outer edge to non-mounting footprint envelope: {min_projected_gap:.2f} mm.")
+print("PASS: all visible F/B silkscreen text bounds remain inside the mezzanine outline.")
 print("PASS: B.Cu GND plane and component-value checks.")

@@ -212,6 +212,21 @@ def verify(name,stem,revision,expected):
         required += ["final-erc.rpt","schematic.pdf","schematic.net","main-netlist.xml",f"renders/{stem}.svg"]
     for rel in required:
         if not (release/rel).is_file(): errors.append(f"{name}: missing required release artifact {rel}")
+    # README routing plots must contain copper plus a high-contrast board
+    # outline, with page title-block metadata excluded from the artwork.
+    for layer in ("F_Cu", "B_Cu"):
+        svg_path = release / "renders" / f"{stem}-{layer}.svg"
+        if not svg_path.is_file():
+            continue
+        svg_text = svg_path.read_text(encoding="utf-8")
+        expected_copper_stroke = "stroke:#C83434" if layer == "F_Cu" else "stroke:#4D7FC4"
+        if expected_copper_stroke not in svg_text:
+            errors.append(f"{name}: {layer} copper plot is missing copper geometry")
+        if "stroke:#344054; stroke-width:0.2500;" not in svg_text:
+            errors.append(f"{name}: {layer} plot is missing the high-contrast Edge.Cuts outline")
+        for stale_title in ("Rev: B2-M", "Title: AegisMem", "File: "):
+            if stale_title in svg_text:
+                errors.append(f"{name}: {layer} copper plot contains drawing-sheet title text {stale_title!r}")
     drc_path=release/"final-drc.rpt"
     if drc_path.is_file():
         report=drc_path.read_text(encoding="utf-8",errors="replace")
