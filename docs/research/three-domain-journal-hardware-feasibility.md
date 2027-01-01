@@ -147,7 +147,7 @@ Validated in the current local working tree:
 - scripted connector-pad and mounting-hole alignment check passed.
 
 Still required before fabrication/acceptance:
-- hosted CI on the new commit;
+- hosted GitHub Actions run #262 passed validation and target-build jobs on the current challenge revision; rerun CI after any subsequent firmware, CAD or release-source change;
 - 1:1 connector/mechanical fit check and physical assembly;
 - oscilloscope measurements at SPI1, SPI3 and I2C1 pins;
 - I2C rise-time and pull-up validation with actual board/cable capacitance;
