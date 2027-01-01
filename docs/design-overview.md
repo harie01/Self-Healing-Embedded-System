@@ -1,127 +1,119 @@
-# AegisMem Design Overview
+# AegisMem System Design Overview
 
-**Project:** AegisMem
-**Current carrier revision:** Rev B2-J
-**Track:** Electronics and Communication Engineering (ECE)
+**Current hardware candidate:** B2-M carrier + separate three-FRAM redundancy mezzanine  
+**Controller:** STM32L432KC on NUCLEO-L432KC  
+**Engineering status:** software and CAD candidate; physical qualification incomplete
 
-## 1. Problem
+## 1. Problem and scope
 
-Embedded systems often depend on non-volatile memory to retain configuration, event records, task state and application data. A corrupted or permanently failing storage region can cause repeated read failures, stale state, or a reboot loop if firmware repeatedly accesses the same logical address.
+Embedded controllers depend on non-volatile storage for application records, configuration and recovery metadata. A damaged region can cause repeated read failures, stale state or reboot loops if firmware continues to trust the same logical mapping.
 
-A watchdog can restart a controller, but it cannot repair a damaged data region or change the mapping that points to it. A robust system needs to validate its recovery source, isolate the suspect region, relocate recoverable data and reconstruct the transaction state after an interrupted operation.
+A watchdog can restart a controller, but it cannot reconstruct a trustworthy payload, repair a damaged NOR cell or make a failed storage path independent. AegisMem addresses this narrower problem with a bounded external-storage recovery manager: detect and corroborate integrity faults, validate a recovery source, persist transaction intent, relocate recoverable data, verify the destination and reconstruct interrupted transactions after reset.
 
-AegisMem addresses this specific problem for a bounded external SPI storage region. It is not a universal memory repair mechanism and does not repair arbitrary internal MCU flash.
+AegisMem is **not** a self-repairing memory IC, an SRAM BISR circuit, a universal internal-MCU-flash repair mechanism, a general-purpose filesystem or a certified automotive safety subsystem.
 
-## 2. Proposed solution
+## 2. Current B2-M system architecture
 
-AegisMem combines a portable C99 recovery engine with an STM32L432KC controller, external SPI NOR for managed data, SPI FeRAM for persistent recovery metadata, and an external reset/watchdog supervisor.
+The authoritative hardware candidate is B2-M. It supersedes B2-J as the current three-physical-domain engineering direction; B2-J remains a historical baseline.
 
-The recovery sequence is:
-
-1. Detect integrity evidence using SECDED ECC and block-level CRC32C.
-2. On an uncorrectable ECC/CRC observation, apply Temporal–Replica Corroboration (TRC): perform two additional full reads and compare raw codewords plus stored CRC. If samples disagree, log READ_INSTABILITY and defer destructive action for that health cycle.
-3. Classify stable media evidence separately from transient read-path and transport errors; do not treat every corrected bit as proof of a permanently bad cell.
-4. Verify the backup independently before destructive action.
-5. Persist recovery intent in the FeRAM journal.
-6. Reserve and prepare a spare NOR region.
-7. Copy data from the verified source and read back the complete destination.
-8. Commit the new logical mapping only after verification.
-9. Resume or resolve an interrupted transaction during cold boot.
-10. Continue in a defined degraded mode or fail closed if no trustworthy recovery path remains.
-
-## 3. Current hardware architecture
-
-| Component | Current B2-J selection | Role |
+| Element | B2-M implementation | Responsibility |
 |---|---|---|
-| MCU | STM32L432KC on NUCLEO-L432KC | Runs the recovery engine and controls SPI devices |
-| External NOR | Winbond W25Q16RVCNJM, 16 Mbit | Managed payload and spare regions |
-| Journal FRAM | RAMXEED MB85RS64T, 64 Kbit | Persistent recovery metadata |
-| Supervisor | TI TPS3828-33DBVR | Active-low reset and watchdog supervision |
-| Carrier | KiCad Rev B2-J | Connects external storage and supervisor to the NUCLEO |
+| MCU | STM32L432KC on NUCLEO-L432KC | Executes recovery state machine and controls storage |
+| Payload | Winbond W25Q16RVCNJM, 16 Mbit / 2 MiB, SPI1 | Managed application region and spare NOR blocks |
+| R0 | MB85RS64TPNF-G-AME2, SPI3 | First physical journal/wear-metadata replica |
+| R1 | MB85RS64TPNF-G-AME2, SPI1 | Second physical journal/wear-metadata replica on mezzanine |
+| R2 | MB85RC64TA, I2C1 address 0x50 | Third physical journal/wear-metadata replica on mezzanine |
+| Supervisor | TI TPS3828-33 | External reset/watchdog supervision |
+| Carrier | 2-layer, 70 × 48 mm | NUCLEO interface, NOR, R0, supervisor and mezzanine headers |
+| Mezzanine | 2-layer, 44 × 46 mm | R1 and R2 FRAM devices, pull-ups, local decoupling and test points |
 
-The carrier uses a shared SPI bus with separate NOR and FRAM chip-selects. The latest firmware profile uses a 2 MHz SPI clock and low GPIO speed on PB3/PB4/PB5 for NUCLEO-L432KC (legacy Rev A uses PA5/PA6/PA7). The carrier itself does not contain a separate MCU or a second independent storage die.
+### 2.1 Physical bus mapping
 
-The three logical journal replicas share one FRAM package, power rail, SPI bus and controller. They are record-level redundancy, not independent physical failure domains. The active data, backup data and Golden Core also share one NOR die.
+- **SPI3 / R0:** PB3 SCK, PB4 MISO, PB5 MOSI, PB0 chip select. SB15 must be open to isolate the NUCLEO user-LED load; SWO is unavailable while PB3 is used for SPI3 SCK. SWD remains available.
+- **SPI1 / NOR + R1:** PA5 SCK, PA6 MISO, PA7 MOSI. NOR uses PA4 chip select; R1 uses PA8 chip select. Access is serialized because both devices share the SPI1 wires.
+- **I2C1 / R2:** PB6 SCL, PB7 SDA, 7-bit address 0x50, initially 100 kHz. SB16 and SB18 must be open to isolate the NUCLEO A4/A5 connections.
+- **Mezzanine interface:** carrier J7 carries 3V3, GND, I2C1 SCL/SDA and R1 CS; J8 carries SPI1 SCK, GND, MISO and MOSI. Bottom-side mezzanine sockets mate with the carrier headers. CAD coordinate alignment is checked; connector engagement, spacer height and underside clearance are not physically qualified.
 
-## 4. What is innovative
+The three FRAMs have separate dies and communication paths, but they share the controller and 3.3 V rail. R1 also shares SPI1 with the NOR. Therefore, this is three-device journal redundancy, not full end-to-end system independence.
 
-The project does not claim to invent ECC, CRC, bad-block management, wear levelling, journaling, watchdogs or memory self-test. Those are established techniques.
+### 2.2 Journal quorum and commit protocol
 
-The defensible innovation is their integration into a small, explainable embedded recovery workflow:
+Six alternating journal slots are distributed as two slots per physical FRAM: slots 0–1 on R0, 2–3 on R1 and 4–5 on R2. Wear metadata is also replicated across the three devices. A generation is authoritative only when at least two distinct devices contain matching valid generation/map or wear metadata with valid CRC.
 
-- **Evidence-based fault classification:** correctable ECC evidence, CRC mismatch, verified readback result and verified backup state are treated as different evidence, not collapsed into one generic memory error.
-- **Temporal–Replica Corroboration (TRC):** an uncorrectable ECC/CRC sample is re-read twice and compared byte-for-byte before a region can be treated as persistently damaged. Disagreeing samples are logged and deferred without consuming a spare. This is implemented and host-tested; it is not yet validated against physical SPI noise.
-- **Recovery before remapping:** the system verifies that a usable source exists before it erases or overwrites a destination.
-- **Transactional relocation:** recovery intent is persisted before destructive NOR operations; the replacement is read back and verified before the logical mapping changes.
-- **Cold-boot reconstruction:** after power loss, the firmware resolves the persisted transaction rather than assuming the last RAM state was committed.
-- **Health-gated watchdog policy:** WDI service is tied to accepted system/task health and recovery progress, not to an unconditional periodic heartbeat.
-- **Explicit degraded/fail-closed behaviour:** non-critical service can be shed when safe recovery capacity is exhausted; the system must stop exposing untrusted state when no safe source remains.
+A commit follows this sequence:
 
-The novelty is the bounded orchestration and verification of these mechanisms under a low-cost MCU, small FeRAM journal, NOR erase geometry, limited RAM and watchdog timing constraints. It is a system-level engineering contribution, not a new memory-cell technology.
+1. Read and validate both alternating slots on every reachable FRAM.
+2. Select a journal map only when at least two physical devices agree on the same valid generation and map.
+3. Treat a higher sequence on one divergent device as a minority, not as authority. Preserve the quorum and heal the divergent device's inactive slot from the majority map before the next new commit.
+4. Write the next generation to inactive slots and require complete write/read-back decode and CRC verification on each device.
+5. Acknowledge only after two distinct physical devices verify the same generation. If fewer than two verify, return a journal error and prohibit NOR erase or relocation.
 
-### Comparison with established storage stacks
+Three different generations, equal-generation content conflict or no two-device majority result in JOURNAL_CORRUPT and fail-closed behaviour. Two unavailable FRAMs leave no quorum. Factory provisioning requires all three devices; normal operation can continue with any two healthy domains.
 
-This project must be positioned honestly against existing work. littlefs already provides power-loss-safe copy-on-write filesystem operations, dynamic wear levelling and bad-block handling. Zephyr NVS already provides flash-backed key/value storage using a FIFO-managed circular buffer, sector recycling and CRC-protected metadata. AegisMem is not a replacement for either and does not claim to be a better general-purpose filesystem.
+### 2.3 Failure-domain limits
 
-Its intended scope is narrower: a fixed logical-record service that tracks fault evidence, validates an independent recovery source, journals a relocation transaction, verifies the replacement before remapping, reconstructs interrupted state at cold boot, and gates an external watchdog on system health. The distinguishing contribution is this integration and policy in a small MCU/NOR/FeRAM design, not the invention of the underlying storage primitives.
-
-## 5. Feasibility
-
-### What is feasible now
-
-- The core is portable C99 and can be compiled and tested on a host.
-- The STM32L432KC firmware target has a cross-build path.
-- The selected NOR and FeRAM support SPI operation at rates above the current 2 MHz firmware clock. The exact W25Q16RVCNJM order code is valid, but a distributor listing reports it as not normally stocked with a 32-week manufacturer lead time; procurement/sample availability is a schedule risk and must be checked before fabrication.
-- The journal metadata is small relative to the 8 KiB FRAM capacity.
-- The NOR page-program and sector-erase geometry is represented in the storage adapter and virtual-device tests.
-- Deterministic software fault injection exercises corruption, stuck-at faults, interrupted transactions and cold-boot recovery.
-- The B2-J carrier has KiCad ERC/DRC and netlist/connector checks.
-- A new ngspice testbench covers the supply/load envelope, supervisor reset timing, WDI bias, watchdog timing, SPI edge/load behaviour and an intentional MISO-contention fault case.
-
-### What is not yet proven
-
-- The carrier has not been physically assembled and powered.
-- The NUCLEO 3.3 V source impedance and complete-node current are assumptions in the SPICE model, not measurements.
-- NOR/FRAM are represented by datasheet-bounded load/capacitance envelopes, not transistor-level silicon models.
-- Actual SPI ringing, reset waveforms, watchdog timing, brownout behaviour and connector mating require a physical board and instruments.
-- Worst-case complete health-cycle time must be measured against the TPS3828 minimum 0.9 s watchdog timeout.
-- Power-loss data integrity on real NOR/FRAM requires controlled physical power-cut testing.
-- Common-mode failure of the MCU, power rail, shared SPI bus, NOR die or FRAM die is not eliminated by the current architecture.
-
-## 6. Validation methodology
-
-Evidence is built in layers; each layer has a defined claim boundary.
-
-| Layer | Method | What it can establish |
+| Fault | What remains | Required policy |
 |---|---|---|
-| Algorithm | C99 unit/integration tests, sanitizers and deterministic fault injection | Engine invariants and software recovery behaviour |
-| Persistence model | Physical NOR geometry and power-cut model tests | Correctness against the implemented device model |
-| Firmware integration | Host builds of actual NOR/FRAM drivers and physical adapter | Driver behaviour against controlled software devices |
-| Virtual HIL | Stateful virtual SPI devices and injected transport faults | Firmware protocol handling, not electrical behaviour |
-| Circuit SPICE | Datasheet-bounded transient models and parameter sweeps | First-order rail, reset, WDI and SPI electrical margins under stated assumptions |
-| PCB CAD | KiCad ERC, DRC, netlist parity, pin-map and STEP checks | Design/export consistency, not assembled-board function |
-| Physical HIL | Oscilloscope, logic analyser, current probe and controlled power-cut rig | Actual electrical operation and recovery behaviour on the prototype |
+| One FRAM die/domain unavailable | Two FRAM devices and NOR may remain | Continue degraded with a verified 2-of-3 quorum |
+| Two FRAM devices unavailable | No majority | Fail closed; no journal commit or destructive NOR operation |
+| SPI1 unavailable | R0 and R2 journal paths may remain; NOR and R1 are unavailable | Preserve evidence; defer relocation because the payload path is unavailable |
+| NOR die unavailable | Journal may remain available | Do not invent a restore source; reject/defer recovery |
+| Common 3.3 V rail failure | No live storage bus | Common-cause cut set; not tolerated |
+| MCU failure | Persistent data may remain, but no recovery executor is available | Outside the B2-M fault-tolerance claim |
 
-The simulation and validation artifacts are reproducible from the repository. Raw results, commands, software versions and limitations must be retained with every reported result.
+The 2-of-3 journal does not make the MCU, power rail or payload device redundant. In particular, journal quorum is necessary but not sufficient to authorize relocation: the payload source must also be independently verified and reachable.
 
-## 7. Competition positioning
+## 3. Recovery algorithm and defensible innovation
 
-AEGISMEM belongs in the ECE track because the contribution spans digital logic, non-volatile storage interfaces, embedded firmware, reset/watchdog supervision, PCB design and power-failure behaviour.
+AegisMem combines established ECC, CRC, journaling, bad-region management and watchdog techniques. Its contribution is their bounded, evidence-driven orchestration under a small MCU, NOR erase geometry, limited RAM and power-interruption constraints. It does not claim to invent these primitives.
 
-Present it as a **self-healing external storage subsystem for embedded controllers**, not as a generic software application or an AI product.
+1. Detect integrity evidence using SECDED ECC and block CRC32C.
+2. Apply **Temporal-Replica Corroboration (TRC)** to integrity-failing reads: perform two additional complete reads and compare raw codewords and stored CRC. A changing sample is READ_INSTABILITY and defers destructive action; repeated reads are temporal evidence, not independent physical replicas.
+3. Separate media-integrity evidence from transient transport faults. Timeout, bus error or unstable reads do not prove a damaged NOR cell.
+4. Verify the active payload or backup independently before choosing a recovery source.
+5. Evaluate the **Evidence-Convergent Recovery Gate (ECRG)**. It requires convergent fault evidence, valid source data, healthy transport and a read-only 2-of-3 journal quorum.
+6. Persist recovery intent before destructive NOR operations.
+7. Quarantine the affected logical region, allocate a spare, copy from the verified source and read back the destination.
+8. Commit the new logical mapping only after the destination verifies.
+9. Reconstruct or resolve interrupted transactions during cold boot.
+10. Continue in a defined degraded state or fail closed when no trustworthy recovery path remains.
 
-The strongest demonstration is a controlled fault sequence: corrupt a logical block, show the ECC/CRC evidence, verify the backup, persist the recovery intent, relocate to a spare, confirm readback, and reboot at selected transaction boundaries to show that the journal restores a consistent mapping.
+ECRG decisions are DEFER, REJECT, AUTHORIZE_RELOCATION and AUTHORIZE_BACKUP_REPAIR. An authorization decision is not itself a storage mutation; the later journal commit remains the durability barrier. Backup refresh may use only independently verified active data.
 
-Do not claim 100% real-world reliability, radiation tolerance, automotive qualification, zero power-fail data loss on physical hardware, or measured power compliance until those claims have corresponding physical evidence.
+## 4. Diagnostics and future AI boundary
 
-## 8. Key references
+The current web console performs deterministic, local analysis of the bounded firmware event stream. It decodes event codes, evidence flags and ECRG predicates; checks sequence consistency and gate logic; and exports local Markdown, JSON and CSV reports. Optional Web Serial capture is read-only and bounded. No telemetry is uploaded, and the console cannot write FRAM/NOR, remap blocks, erase storage, reset the MCU or service the watchdog.
 
-- Winbond W25Q16RVCNJM exact-order-code listing and lead-time caveat: https://www.digikey.com/en/products/detail/winbond-electronics/W25Q16RVCNJM/29746432
-- RAMXEED MB85RS64TPNF-G-AME2 product listing: https://www.ramxeed.com/products/feram/feram-products.html
-- Winbond W25Q16RV transition notice: https://www.anglia.com/registration/pcn_ptn/docs/ptn/PTNW25Q16J280126.pdf
-- littlefs design document (copy-on-write, power-loss and wear-leveling architecture): https://github.com/littlefs-project/littlefs/blob/master/DESIGN.md
-- Zephyr NVS documentation (flash-backed key/value storage, sector recycling and CRC metadata): https://docs.zephyrproject.org/latest/services/storage/nvs/nvs.html
-- TI TPS382x datasheet Rev O: https://www.ti.com/lit/ds/symlink/tps3828.pdf
-- Winbond W25Q16RV datasheet Rev J: https://mm.digikey.com/Volume0/opasdata/d220001/medias/docus/8919/W25Q16RV.pdf
-- RAMXEED MB85RS64T datasheet: https://www.ramxeed.com/assets/images/products/datasheet/FeRAM/s3/MB85RS64T-DS3v1-E.pdf
-- ST STM32L432KC datasheet DS11451 Rev 4: https://www.st.com/resource/en/datasheet/stm32l432kc.pdf
+A future provider-neutral AI integration contract is documented separately. It defines explicit provider-specific consent, sanitized numeric evidence, privacy/capability checks, bounded invocation and evidence-linked response validation. **No AI provider, model runtime, inference endpoint or live AI call is implemented.** Any future AI output is advisory only. The deterministic C firmware remains the sole authority for quarantine, journal commit, relocation, backup repair and watchdog behaviour.
+
+See [AI integration and safety boundary](ai-integration.md).
+
+## 5. Validation model and evidence boundaries
+
+| Evidence layer | Current method | What it establishes | What it does not establish |
+|---|---|---|---|
+| Core software | C99 unit/integration tests and deterministic fault injection | Tested state-machine and recovery invariants | Field reliability or physical storage behaviour |
+| Firmware drivers | Host tests, physical-HAL test doubles and virtual-SPI HIL | Driver protocol handling and fault-path behaviour | Electrical signal integrity on a populated board |
+| ARM target | GNU Arm cross-build and ELF/stack checks | Target image builds and static image constraints | Flash/execute success or measured runtime stack watermark |
+| CAD | KiCad ERC/DRC, netlist parity, pin-map and connector-alignment checks | Schematic/PCB consistency and routed connectivity | Mechanical mating, solder quality, power integrity or EMC |
+| Circuit models | ngspice behavioural cases | First-order behaviour under stated model assumptions | Transistor-level silicon behaviour or measured waveforms |
+| Physical HIL | Not yet completed | Required future evidence | No physical qualification claim is currently permitted |
+
+The current B2-M evidence reported by the repository includes a 24/24 firmware driver suite, local operational and factory ARM builds with ELF/stack checks, carrier ERC 0 errors/0 warnings, carrier DRC 0 violations/0 unconnected items, mezzanine DRC 0 violations/0 unconnected items, and zero unrouted nets reported by the autorouter. The integrated host/core/firmware/HIL/release/failure-domain suite is reported as 20/20 steps. These are software and CAD results; hosted validation on the final revision and physical acceptance remain separate gates.
+
+Before fabrication or acceptance, complete: hosted CI on the final source revision; 1:1 fit/overlay and real NUCLEO mating checks; review of the mezzanine socket 3D-model self-interference warning; oscilloscope/logic-analyser checks on SPI1, SPI3 and I2C1; I2C rise-time and pull-up measurements; rail transient/current and brownout/reset/watchdog timing measurements; per-device removal, stuck-bus, NACK, write-protect and power-cut fault injection; NOR erase power-cut tests; FRAM retention/endurance checks; and runtime stack high-water measurement.
+
+## 6. Project positioning
+
+Position AegisMem as a **transactional fault-containment and recovery manager for a bounded external non-volatile storage region**. It is an ECE system project spanning digital integrity logic, embedded C, serial memory interfaces, reset/watchdog supervision, PCB design and power-failure behaviour.
+
+Do not claim universal memory repair, zero data loss on physical hardware, automotive qualification, radiation tolerance, safety certification or measured power compliance without corresponding physical evidence.
+
+## 7. Primary engineering references
+
+- [B2-M three-domain journal architecture and hardware feasibility](research/three-domain-journal-hardware-feasibility.md)
+- [ECRG and journal failure-domain design](research/ecrg-and-journal-failure-domains.md)
+- [B2-M carrier design notes](../hardware/kicad/aegismem-nucleo-carrier-rev-b2m/README.md)
+- [B2-M mezzanine design notes](../hardware/kicad/aegismem-b2m-redundancy-mezzanine/README.md)
+- [AI integration and safety boundary](ai-integration.md)
+- [Engineering methodology](engineering-methodology.md)
