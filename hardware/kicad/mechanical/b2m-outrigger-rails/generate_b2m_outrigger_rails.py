@@ -298,7 +298,7 @@ def render_stack_v2(rails: dict[str, trimesh.Trimesh]) -> None:
     ax.annotate("Mezzanine H3/H4\nM2.5 insert supports", xy=(88.5, 42), xytext=(91, 54),
                 arrowprops={"arrowstyle": "->", "color": ink}, fontsize=9, color=ink, ha="center")
     ax.text(4, 44, "CARRIER", color=carrier_color, fontsize=10, weight="bold")
-    ax.text(52, 5, "MEZZANINE", color=mezz_color, fontsize=10, weight="bold")
+    ax.text(52, 33, "MEZZANINE", color=mezz_color, fontsize=10, weight="bold")
     ax.set_aspect("equal", adjustable="box")
     ax.set_xlim(-7, 103)
     ax.set_ylim(-11, 61)
