@@ -62,7 +62,7 @@
 <text class="head" x="1035" y="505" text-anchor="middle">R2 · FRAM U2</text>
 <text class="body" x="1035" y="533" text-anchor="middle">MB85RC64TA</text>
 <text class="small" x="1035" y="555" text-anchor="middle">I2C1 · address 0x50</text>
-<path class="bus" d="M460 558 H850 V520 H930"/>
+<path class="bus" d="M280 595 V790 H870 V520 H930"/>
 <text class="small" x="1035" y="622" text-anchor="middle">J7 / J8 board-to-board</text>
 <text class="small" x="1035" y="648" text-anchor="middle">44 × 46 mm · 2 copper layers</text>
 <text class="small" x="1035" y="674" text-anchor="middle">M2.5 support + nominal 8 mm spacers</text>
@@ -72,8 +72,10 @@
 <text class="body" x="1355" y="460" text-anchor="middle">External supervisor</text>
 <text class="small" x="1355" y="490" text-anchor="middle">MCU WDI → supervisor</text>
 <text class="small" x="1355" y="516" text-anchor="middle">Supervisor RESET → MCU</text>
-<path class="line" d="M460 410 H1200 V440 H1220"/>
-<path class="line" d="M1220 500 H1195 V570 H460"/>
+<path class="line" d="M460 410 H480 V370 H1200 V440 H1220"/>
+<text class="small" x="840" y="360" text-anchor="middle">WDI</text>
+<path class="line" d="M1220 500 H1190 V780 H480 V570 H460"/>
+<text class="small" x="840" y="770" text-anchor="middle">RESET / NRST</text>
 <rect class="pill" x="1220" y="590" width="270" height="184" rx="12"/>
 <text class="head" x="1355" y="628" text-anchor="middle">2-of-3 physical quorum</text>
 <text class="body" x="1355" y="660" text-anchor="middle">R0 + R1 + R2</text>
