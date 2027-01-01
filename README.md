@@ -6,23 +6,31 @@ AegisMem is an ECE-oriented embedded prototype. Its portable C99 engine checks p
 
 The current three-domain engineering candidate is **B2-M**: a NUCLEO-L432KC carrier plus a separate FRAM redundancy mezzanine. B2-J remains the earlier single-FRAM baseline. B2-M adds independent SPI3, SPI1 and I2C1 FRAM domains while retaining the single MCU and common 3.3 V rail as declared common-cause limits.
 
-## PCB preview
+## Latest PCB design — B2-M
 
-| B2-M carrier top | B2-M redundancy mezzanine top |
+The current hardware is a two-board stack: the NUCLEO carrier holds the controller, NOR, R0 FRAM and supervisor; the separate mezzanine adds R1 and R2. The following are the **latest KiCad-generated copper-layer plots** from the B2-M release directories (not 3D renders).
+
+### NUCLEO carrier · 70 × 48 mm · 2 copper layers
+
+| Top copper · F.Cu | Bottom copper · B.Cu |
 |---|---|
-| [Carrier front copper SVG](hardware/kicad/aegismem-nucleo-carrier-rev-b2m/release/renders/aegismem-nucleo-carrier-F_Cu.svg) | [Mezzanine front copper SVG](hardware/kicad/aegismem-b2m-redundancy-mezzanine/release/renders/aegismem-b2m-redundancy-mezzanine-F_Cu.svg) |
-| [Carrier CAD source](hardware/kicad/aegismem-nucleo-carrier-rev-b2m/) | [Mezzanine CAD source](hardware/kicad/aegismem-b2m-redundancy-mezzanine/) |
-| [Earlier B2-J baseline](hardware/kicad/aegismem-nucleo-carrier-rev-b2j/) | Versioned KiCad sources and manufacturing exports |
+| ![B2-M carrier top copper layer](hardware/kicad/aegismem-nucleo-carrier-rev-b2m/release/renders/aegismem-nucleo-carrier-F_Cu.svg) | ![B2-M carrier bottom copper layer](hardware/kicad/aegismem-nucleo-carrier-rev-b2m/release/renders/aegismem-nucleo-carrier-B_Cu.svg) |
 
-| B2-M carrier bottom | B2-M redundancy mezzanine bottom |
+[Open carrier KiCad project and release files](hardware/kicad/aegismem-nucleo-carrier-rev-b2m/)
+
+### Three-FRAM redundancy mezzanine · 44 × 46 mm · 2 copper layers
+
+| Top copper · F.Cu | Bottom copper · B.Cu |
 |---|---|
-| [Carrier back copper/silkscreen SVG](hardware/kicad/aegismem-nucleo-carrier-rev-b2m/release/renders/aegismem-nucleo-carrier-B_Cu.svg) | [Mezzanine back copper/silkscreen SVG](hardware/kicad/aegismem-b2m-redundancy-mezzanine/release/renders/aegismem-b2m-redundancy-mezzanine-B_Cu.svg) |
+| ![B2-M mezzanine top copper layer](hardware/kicad/aegismem-b2m-redundancy-mezzanine/release/renders/aegismem-b2m-redundancy-mezzanine-F_Cu.svg) | ![B2-M mezzanine bottom copper layer](hardware/kicad/aegismem-b2m-redundancy-mezzanine/release/renders/aegismem-b2m-redundancy-mezzanine-B_Cu.svg) |
 
-The carrier hosts the NUCLEO-L432KC. The mezzanine mounts above the carrier through J7/J8 and two aligned M2.5 supports. CAD alignment is checked; physical mating and clearance are not yet validated.
+[Open mezzanine KiCad project and release files](hardware/kicad/aegismem-b2m-redundancy-mezzanine/)
+
+The mezzanine mounts above the carrier through J7/J8 and two aligned M2.5 supports. CAD connector-pad and mounting-hole alignment is checked; physical mating, spacer height and underside clearance are not yet validated.
 
 ## System block diagram
 
-![AegisMem hardware block diagram](docs/figures/aegismem-hardware-block-diagram.svg)
+![AegisMem B2-M three-physical-domain system architecture](docs/figures/aegismem-hardware-block-diagram.svg)
 
 ## Schematic and CAD
 
@@ -110,7 +118,7 @@ The comparison is deliberately not framed as a speed win: dual-bank was faster a
 
 ### Grok 47-finding audit
 
-The latest closure register records **28 closed, 16 partial and 3 open** findings. It is not a 100% closure. The WDI debug-isolation design is now a separate B2-K candidate (CAD-verified, physical verification pending). The three open PCB items are bulk-capacitor/SPI-probe/MISO-bias additions, J7 protection, and routing/placement simplification. See [the full finding-by-finding closure register](docs/audit/grok-fixes-closure.md) and [the engineering stage ledger](docs/engineering-stage-ledger.md).
+The 47-finding Grok register is a **legacy B2-J/B2-K audit**, not a closure score for the current B2-M carrier-plus-mezzanine revision. Its latest recorded count is 29 closed, 15 partial and 3 open; physical-fit and electrical qualification items remain outside CAD-only closure. Do not transfer that count to B2-M. See [the full historical finding-by-finding register](docs/audit/grok-fixes-closure.md), [the B2-M architecture and feasibility record](docs/research/three-domain-journal-hardware-feasibility.md), and [the engineering stage ledger](docs/engineering-stage-ledger.md).
 
 ## Feasibility and limitations
 
@@ -152,7 +160,7 @@ The authoritative B2-M carrier project is hardware/kicad/aegismem-nucleo-carrier
 - [AI diagnostic integration and safety boundary](docs/ai-integration.md)
 - [B2-M assembly and bring-up](docs/hardware/b2m-assembly-and-bringup.md)
 - [ECRG and journal failure-domain design](docs/research/ecrg-and-journal-failure-domains.md)
-- [Design overview](docs/design-overview.md)
+- [Current B2-M system design overview](docs/design-overview.md)
 - [Engineering methodology](docs/engineering-methodology.md)
 - [Target timing budget](docs/target-timing-budget.md)
 - [Physical validation plan - B2-J](docs/hardware/physical-validation-plan-rev-b2j.md)
