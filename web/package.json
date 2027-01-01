@@ -6,9 +6,10 @@
   "scripts": {
     "postinstall": "node scripts/copy-occt-assets.mjs",
     "dev": "vite --host 0.0.0.0",
-    "build": "tsc -b && npm run test:diagnostics && vite build",
+    "build": "tsc -b && npm run test:diagnostics && npm run test:cad && vite build",
     "preview": "vite preview --host 0.0.0.0",
-    "test:diagnostics": "node scripts/test-diagnostics.cjs"
+    "test:diagnostics": "node scripts/test-diagnostics.cjs",
+    "test:cad": "node scripts/test-cad-step.mjs"
   },
   "dependencies": {
     "@sunbox/occt-import-js": "0.0.29",

@@ -5,6 +5,7 @@ import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 type MeshPayload = {
   name?: string;
   color?: number[];
+  brep_faces?: { first: number; last: number; color?: number[] | null }[];
   attributes: { position: { array: number[] }; normal?: { array: number[] } };
   index?: { array: number[] };
 };
@@ -12,7 +13,7 @@ type ImportPayload = { success: boolean; meshes?: MeshPayload[]; error?: { messa
 
 const CAD_HOME_DIRECTION = new THREE.Vector3(1.4, -1.5, 1.55).normalize();
 
-export default function PcbViewer({ stepUrl }: { stepUrl: string }) {
+export default function PcbViewer({ stepUrl, boardLabel, boardDimensions, boardThickness, assemblyNote }: { stepUrl: string; boardLabel: string; boardDimensions: string; boardThickness: string; assemblyNote: string }) {
   const host = useRef<HTMLDivElement>(null);
   const [status, setStatus] = useState("Preparing CAD viewer…");
   const [meshCount, setMeshCount] = useState(0);
@@ -32,7 +33,7 @@ export default function PcbViewer({ stepUrl }: { stepUrl: string }) {
     let homePosition = new THREE.Vector3();
     let homeTarget = new THREE.Vector3();
     const homeUp = new THREE.Vector3(0, 0, 1);
-    const originalMaterials = new Map<THREE.Mesh, THREE.MeshStandardMaterial>();
+    const originalMaterials = new Map<THREE.Mesh, THREE.MeshStandardMaterial[]>();
 
     const scene = new THREE.Scene();
     scene.background = new THREE.Color("#171b1e");
@@ -45,8 +46,9 @@ export default function PcbViewer({ stepUrl }: { stepUrl: string }) {
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.setSize(node.clientWidth, node.clientHeight);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.12;
+    // Preserve the STEP RGB values; strong filmic tone mapping visibly shifts PCB and component colours.
+    renderer.toneMapping = THREE.NoToneMapping;
+    renderer.toneMappingExposure = 1;
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.setClearColor("#171b1e", 1);
@@ -56,8 +58,8 @@ export default function PcbViewer({ stepUrl }: { stepUrl: string }) {
     renderer.domElement.style.height = "100%";
     renderer.domElement.style.cursor = "grab";
 
-    scene.add(new THREE.HemisphereLight(0xeaf1f5, 0x34413d, 2.0));
-    const key = new THREE.DirectionalLight(0xfff4df, 3.0);
+    scene.add(new THREE.HemisphereLight(0xeaf1f5, 0x34413d, 1.15));
+    const key = new THREE.DirectionalLight(0xfff4df, 1.7);
     key.position.set(100, -130, 180);
     key.castShadow = true;
     key.shadow.mapSize.set(2048, 2048);
@@ -66,10 +68,10 @@ export default function PcbViewer({ stepUrl }: { stepUrl: string }) {
     key.shadow.bias = -0.00018;
     key.shadow.normalBias = 0.025;
     scene.add(key);
-    const fill = new THREE.DirectionalLight(0xd7e5f2, 1.45);
+    const fill = new THREE.DirectionalLight(0xd7e5f2, 0.7);
     fill.position.set(-130, 75, 115);
     scene.add(fill);
-    const rim = new THREE.DirectionalLight(0xffffff, 0.85);
+    const rim = new THREE.DirectionalLight(0xffffff, 0.35);
     rim.position.set(20, 150, 125);
     scene.add(rim);
 
@@ -84,7 +86,7 @@ export default function PcbViewer({ stepUrl }: { stepUrl: string }) {
     controls.maxDistance = 1800;
 
     const model = new THREE.Group();
-    model.name = "AegisMem carrier assembly";
+    model.name = "AegisMem " + boardLabel;
     scene.add(model);
 
     const ground = new THREE.Mesh(
@@ -114,18 +116,14 @@ export default function PcbViewer({ stepUrl }: { stepUrl: string }) {
     const applyHighlight = () => {
       model.traverse(object => {
         if (!(object instanceof THREE.Mesh)) return;
-        const material = originalMaterials.get(object);
-        if (!material) return;
-        if (object === selectedMesh) {
-          material.emissive.set("#a77d38");
-          material.emissiveIntensity = 0.28;
-        } else if (object === hoveredMesh) {
-          material.emissive.set("#557f91");
-          material.emissiveIntensity = 0.2;
-        } else {
-          material.emissive.set("#000000");
-          material.emissiveIntensity = 0;
-        }
+        const materials = originalMaterials.get(object);
+        if (!materials) return;
+        const highlight = object === selectedMesh ? "#a77d38" : object === hoveredMesh ? "#557f91" : "#000000";
+        const intensity = object === selectedMesh ? 0.28 : object === hoveredMesh ? 0.2 : 0;
+        materials.forEach(material => {
+          material.emissive.set(highlight);
+          material.emissiveIntensity = intensity;
+        });
       });
     };
 
@@ -195,7 +193,8 @@ export default function PcbViewer({ stepUrl }: { stepUrl: string }) {
     };
     animate();
 
-    const worker = new Worker("/vendor/occt-import-js/occt-import-js-worker.js");
+    // The packaged OCCT worker is a classic worker that uses dynamic import() internally.
+    const worker = new Worker(new URL("/vendor/occt-import-js/occt-import-js-worker.js", window.location.href));
     worker.onmessage = (event: MessageEvent<ImportPayload>) => {
       if (disposed) return;
       const payload = event.data;
@@ -215,25 +214,42 @@ export default function PcbViewer({ stepUrl }: { stepUrl: string }) {
         if (item.index?.array?.length) geometry.setIndex(item.index.array);
         geometry.computeBoundingSphere();
 
-        const rgb = item.color && item.color.length >= 3 ? item.color : [0.68, 0.72, 0.77];
-        const color = new THREE.Color().setRGB(
-          THREE.MathUtils.clamp(rgb[0], 0, 1),
-          THREE.MathUtils.clamp(rgb[1], 0, 1),
-          THREE.MathUtils.clamp(rgb[2], 0, 1),
-          THREE.SRGBColorSpace
-        );
-        const material = new THREE.MeshStandardMaterial({
-          color,
-          metalness: 0.12,
-          roughness: 0.68,
-          side: THREE.DoubleSide
-        });
-        const mesh = new THREE.Mesh(geometry, material);
+        const fallbackRgb = item.color && item.color.length >= 3 ? item.color : [0.68, 0.72, 0.77];
+        const materialByColor = new Map<string, number>();
+        const materials: THREE.MeshStandardMaterial[] = [];
+        const materialIndexFor = (rgb?: number[] | null) => {
+          const source = rgb && rgb.length >= 3 ? rgb : fallbackRgb;
+          const clamped = source.slice(0, 3).map(value => THREE.MathUtils.clamp(value, 0, 1));
+          const key = clamped.map(value => value.toFixed(6)).join(",");
+          const existing = materialByColor.get(key);
+          if (existing !== undefined) return existing;
+          const color = new THREE.Color().setRGB(clamped[0], clamped[1], clamped[2], THREE.SRGBColorSpace);
+          const index = materials.length;
+          materials.push(new THREE.MeshStandardMaterial({ color, metalness: 0.04, roughness: 0.72, side: THREE.DoubleSide }));
+          materialByColor.set(key, index);
+          return index;
+        };
+        const faces = item.brep_faces ?? [];
+        const indexCount = geometry.index?.count ?? geometry.getAttribute("position").count;
+        let faceGroupsValid = faces.length > 0;
+        let previousTriangle = -1;
+        for (const face of faces) {
+          if (!Number.isInteger(face.first) || !Number.isInteger(face.last) || face.first < 0 || face.last < face.first || face.last * 3 + 2 >= indexCount || face.first <= previousTriangle) { faceGroupsValid = false; break; }
+          previousTriangle = face.last;
+        }
+        if (faceGroupsValid) {
+          for (const face of faces) geometry.addGroup(face.first * 3, (face.last - face.first + 1) * 3, materialIndexFor(face.color));
+        } else {
+          geometry.clearGroups();
+          materialIndexFor(fallbackRgb);
+        }
+        geometry.computeBoundingSphere();
+        const mesh = new THREE.Mesh(geometry, materials.length === 1 ? materials[0] : materials);
         mesh.name = item.name?.trim() || `CAD part ${model.children.length + 1}`;
         mesh.castShadow = true;
         mesh.receiveShadow = true;
         mesh.frustumCulled = true;
-        originalMaterials.set(mesh, material);
+        originalMaterials.set(mesh, materials);
         model.add(mesh);
       }
 
@@ -259,10 +275,12 @@ export default function PcbViewer({ stepUrl }: { stepUrl: string }) {
       homeTarget.copy(controls.target);
       homeUp.copy(camera.up);
       setMeshCount(payload.meshes.length);
-      setStatus(`Loaded AegisMem carrier STEP · ${payload.meshes.length} CAD bodies · native Z-up · millimetres`);
+      const colouredFaces = payload.meshes.reduce((count, item) => count + (item.brep_faces?.filter(face => face.color && face.color.length >= 3).length ?? 0), 0);
+      setStatus("Loaded " + boardLabel + " STEP · " + payload.meshes.length + " CAD bodies · " + colouredFaces.toLocaleString() + " native-colour faces · mm");
     };
 
-    worker.onerror = () => setStatus("CAD import worker failed to initialise. Use the source STEP download.");
+    worker.onerror = event => setStatus("CAD worker failed: " + (event.message || "module or WASM runtime could not load") + ". Check the deployed /vendor/occt-import-js assets.");
+    worker.onmessageerror = () => setStatus("CAD worker returned an unreadable message. Reload the viewer and retry.");
     fetch(stepUrl)
       .then(async response => {
         if (!response.ok) throw new Error(`STEP request failed: HTTP ${response.status}`);
@@ -274,7 +292,7 @@ export default function PcbViewer({ stepUrl }: { stepUrl: string }) {
           buffer: bytes,
           params: { linearUnit: "millimeter", linearDeflectionType: "absolute_value", linearDeflection: 0.08, angularDeflection: 0.3 }
         }, [bytes.buffer]);
-        setStatus("Parsing the committed Rev B2-J STEP assembly locally…");
+        setStatus("Parsing the committed Rev B2-M " + boardLabel + " STEP locally…");
       })
       .catch(error => setStatus(error instanceof Error ? error.message : String(error)));
 
@@ -313,7 +331,7 @@ export default function PcbViewer({ stepUrl }: { stepUrl: string }) {
       renderer.dispose();
       renderer.domElement.remove();
     };
-  }, [stepUrl]);
+  }, [stepUrl, boardLabel]);
 
   const view = (name: string) => window.dispatchEvent(new CustomEvent("aegis-cad-view", { detail: name }));
   return <div className="cad-shell">
@@ -326,6 +344,6 @@ export default function PcbViewer({ stepUrl }: { stepUrl: string }) {
       <button onClick={() => view("home")}>Fit</button>
       <span>{meshCount ? `${meshCount} CAD bodies` : "STEP / OCCT"}</span>
     </div>
-    <div className="cad-caption">{selectedPart} · Carrier-only assembly · J1/J2 are NUCLEO mating sockets; the NUCLEO module is not part of this STEP · hover to highlight · click to select · drag to orbit · scroll to zoom</div>
+    <div className="cad-caption">{selectedPart} · {boardLabel} · PCB outline {boardDimensions} × {boardThickness} · {assemblyNote} · hover to highlight · click to select · drag to orbit · scroll to zoom</div>
   </div>;
 }

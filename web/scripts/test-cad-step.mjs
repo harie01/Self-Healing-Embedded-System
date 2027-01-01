@@ -1,0 +1,16 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import occtImportJs from "@sunbox/occt-import-js";
+const webDir=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"..");
+const repoDir=path.resolve(webDir,"..");
+const wasmPath=path.join(webDir,"node_modules","@sunbox","occt-import-js","dist","occt-import-js.wasm");
+const occt=await occtImportJs({wasmBinary:fs.readFileSync(wasmPath)});
+const boards=[{label:"Carrier PCB (Rev B2-M)",file:"hardware/kicad/aegismem-nucleo-carrier-rev-b2m/release/aegismem-nucleo-carrier-rev-b2m.step",width:70,height:48},{label:"3-FRAM Mezzanine (Rev B2-M)",file:"hardware/kicad/aegismem-b2m-redundancy-mezzanine/release/aegismem-b2m-redundancy-mezzanine.step",width:44,height:46}];
+for(const board of boards){const bytes=fs.readFileSync(path.join(repoDir,board.file));assert.ok(bytes.byteLength>1000000,board.label+": STEP asset too small");const result=occt.ReadStepFile(new Uint8Array(bytes),{linearUnit:"millimeter",linearDeflectionType:"absolute_value",linearDeflection:0.08,angularDeflection:0.3});assert.equal(result.success,true,board.label+": OCCT import failed");assert.ok(result.meshes?.length,board.label+": no CAD meshes");
+const bounds={min:[Infinity,Infinity,Infinity],max:[-Infinity,-Infinity,-Infinity]};let totalFaces=0,colouredFaces=0;const colours=new Set();
+for(const mesh of result.meshes){const pos=mesh.attributes.position.array;for(let i=0;i<pos.length;i+=3)for(let axis=0;axis<3;axis++){bounds.min[axis]=Math.min(bounds.min[axis],pos[i+axis]);bounds.max[axis]=Math.max(bounds.max[axis],pos[i+axis]);}const triangles=(mesh.index?.array.length??pos.length)/3;assert.ok(Number.isInteger(triangles),board.label+": malformed triangle buffer");const faces=mesh.brep_faces??[];assert.ok(faces.length,board.label+": missing B-rep face map");let next=0;for(const face of faces){assert.equal(face.first,next,board.label+": face range gap or overlap");assert.ok(Number.isInteger(face.last)&&face.last>=face.first&&face.last<triangles,board.label+": invalid face range");next=face.last+1;totalFaces++;if(face.color&&face.color.length>=3){colouredFaces++;colours.add(face.color.slice(0,3).map(v=>v.toFixed(4)).join(","));}}assert.equal(next,triangles,board.label+": face ranges do not cover all triangles");}
+const size=bounds.max.map((v,i)=>v-bounds.min[i]);assert.ok(Math.abs(size[0]-board.width)<0.05,board.label+": X envelope mismatch");assert.ok(size[1]>=board.height-0.05&&size[1]<=board.height+2,board.label+": Y envelope mismatch");assert.ok(colours.size>=5,board.label+": too few native RGB materials");assert.ok(colouredFaces/totalFaces>=0.9,board.label+": insufficient coloured faces");
+console.log("PASS "+board.label+": "+bytes.byteLength.toLocaleString()+" bytes, "+result.meshes.length+" meshes, "+totalFaces.toLocaleString()+" faces, "+colouredFaces.toLocaleString()+" coloured faces, "+colours.size+" RGB materials, "+size.map(v=>v.toFixed(2)).join(" × ")+" mm envelope.");}
+console.log("Both Rev B2-M STEP models import with complete, non-overlapping face-range coverage.");

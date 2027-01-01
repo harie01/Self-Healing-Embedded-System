@@ -13,7 +13,7 @@ npm run build
 npm run preview
 ```
 
-The post-install script copies the browser-side OCCT STEP importer and its WebAssembly runtime into `public/vendor/occt-import-js`. The PCB viewer parses the committed AegisMem carrier `assembly.step` in a browser worker and renders the actual CAD bodies with Three.js. B2-J remains revision metadata, not part of the product name. The STEP file is not converted to a screenshot or replaced with a mock model.
+The post-install script copies the browser-side OCCT STEP importer and its WebAssembly runtime into `public/vendor/occt-import-js`. The PCB explorer parses both committed Rev B2-M STEP exports—the 70 × 48 × 1.6 mm carrier and 44 × 46 × 1.6 mm three-FRAM mezzanine—in separate browser workers. Three.js applies the OCCT B-rep face-level RGB materials from the STEP data; it does not replace missing face colours with a single guessed board colour. The source STEP files remain the geometry authority.
 
 ## Vercel configuration
 
@@ -36,7 +36,7 @@ Connect the GitHub repository and set the Vercel project's production branch to 
 
 ## Browser STEP viewer
 
-The viewer uses `@sunbox/occt-import-js` in a Web Worker to parse the committed STEP assembly locally. KiCad STEP uses Z-up coordinates; the viewer preserves that axis convention and places its ground plane against the board underside. J1/J2 are the two 1×15 NUCLEO mating sockets. The NUCLEO-L432KC module itself is not part of this carrier-only STEP assembly, so the empty sockets are intentional—not missing or floating board components. OCCT tessellates the source CAD geometry; Three.js handles camera orbit, pan, zoom and rendering. The source STEP remains available through the CAD file list. This is a geometry viewer, not a KiCad editor or an electrical simulator.
+The PCB explorer uses `@sunbox/occt-import-js` in a browser Web Worker to parse both committed Rev B2-M STEP models locally. KiCad STEP uses Z-up coordinates; each viewer preserves that axis convention and fits the complete component envelope in millimetres. The importer exposes B-rep face ranges and RGB values; the viewer maps every validated face range to its corresponding Three.js material group. The CAD regression test checks that the face ranges cover every triangle exactly once, that the models import, and that distinct native colours are present. J1/J2 are the carrier’s two 1×15 NUCLEO mating sockets; the NUCLEO-L432KC module itself is not part of the carrier STEP. The carrier and three-FRAM mezzanine are separate models, not an assembled-stack render. The source STEP files remain available through the CAD file list. This is a geometry viewer, not a KiCad editor or an electrical simulator.
 
 ## Simulation truth boundary
 
@@ -44,4 +44,4 @@ The existing C-to-WASM feasibility harness currently exposes a narrow determinis
 
 ## Quality gates
 
-The `Web console build` GitHub Actions workflow installs dependencies and runs TypeScript plus Vite production builds on changes to `web/**`. It does not replace the existing embedded-system validation workflow.
+The `Web console build` GitHub Actions workflow installs dependencies and runs TypeScript, diagnostics tests, both native STEP/face-colour regression imports and the Vite production build on changes to `web/**`. It does not replace the existing embedded-system validation workflow.
