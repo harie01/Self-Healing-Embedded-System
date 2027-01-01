@@ -1,30 +1,88 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="700" viewBox="0 0 1200 700" role="img" aria-labelledby="title desc">
-<title id="title">AegisMem hardware architecture</title>
-<desc id="desc">Portable C99 recovery engine with host simulation and STM32 hardware backends. The STM32 on a separate NUCLEO-L432KC connects over shared SPI to external NOR and FRAM, with separate chip selects, and to a TPS3828 supervisor through watchdog and reset signals.</desc>
-<defs><marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto"><path d="M0,0 L0,6 L9,3 z" fill="#d6a84f"/></marker><style>
-.bg{fill:#0b1220}.panel{fill:#111c2e;stroke:#34445b;stroke-width:2}.hardware{fill:#13283a;stroke:#4d8290;stroke-width:2}.accent{fill:#d6a84f}.title{font:700 27px Arial,sans-serif;letter-spacing:2px;fill:#f4f1e8}.subtitle{font:600 17px Arial,sans-serif;fill:#d6a84f;letter-spacing:1px}.head{font:700 19px Arial,sans-serif;fill:#f4f1e8}.body{font:15px Arial,sans-serif;fill:#c4cfdb}.small{font:13px Arial,sans-serif;fill:#9eacbc}.line{stroke:#d6a84f;stroke-width:3;fill:none;marker-end:url(#arrow)}.bus{stroke:#72b8c0;stroke-width:3;fill:none}.pill{fill:#1d3447;stroke:#456277;stroke-width:1.5}
-</style></defs>
-<rect class="bg" width="1200" height="700" rx="24"/>
-<text class="title" x="54" y="55">AEGISMEM</text><text class="subtitle" x="54" y="84">HARDWARE ARCHITECTURE / REV B2-J</text>
-<rect class="panel" x="54" y="120" width="210" height="100" rx="14"/><text class="head" x="159" y="160" text-anchor="middle">Application</text><text class="body" x="159" y="188" text-anchor="middle">Managed data</text>
-<path class="line" d="M264 170 H314"/>
-<rect class="panel" x="320" y="112" width="300" height="116" rx="14"/><text class="head" x="470" y="151" text-anchor="middle">Portable C99 recovery engine</text><text class="body" x="470" y="180" text-anchor="middle">ECC / CRC / backup verification</text><text class="body" x="470" y="204" text-anchor="middle">Journal / quarantine / relocation</text>
-<path class="line" d="M620 170 H675"/>
-<rect class="panel" x="681" y="120" width="210" height="100" rx="14"/><text class="head" x="786" y="160" text-anchor="middle">Storage API</text><text class="body" x="786" y="188" text-anchor="middle">Portable boundary</text>
-<path class="line" d="M786 220 V275 H375 V310"/>
-<path class="line" d="M786 275 H900 V310"/>
-<rect class="panel" x="225" y="316" width="300" height="100" rx="14"/><text class="head" x="375" y="355" text-anchor="middle">Host test backend</text><text class="body" x="375" y="383" text-anchor="middle">Stateful NOR / FRAM models</text><text class="small" x="375" y="402" text-anchor="middle">Simulation and fault campaigns only</text>
-<rect class="hardware" x="660" y="300" width="485" height="330" rx="18"/><text class="subtitle" x="902" y="332" text-anchor="middle">PHYSICAL HARDWARE PATH</text>
-<rect class="panel" x="700" y="352" width="200" height="90" rx="12"/><text class="head" x="800" y="385" text-anchor="middle">NUCLEO-L432KC</text><text class="body" x="800" y="412" text-anchor="middle">STM32L432KC / Cortex-M4</text>
-<rect class="panel" x="944" y="352" width="160" height="90" rx="12"/><text class="head" x="1024" y="385" text-anchor="middle">Supervisor</text><text class="body" x="1024" y="412" text-anchor="middle">TPS3828-33</text>
-<path class="line" d="M900 385 H944"/><text class="small" x="922" y="372" text-anchor="middle">WDI</text><path class="line" d="M944 414 H900"/><text class="small" x="922" y="405" text-anchor="middle">NRST</text>
-<rect class="pill" x="695" y="475" width="414" height="42" rx="10"/><text class="body" x="902" y="502" text-anchor="middle">Shared SPI: SCK / MOSI / MISO at 2 MHz</text>
-<path class="bus" d="M800 442 V496 H760 V542 M800 496 H1015 V542"/>
-<rect class="panel" x="690" y="542" width="190" height="64" rx="10"/><text class="head" x="785" y="570" text-anchor="middle">SPI NOR</text><text class="body" x="785" y="592" text-anchor="middle">W25Q16RV / 16 Mbit</text>
-<rect class="panel" x="915" y="542" width="190" height="64" rx="10"/><text class="head" x="1010" y="570" text-anchor="middle">SPI FRAM</text><text class="body" x="1010" y="592" text-anchor="middle">MB85RS64T / 64 Kbit</text>
-<text class="small" x="902" y="622" text-anchor="middle">Separate chip-selects; both devices share SPI signals</text>
-<text class="small" x="54" y="485">Carrier: 2 copper layers / nominal 62 x 48 mm / 3.3 V interface only</text>
-<text class="small" x="54" y="512">NOR stores managed data; FRAM stores persistent recovery metadata.</text>
-<text class="small" x="54" y="539">The NUCLEO module is separate from the AegisMem carrier PCB.</text>
-<text class="small" x="54" y="660">Evidence boundary: host tests, ARM build and behavioural SPICE are not physical-board qualification.</text>
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1040" viewBox="0 0 1600 1040" role="img" aria-labelledby="title desc">
+<title id="title">AegisMem B2-M system architecture</title>
+<desc id="desc">B2-M architecture showing the portable C99 recovery engine, STM32L432KC NUCLEO carrier, SPI3 R0 FRAM, SPI1 shared NOR and R1 FRAM, I2C1 R2 FRAM on a separate mezzanine, two-of-three physical journal quorum, watchdog supervisor, common-cause limits and an advisory-only future AI boundary.</desc>
+<defs>
+  <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto"><path d="M0 0 L0 6 L9 3Z" fill="#d6a84f"/></marker>
+  <marker id="cyanArrow" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto"><path d="M0 0 L0 6 L9 3Z" fill="#65c4cf"/></marker>
+  <style>
+    .bg{fill:#0b1220}.panel{fill:#111d30;stroke:#34465f;stroke-width:2}.board{fill:#12283a;stroke:#4e8996;stroke-width:2}.memory{fill:#1b3040;stroke:#65c4cf;stroke-width:2}.warn{fill:#332a1a;stroke:#d6a84f;stroke-width:2}.future{fill:#211d35;stroke:#9b8bd8;stroke-width:2;stroke-dasharray:8 6}
+    .title{font:700 32px Arial,sans-serif;letter-spacing:2px;fill:#f5f1e8}.sub{font:600 17px Arial,sans-serif;letter-spacing:1.5px;fill:#d6a84f}.head{font:700 19px Arial,sans-serif;fill:#f5f1e8}.body{font:15px Arial,sans-serif;fill:#d0d9e3}.small{font:13px Arial,sans-serif;fill:#9eafc1}.tiny{font:12px Arial,sans-serif;fill:#a9b7c6}.line{stroke:#d6a84f;stroke-width:3;fill:none;marker-end:url(#arrow)}.bus{stroke:#65c4cf;stroke-width:3;fill:none;marker-end:url(#cyanArrow)}.dashed{stroke:#9b8bd8;stroke-width:2;stroke-dasharray:7 6;fill:none}.pill{fill:#1d3447;stroke:#456277;stroke-width:1.5}
+  </style>
+</defs>
+<rect class="bg" width="1600" height="1040" rx="24"/>
+<text class="title" x="64" y="62">AEGISMEM / B2-M</text>
+<text class="sub" x="64" y="94">THREE-PHYSICAL-DOMAIN JOURNAL · SYSTEM ARCHITECTURE</text>
+<rect class="panel" x="64" y="130" width="285" height="126" rx="14"/>
+<text class="head" x="206" y="170" text-anchor="middle">Application layer</text>
+<text class="body" x="206" y="200" text-anchor="middle">Managed NOR data region</text>
+<text class="small" x="206" y="226" text-anchor="middle">Bounded records · spare blocks</text>
+<path class="line" d="M349 193 H397"/>
+<rect class="panel" x="405" y="130" width="440" height="126" rx="14"/>
+<text class="head" x="625" y="170" text-anchor="middle">Portable C99 recovery engine</text>
+<text class="body" x="625" y="200" text-anchor="middle">SECDED + CRC32C · TRC · backup verification</text>
+<text class="body" x="625" y="226" text-anchor="middle">ECRG · journal quorum · quarantine · relocation</text>
+<path class="line" d="M845 193 H893"/>
+<rect class="panel" x="901" y="130" width="280" height="126" rx="14"/>
+<text class="head" x="1041" y="170" text-anchor="middle">Hardware adapter</text>
+<text class="body" x="1041" y="200" text-anchor="middle">Bounded NOR / FRAM drivers</text>
+<text class="small" x="1041" y="226" text-anchor="middle">STM32L432KC target profile</text>
+<rect class="future" x="1210" y="130" width="326" height="126" rx="14"/>
+<text class="head" x="1373" y="170" text-anchor="middle">Future AI advisory</text>
+<text class="body" x="1373" y="200" text-anchor="middle">Consent + sanitized evidence</text>
+<text class="small" x="1373" y="226" text-anchor="middle">No control path · not implemented</text>
+<path class="dashed" d="M1181 193 H1210"/>
+<rect class="board" x="64" y="310" width="1472" height="570" rx="20"/>
+<text class="sub" x="800" y="346" text-anchor="middle">B2-M PHYSICAL IMPLEMENTATION</text>
+<rect class="panel" x="100" y="390" width="360" height="205" rx="14"/>
+<text class="head" x="280" y="430" text-anchor="middle">NUCLEO-L432KC</text>
+<text class="body" x="280" y="460" text-anchor="middle">STM32L432KC / Cortex-M4</text>
+<text class="small" x="280" y="492" text-anchor="middle">Single recovery controller</text>
+<text class="small" x="280" y="518" text-anchor="middle">PB3/PB4/PB5 → SPI3</text>
+<text class="small" x="280" y="542" text-anchor="middle">PA5/PA6/PA7 → SPI1</text>
+<text class="small" x="280" y="566" text-anchor="middle">PB6/PB7 → I2C1</text>
+<rect class="memory" x="540" y="390" width="275" height="112" rx="12"/>
+<text class="head" x="677" y="430" text-anchor="middle">R0 · FRAM U3</text>
+<text class="body" x="677" y="458" text-anchor="middle">MB85RS64T · SPI3</text>
+<text class="small" x="677" y="480" text-anchor="middle">PB0 chip select</text>
+<path class="bus" d="M460 444 H540"/>
+<rect class="memory" x="540" y="526" width="275" height="112" rx="12"/>
+<text class="head" x="677" y="566" text-anchor="middle">NOR · U2</text>
+<text class="body" x="677" y="594" text-anchor="middle">W25Q16RV · 16 Mbit</text>
+<text class="small" x="677" y="616" text-anchor="middle">SPI1 · PA4 chip select</text>
+<path class="bus" d="M460 492 H500 V582 H540"/>
+<rect class="memory" x="540" y="662" width="275" height="112" rx="12"/>
+<text class="head" x="677" y="702" text-anchor="middle">R1 · FRAM U1</text>
+<text class="body" x="677" y="730" text-anchor="middle">MB85RS64T · SPI1</text>
+<text class="small" x="677" y="752" text-anchor="middle">PA8 chip select · shared bus</text>
+<path class="bus" d="M460 530 H510 V718 H540"/>
+<rect class="board" x="900" y="390" width="270" height="384" rx="14"/>
+<text class="sub" x="1035" y="430" text-anchor="middle">SEPARATE MEZZANINE</text>
+<rect class="memory" x="930" y="465" width="210" height="112" rx="10"/>
+<text class="head" x="1035" y="505" text-anchor="middle">R2 · FRAM U2</text>
+<text class="body" x="1035" y="533" text-anchor="middle">MB85RC64TA</text>
+<text class="small" x="1035" y="555" text-anchor="middle">I2C1 · address 0x50</text>
+<path class="bus" d="M460 558 H850 V520 H930"/>
+<text class="small" x="1035" y="622" text-anchor="middle">J7 / J8 board-to-board</text>
+<text class="small" x="1035" y="648" text-anchor="middle">44 × 46 mm · 2 copper layers</text>
+<text class="small" x="1035" y="674" text-anchor="middle">M2.5 support + nominal 8 mm spacers</text>
+<text class="small" x="1035" y="720" text-anchor="middle">Physical mating still unverified</text>
+<rect class="panel" x="1220" y="390" width="270" height="160" rx="14"/>
+<text class="head" x="1355" y="430" text-anchor="middle">TPS3828-33</text>
+<text class="body" x="1355" y="460" text-anchor="middle">External supervisor</text>
+<text class="small" x="1355" y="490" text-anchor="middle">MCU WDI → supervisor</text>
+<text class="small" x="1355" y="516" text-anchor="middle">Supervisor RESET → MCU</text>
+<path class="line" d="M460 410 H1200 V440 H1220"/>
+<path class="line" d="M1220 500 H1195 V570 H460"/>
+<rect class="pill" x="1220" y="590" width="270" height="184" rx="12"/>
+<text class="head" x="1355" y="628" text-anchor="middle">2-of-3 physical quorum</text>
+<text class="body" x="1355" y="660" text-anchor="middle">R0 + R1 + R2</text>
+<text class="small" x="1355" y="690" text-anchor="middle">Two distinct devices must verify</text>
+<text class="small" x="1355" y="714" text-anchor="middle">the same generation + CRC</text>
+<text class="small" x="1355" y="742" text-anchor="middle">Two failures → fail closed</text>
+<rect class="warn" x="100" y="810" width="1390" height="48" rx="10"/>
+<text class="body" x="795" y="840" text-anchor="middle">COMMON-CAUSE LIMITS: one MCU + one 3.3 V rail; SPI1 failure removes both R1 and NOR payload access. Quorum alone cannot authorize relocation without a verified payload source.</text>
+<text class="small" x="64" y="930">Software tests / virtual SPI / ARM cross-build / KiCad checks are distinct evidence layers; none substitutes for assembled-board electrical validation.</text>
+<text class="small" x="64" y="960">B2-M status: CAD-verified engineering candidate. No assembled hardware, physical HIL, signal-integrity, power-integrity or watchdog timing qualification claimed.</text>
+<text class="tiny" x="64" y="1008">Future AI is advisory only. Deterministic firmware remains the sole authority for every storage mutation and watchdog action.</text>
 </svg>
