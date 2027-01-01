@@ -83,17 +83,19 @@ hw_status_t mb85rc64ta_self_test(mb85rc64ta_t *dev) {
     st = mb85rc64ta_write(dev, MB85RC64TA_SCRATCH_ADDRESS,
                           pattern, sizeof(pattern));
     if (st != HW_OK) {
-        /* A failed transfer may have partially written; best-effort restore. */
-        (void)mb85rc64ta_write(dev, MB85RC64TA_SCRATCH_ADDRESS,
-                               original, sizeof(original));
-        return st;
+        /* A failed transfer may have partially written; best-effort restore,
+         * and preserve HW_ERR_BUS if the restore itself also fails. */
+        hw_status_t restore_st = mb85rc64ta_write(dev, MB85RC64TA_SCRATCH_ADDRESS,
+                                                  original, sizeof(original));
+        return (restore_st != HW_OK) ? restore_st : st;
     }
 
     st = mb85rc64ta_read(dev, MB85RC64TA_SCRATCH_ADDRESS,
                          verify, sizeof(verify));
     if (st != HW_OK || memcmp(pattern, verify, sizeof(pattern)) != 0) {
-        (void)mb85rc64ta_write(dev, MB85RC64TA_SCRATCH_ADDRESS,
-                               original, sizeof(original));
+        hw_status_t restore_st = mb85rc64ta_write(dev, MB85RC64TA_SCRATCH_ADDRESS,
+                                                  original, sizeof(original));
+        if (restore_st != HW_OK) return restore_st;
         return (st == HW_OK) ? HW_ERR_BUS : st;
     }
 

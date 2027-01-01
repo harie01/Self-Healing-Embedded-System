@@ -4,6 +4,7 @@
 #include "board_pins.h"
 #include "w25q16rv.h"
 #include "mb85rs64v.h"
+#include "mb85rc64ta.h"
 #include "aegismem_phys_hal.h"
 #include "aegismem_engine.h"
 #include "aegismem_hal.h"
@@ -144,7 +145,11 @@ static void mock_gpio_write(void *ctx, uint8_t port, uint8_t pin_bit, bool level
             m->pos = 0U;
         }
         m->cs_nor_low = !level;
-    } else if (port == BOARD_PIN_FRAM_CS_PORT && pin_bit == BOARD_PIN_FRAM_CS_BIT) {
+    } else if ((port == BOARD_PIN_FRAM_CS_PORT && pin_bit == BOARD_PIN_FRAM_CS_BIT)
+#if defined(AEGIS_BOARD_B2M)
+               || (port == BOARD_PIN_FRAM1_CS_PORT && pin_bit == BOARD_PIN_FRAM1_CS_BIT)
+#endif
+    ) {
         if (m->cs_fram_low && level) {
             m->cmd = 0U;
             m->pos = 0U;
@@ -271,6 +276,31 @@ static hw_status_t mock_spi_transfer(void *ctx, const uint8_t *tx, uint8_t *rx, 
     if (m->cs_fram_low) return mock_spi_fram(m, tx, rx, len);
     return HW_ERR_BUS;
 }
+
+#if defined(AEGIS_BOARD_B2M)
+static hw_status_t mock_i2c_transfer(void *ctx, uint8_t address_7bit,
+                                      const uint8_t *tx, size_t tx_len,
+                                      uint8_t *rx, size_t rx_len, uint32_t timeout_ms) {
+    mock_ctx_t *m = (mock_ctx_t *)ctx;
+    (void)timeout_ms;
+    if (m == NULL || address_7bit != MB85RC64TA_DEFAULT_ADDRESS ||
+        tx == NULL || tx_len < 2U) return HW_ERR_INVALID;
+    uint16_t address = (uint16_t)(((uint16_t)(tx[0] & 0x1FU) << 8U) | tx[1]);
+    if (address >= MB85RC64TA_TOTAL_BYTES) return HW_ERR_INVALID;
+    if (rx_len != 0U) {
+        if (rx == NULL || tx_len != 2U ||
+            rx_len > (size_t)(MB85RC64TA_TOTAL_BYTES - address)) return HW_ERR_INVALID;
+        memcpy(rx, &m->fram_mem[address], rx_len);
+        return HW_OK;
+    }
+    size_t write_len = tx_len - 2U;
+    if (write_len == 0U ||
+        write_len > (size_t)(MB85RC64TA_TOTAL_BYTES - address)) return HW_ERR_INVALID;
+    memcpy(&m->fram_mem[address], &tx[2], write_len);
+    return HW_OK;
+}
+
+#endif
 
 static int mock_uart_read_byte(void *ctx, uint8_t *out_byte) {
     mock_ctx_t *m = (mock_ctx_t *)ctx;
@@ -531,6 +561,63 @@ static void test_fram_status_protection_and_wel(void) {
 }
 
 #if defined(AEGIS_BOARD_B2M)
+static void test_b2m_wear_initialization_rejects_arbitrary_corruption(void) {
+    const uint16_t wear_slot0 = 0x0500U;
+    mock_ctx_t m0, m1, m2;
+    aegis_hw_ops_t hw0, hw1, hw2;
+    mb85rs64v_t r0 = {0}, r1 = {0};
+    mb85rc64ta_t r2 = {0};
+    aegis_phys_hal_t phal = {0};
+
+    mock_reset(&m0);
+    mock_reset(&m1);
+    mock_reset(&m2);
+    hw0 = make_mock_ops(&m0);
+    hw0.spi3_transfer = mock_spi_transfer;
+    hw1 = make_mock_ops(&m1);
+    hw2 = make_mock_ops(&m2);
+    hw2.i2c_transfer = mock_i2c_transfer;
+    r0.hw = &hw0;
+    r0.cs_port = BOARD_PIN_FRAM_CS_PORT;
+    r0.cs_bit = BOARD_PIN_FRAM_CS_BIT;
+    r0.use_spi3 = true;
+    r1.hw = &hw1;
+    r1.cs_port = BOARD_PIN_FRAM1_CS_PORT;
+    r1.cs_bit = BOARD_PIN_FRAM1_CS_BIT;
+    r1.use_spi3 = false;
+    TEST_CHECK(mb85rc64ta_init(&r2, &hw2, MB85RC64TA_DEFAULT_ADDRESS) == HW_OK,
+               "initialise R2 I2C FRAM mock");
+    aegis_phys_hal_init_3domain(&phal, NULL, &r0, &r1, &r2);
+    TEST_CHECK(aegis_phys_hal_factory_reset_journal(&phal) == AEGIS_OK,
+               "all-blank three-device wear metadata may be provisioned");
+
+    mock_reset(&m0);
+    mock_reset(&m1);
+    mock_reset(&m2);
+    hw0 = make_mock_ops(&m0);
+    hw0.spi3_transfer = mock_spi_transfer;
+    hw1 = make_mock_ops(&m1);
+    hw2 = make_mock_ops(&m2);
+    hw2.i2c_transfer = mock_i2c_transfer;
+    r0.hw = &hw0;
+    r0.cs_port = BOARD_PIN_FRAM_CS_PORT;
+    r0.cs_bit = BOARD_PIN_FRAM_CS_BIT;
+    r0.use_spi3 = true;
+    r1.hw = &hw1;
+    r1.cs_port = BOARD_PIN_FRAM1_CS_PORT;
+    r1.cs_bit = BOARD_PIN_FRAM1_CS_BIT;
+    r1.use_spi3 = false;
+    TEST_CHECK(mb85rc64ta_init(&r2, &hw2, MB85RC64TA_DEFAULT_ADDRESS) == HW_OK,
+               "reinitialise R2 I2C FRAM mock");
+    m2.fram_mem[wear_slot0 + 9U] = 0xA5U;
+    aegis_phys_hal_init_3domain(&phal, NULL, &r0, &r1, &r2);
+    TEST_CHECK(aegis_phys_hal_factory_reset_journal(&phal) == AEGIS_ERR_JOURNAL_CORRUPT,
+               "arbitrary corrupt wear bytes must fail closed without resetting counters");
+    TEST_CHECK(m0.fram_mem[wear_slot0] == 0xFFU && m1.fram_mem[wear_slot0] == 0xFFU &&
+               m2.fram_mem[wear_slot0 + 9U] == 0xA5U,
+               "failed initialisation must leave all wear metadata untouched");
+}
+
 static void test_b2m_three_domain_quorum_truth_table(void) {
     for (uint8_t mask = 0U; mask < 8U; ++mask) {
         const bool r0_ok = (mask & 0x01U) != 0U;
@@ -771,6 +858,14 @@ static void test_journal_wire_rejects_bad_version_and_marker(void) {
                "reject corrupted commit marker");
 }
 
+static void test_legacy_journal_read_rejects_missing_fram(void) {
+    aegis_phys_hal_t phal = {0};
+    uint8_t wire[AEGIS_JOURNAL_WIRE_BYTES] = {0};
+    TEST_CHECK(aegis_phys_hal_journal_read(&phal, 0U, wire, sizeof(wire)) ==
+                   AEGIS_ERR_INVALID_ARG,
+               "legacy journal read must reject a missing FRAM handle without dereferencing null");
+}
+
 static void test_spi_and_watchdog_timing_profiles(void) {
     TEST_CHECK(BOARD_SPI1_BR_BITS == 0U, "SPI1 uses the /2 baud prescaler");
     TEST_CHECK(BOARD_SPI1_SCK_HZ == AEGIS_TIMING_SPI_CLOCK_HZ,
@@ -887,6 +982,7 @@ int main(void) {
 #if defined(AEGIS_BOARD_NUCLEO_L432KC) && !defined(AEGIS_BOARD_B2M)
     RUN_TEST(test_nucleo_vcp_pin_profile);
 #endif
+    RUN_TEST(test_legacy_journal_read_rejects_missing_fram);
     RUN_TEST(test_spi_and_watchdog_timing_profiles);
     RUN_TEST(test_w25q16_wel_and_timeout);
     RUN_TEST(test_nor_init_rejects_protected_array);
@@ -897,6 +993,7 @@ int main(void) {
     RUN_TEST(test_fram_status_protection_and_wel);
     RUN_TEST(test_golden_core_header_is_read_from_flash);
 #if defined(AEGIS_BOARD_B2M)
+    RUN_TEST(test_b2m_wear_initialization_rejects_arbitrary_corruption);
     RUN_TEST(test_b2m_three_domain_quorum_truth_table);
     RUN_TEST(test_b2m_pin_profile);
     RUN_TEST(test_b2m_hal_maps_three_distinct_fram_devices);

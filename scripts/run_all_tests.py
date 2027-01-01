@@ -255,6 +255,15 @@ def main() -> int:
         if r_fw_b2m["status"] == "PASS":
             results.append(run_step("Run B2-M three-domain firmware driver tests", [str(fw_b2m_bin)]))
 
+        # Exhaustively check the independent ECRG reference model; the C99 suite
+        # above separately exercises the compiled decision function over 2,048 inputs.
+        results.append(
+            run_step(
+                "ECRG 2,048-state independent reference-model invariants",
+                [sys.executable, "scripts/verify_ecrg_model.py"],
+            )
+        )
+
         # 6. Python unit tests
         results.append(
             run_step(

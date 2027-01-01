@@ -18,6 +18,25 @@ PCB = HERE / "aegismem-nucleo-carrier.kicad_pcb"
 ROOT = HERE.parents[2]
 RENDER_DIR = HERE / "renders"
 
+TEXT_SUFFIXES = {
+    ".c", ".h", ".py", ".md", ".csv", ".json", ".txt", ".rpt",
+    ".drl", ".gbr", ".gbl", ".gbs", ".gbp", ".gbo", ".gm1",
+    ".gtl", ".gts", ".gtp", ".gto", ".gbrjob", ".svg",
+    ".kicad_pcb", ".kicad_sch", ".kicad_pro", ".kicad_sym",
+    ".dsn", ".ses", ".xml", ".net",
+}
+
+
+def canonical_file_bytes(path: Path, payload: bytes) -> bytes:
+    # Normalise text line endings so release checks are platform-independent.
+    if path.name == "sym-lib-table" or path.suffix.lower() in TEXT_SUFFIXES:
+        return payload.replace(b"\r\n", b"\n").replace(b"\r", b"\n")
+    return payload
+
+
+def canonical_sha256(path: Path) -> str:
+    return hashlib.sha256(canonical_file_bytes(path, path.read_bytes())).hexdigest().upper()
+
 
 def sexpr_block(text: str, start: int) -> str:
     """Return one balanced KiCad S-expression beginning at start."""
@@ -170,11 +189,11 @@ def verify_source_sync():
         if not live_path.is_file():
             errors.append(f"live source file missing: {live_path}")
             continue
-        live_hash = hashlib.sha256(live_path.read_bytes()).hexdigest().upper()
+        live_hash = canonical_sha256(live_path)
         if not copy_path.is_file():
             errors.append(f"release source snapshot missing: {name}")
             continue
-        copy_hash = hashlib.sha256(copy_path.read_bytes()).hexdigest().upper()
+        copy_hash = canonical_sha256(copy_path)
         if copy_hash != live_hash:
             errors.append(f"release source snapshot is stale: {name}")
         expected_hash = hashes.get(name)
@@ -184,7 +203,7 @@ def verify_source_sync():
     live_bom = HERE / "bom.csv"
     if not release_bom.is_file() or not live_bom.is_file():
         errors.append("release BOM copy or live BOM is missing")
-    elif hashlib.sha256(release_bom.read_bytes()).digest() != hashlib.sha256(live_bom.read_bytes()).digest():
+    elif canonical_sha256(release_bom) != canonical_sha256(live_bom):
         errors.append("release BOM differs from current B2-J BOM")
     for name in (
         "aegismem-b2j-top.png", "aegismem-b2j-bottom.png",
@@ -196,7 +215,7 @@ def verify_source_sync():
         release_path = RELEASE_DIR / "renders" / name
         if live_path.is_file() and (
             not release_path.is_file()
-            or hashlib.sha256(live_path.read_bytes()).digest() != hashlib.sha256(release_path.read_bytes()).digest()
+            or canonical_sha256(live_path) != canonical_sha256(release_path)
         ):
             errors.append(f"release render snapshot missing or stale: {name}")
     return errors
@@ -281,7 +300,7 @@ def main() -> int:
         if not target.is_file():
             failures.append(f"missing release file: {normalized}")
             continue
-        payload = target.read_bytes()
+        payload = canonical_file_bytes(target, target.read_bytes())
         try:
             expected_size = int(row["Bytes"])
         except (TypeError, ValueError):

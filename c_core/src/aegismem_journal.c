@@ -459,6 +459,11 @@ static aegis_err_t heal_replica_to_map(const aegis_storage_t *storage,
 
     aegis_err_t read_err = storage->ops->journal_read(storage->ctx, physical_slot,
                                                        verify, sizeof(verify));
+    if (read_err == AEGIS_ERR_POWER_CUT ||
+        read_err == AEGIS_ERR_TIMEOUT ||
+        read_err == AEGIS_ERR_BUS_ERROR) {
+        return read_err;
+    }
     if (read_err != AEGIS_OK || memcmp(committed_wire, verify, sizeof(verify)) != 0) {
         return AEGIS_ERR_WRITE_VERIFY_FAIL;
     }
@@ -489,6 +494,7 @@ aegis_err_t aegis_journal_commit_storage(const aegis_storage_t *storage,
                                                    replicas, replica_any_valid);
     bool blank = true;
     aegis_err_t last_error = AEGIS_ERR_JOURNAL_CORRUPT;
+    aegis_fault_map_t candidate = *map;
 
     if (load_err == AEGIS_OK) {
         uint32_t newest_sequence = 0U;
@@ -525,7 +531,7 @@ aegis_err_t aegis_journal_commit_storage(const aegis_storage_t *storage,
                 last_error = heal_err;
             }
         }
-        map->seq_num = newest_sequence + 1U;
+        candidate.seq_num = newest_sequence + 1U;
     } else {
         if (load_err != AEGIS_ERR_JOURNAL_CORRUPT) {
             return load_err;
@@ -552,22 +558,22 @@ aegis_err_t aegis_journal_commit_storage(const aegis_storage_t *storage,
         if (!blank) {
             return AEGIS_ERR_JOURNAL_CORRUPT;
         }
-        map->seq_num++;
+        candidate.seq_num++;
     }
 
-    map->_pad[0] = 0U;
-    map->_pad[1] = 0U;
+    candidate._pad[0] = 0U;
+    candidate._pad[1] = 0U;
     for (uint8_t t = 0U; t < AEGIS_MAX_TASKS; ++t) {
-        map->tasks[t]._pad[0] = 0U;
-        map->tasks[t]._pad[1] = 0U;
-        map->tasks[t]._pad[2] = 0U;
+        candidate.tasks[t]._pad[0] = 0U;
+        candidate.tasks[t]._pad[1] = 0U;
+        candidate.tasks[t]._pad[2] = 0U;
     }
-    map->magic = AEGIS_FAULT_MAP_MAGIC;
-    map->phase = 1U;
-    map->record_crc32c = aegis_journal_compute_crc(map);
+    candidate.magic = AEGIS_FAULT_MAP_MAGIC;
+    candidate.phase = 1U;
+    candidate.record_crc32c = aegis_journal_compute_crc(&candidate);
 
     uint8_t wire[AEGIS_JOURNAL_WIRE_BYTES];
-    aegis_err_t enc_err = aegis_journal_encode_wire(map, wire);
+    aegis_err_t enc_err = aegis_journal_encode_wire(&candidate, wire);
     if (enc_err != AEGIS_OK) {
         return enc_err;
     }
@@ -585,11 +591,16 @@ aegis_err_t aegis_journal_commit_storage(const aegis_storage_t *storage,
         aegis_err_t err = storage->ops->journal_write(storage->ctx, physical_slot, wire, sizeof(wire));
         if (err == AEGIS_OK) {
             uint8_t verify[AEGIS_JOURNAL_WIRE_BYTES];
-            if (storage->ops->journal_read(storage->ctx, physical_slot, verify, sizeof(verify)) == AEGIS_OK &&
-                memcmp(wire, verify, sizeof(wire)) == 0) {
+            aegis_err_t read_err = storage->ops->journal_read(storage->ctx, physical_slot, verify, sizeof(verify));
+            if (read_err == AEGIS_ERR_POWER_CUT) {
+                return AEGIS_ERR_POWER_CUT;
+            }
+            if (read_err == AEGIS_OK && memcmp(wire, verify, sizeof(wire)) == 0) {
                 committed_replicas++;
             } else {
-                last_error = AEGIS_ERR_WRITE_VERIFY_FAIL;
+                last_error = (read_err == AEGIS_ERR_TIMEOUT || read_err == AEGIS_ERR_BUS_ERROR)
+                                 ? read_err
+                                 : AEGIS_ERR_WRITE_VERIFY_FAIL;
             }
         } else {
             last_error = err;
@@ -600,6 +611,7 @@ aegis_err_t aegis_journal_commit_storage(const aegis_storage_t *storage,
     }
 
     if (committed_replicas >= 2U) {
+        *map = candidate;
         storage_progress_checkpoint(storage);
         return AEGIS_OK;
     }

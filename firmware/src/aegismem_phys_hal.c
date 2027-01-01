@@ -206,6 +206,23 @@ static aegis_err_t wear_ensure_initialized(aegis_phys_hal_t *phal, const uint32_
         return wear_write_slot(phal, missing_slot, &latest);
     }
 
+    bool slot0_blank_or_zero = true;
+    bool slot1_blank_or_zero = true;
+    bool slot0_all_ff = true, slot0_all_00 = true;
+    bool slot1_all_ff = true, slot1_all_00 = true;
+    for (size_t i = 0U; i < PHYS_WEAR_WIRE_BYTES; ++i) {
+        if (wire0[i] != 0xFFU) slot0_all_ff = false;
+        if (wire0[i] != 0x00U) slot0_all_00 = false;
+        if (wire1[i] != 0xFFU) slot1_all_ff = false;
+        if (wire1[i] != 0x00U) slot1_all_00 = false;
+    }
+    slot0_blank_or_zero = (slot0_all_ff || slot0_all_00);
+    slot1_blank_or_zero = (slot1_all_ff || slot1_all_00);
+    if (!slot0_blank_or_zero || !slot1_blank_or_zero) {
+        /* Fail closed on arbitrary corrupt metadata instead of resetting endurance. */
+        return AEGIS_ERR_JOURNAL_CORRUPT;
+    }
+
     phys_wear_state_t initial = {0};
     initial.generation = 0U;
     if (seed_counts != NULL) {
@@ -359,10 +376,23 @@ static aegis_err_t wear_ensure_initialized_3domain(aegis_phys_hal_t *phal,
     /* Factory provisioning is the explicit destructive boundary. Require all
      * three devices to answer before creating a fresh 2-of-3 wear baseline. */
     for (uint8_t device = 0U; device < 3U; ++device) {
-        uint8_t scratch[PHYS_WEAR_WIRE_BYTES];
-        if (wear_device_read(phal, device, PHYS_WEAR_SLOT0, scratch, sizeof(scratch)) != HW_OK ||
-            wear_device_read(phal, device, PHYS_WEAR_SLOT1, scratch, sizeof(scratch)) != HW_OK) {
-            return AEGIS_ERR_BUS_ERROR;
+        uint8_t slot_wire[PHYS_WEAR_WIRE_BYTES];
+        const uint16_t slot_addresses[2] = { PHYS_WEAR_SLOT0, PHYS_WEAR_SLOT1 };
+        for (uint8_t slot = 0U; slot < 2U; ++slot) {
+            if (wear_device_read(phal, device, slot_addresses[slot],
+                                 slot_wire, sizeof(slot_wire)) != HW_OK) {
+                return AEGIS_ERR_BUS_ERROR;
+            }
+            bool all_ff = true;
+            bool all_zero = true;
+            for (size_t i = 0U; i < sizeof(slot_wire); ++i) {
+                if (slot_wire[i] != 0xFFU) all_ff = false;
+                if (slot_wire[i] != 0x00U) all_zero = false;
+            }
+            if (!all_ff && !all_zero) {
+                /* No quorum is not permission to erase unrecognised wear history. */
+                return AEGIS_ERR_JOURNAL_CORRUPT;
+            }
         }
     }
     phys_wear_state_t initial = {0};
@@ -569,12 +599,18 @@ aegis_err_t aegis_phys_hal_journal_read(aegis_phys_hal_t *phal, uint8_t slot,
                                         uint8_t *out_bytes, size_t len) {
     uint16_t addr;
     hw_status_t st;
-    if (!phal || !phal->fram || !out_bytes || slot >= AEGIS_FRAM_SLOTS || len > PHYS_FRAM_SLOT_STRIDE) {
+    if (!phal || !out_bytes || slot >= AEGIS_FRAM_SLOTS ||
+        len > PHYS_FRAM_SLOT_STRIDE || (!phal->three_domain && !phal->fram)) {
         return AEGIS_ERR_INVALID_ARG;
     }
     if (phal->three_domain) {
         uint8_t device = (uint8_t)(slot / 2U);
         uint8_t local_slot = (uint8_t)(slot % 2U);
+        if ((device == 0U && !phal->fram) ||
+            (device == 1U && !phal->fram_spi1) ||
+            (device == 2U && !phal->fram_i2c)) {
+            return AEGIS_ERR_INVALID_ARG;
+        }
         addr = (uint16_t)(PHYS_FRAM_JOURNAL_BASE_ADDR +
                           ((uint16_t)local_slot * PHYS_FRAM_SLOT_STRIDE));
         st = (device == 0U) ? mb85rs64v_read(phal->fram, addr, out_bytes, len) :
@@ -592,11 +628,19 @@ aegis_err_t aegis_phys_hal_journal_write(aegis_phys_hal_t *phal, uint8_t slot,
     uint16_t addr;
     uint8_t verify[AEGIS_JOURNAL_WIRE_BYTES];
     hw_status_t st;
-    if (!phal || !phal->fram || !in_bytes || slot >= AEGIS_FRAM_SLOTS || len > PHYS_FRAM_SLOT_STRIDE) {
+    if (!phal || !in_bytes || slot >= AEGIS_FRAM_SLOTS ||
+        len > PHYS_FRAM_SLOT_STRIDE || len > sizeof(verify)) {
         return AEGIS_ERR_INVALID_ARG;
     }
     uint8_t device = phal->three_domain ? (uint8_t)(slot / 2U) : 0U;
     uint8_t local_slot = phal->three_domain ? (uint8_t)(slot % 2U) : slot;
+    if ((!phal->three_domain || device == 0U) && !phal->fram) {
+        return AEGIS_ERR_INVALID_ARG;
+    }
+    if (phal->three_domain &&
+        ((device == 1U && !phal->fram_spi1) || (device == 2U && !phal->fram_i2c))) {
+        return AEGIS_ERR_INVALID_ARG;
+    }
     addr = (uint16_t)(PHYS_FRAM_JOURNAL_BASE_ADDR + ((uint16_t)local_slot * PHYS_FRAM_SLOT_STRIDE));
     if (!phal->three_domain || device == 0U) {
         st = mb85rs64v_write(phal->fram, addr, in_bytes, len);

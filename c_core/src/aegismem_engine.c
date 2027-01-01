@@ -702,7 +702,10 @@ static void fail_closed_task(aegis_engine_t *eng, uint8_t task_idx);
 static aegis_err_t handle_unrecoverable_task(aegis_engine_t *eng, uint8_t task_idx,
                                               aegis_err_t cause) {
     aegis_reloc_entry_t *task = &eng->map.tasks[task_idx];
+    aegis_reloc_entry_t prev_task = *task;
+    uint8_t prev_sys_state = eng->map.sys_state;
     if (task->priority > TASK_PRIO_CRITICAL) {
+        uint32_t prev_shed = eng->metrics.tasks_shed;
         task->backup_block = AEGIS_INVALID_BLOCK;
         task->mode = TASK_SHED;
         eng->metrics.tasks_shed++;
@@ -714,6 +717,9 @@ static aegis_err_t handle_unrecoverable_task(aegis_engine_t *eng, uint8_t task_i
             eng->metrics.power_cuts_survived++;
         }
         if (jerr != AEGIS_OK) {
+            *task = prev_task;
+            eng->map.sys_state = prev_sys_state;
+            eng->metrics.tasks_shed = prev_shed;
             return jerr;
         }
         eng->metrics.journal_commits++;
@@ -725,7 +731,11 @@ static aegis_err_t handle_unrecoverable_task(aegis_engine_t *eng, uint8_t task_i
     fail_closed_task(eng, task_idx);
     aegis_err_t jerr = aegis_journal_commit_storage(&eng->storage, &eng->map);
     if (jerr == AEGIS_ERR_POWER_CUT) eng->metrics.power_cuts_survived++;
-    if (jerr != AEGIS_OK) return jerr;
+    if (jerr != AEGIS_OK) {
+        *task = prev_task;
+        eng->map.sys_state = prev_sys_state;
+        return jerr;
+    }
     eng->metrics.journal_commits++;
     (void)cause; /* retained for caller diagnostics; no fabricated recovery data */
     return AEGIS_ERR_NO_SPARE;
@@ -759,6 +769,8 @@ static aegis_err_t relocate_task_aegismem(aegis_engine_t *eng, uint8_t task_idx,
         int spare = find_best_free_spare(eng);
         if (spare < 0) {
             if (task->priority == TASK_PRIO_CRITICAL) {
+                aegis_fault_map_t pre_shed_map = eng->map;
+                uint32_t pre_shed_metric = eng->metrics.tasks_shed;
                 int reclaimed = shed_lowest_priority_task(eng, task->priority);
                 if (reclaimed >= 0) {
                     /*
@@ -773,6 +785,8 @@ static aegis_err_t relocate_task_aegismem(aegis_engine_t *eng, uint8_t task_idx,
                         eng->metrics.power_cuts_survived++;
                     }
                     if (shed_commit != AEGIS_OK) {
+                        eng->map = pre_shed_map;
+                        eng->metrics.tasks_shed = pre_shed_metric;
                         return shed_commit;
                     }
                     eng->metrics.journal_commits++;
@@ -791,6 +805,9 @@ static aegis_err_t relocate_task_aegismem(aegis_engine_t *eng, uint8_t task_idx,
 
         if (spare < 0) {
             if (task->priority > TASK_PRIO_CRITICAL) {
+                aegis_reloc_entry_t previous_task = *task;
+                uint8_t previous_sys_state = eng->map.sys_state;
+                uint32_t previous_tasks_shed = eng->metrics.tasks_shed;
                 task->backup_block = AEGIS_INVALID_BLOCK;
                 task->mode = TASK_SHED;
                 eng->metrics.tasks_shed++;
@@ -802,6 +819,9 @@ static aegis_err_t relocate_task_aegismem(aegis_engine_t *eng, uint8_t task_idx,
                     eng->metrics.power_cuts_survived++;
                 }
                 if (jerr != AEGIS_OK) {
+                    *task = previous_task;
+                    eng->map.sys_state = previous_sys_state;
+                    eng->metrics.tasks_shed = previous_tasks_shed;
                     return jerr;
                 }
                 eng->metrics.journal_commits++;
@@ -810,12 +830,16 @@ static aegis_err_t relocate_task_aegismem(aegis_engine_t *eng, uint8_t task_idx,
             /* No verified spare remains for critical application data: fail closed explicitly.
              * Golden Core is never used as application data. The failure is persisted, so a
              * restart cannot silently undo it. */
+            aegis_reloc_entry_t previous_task = *task;
+            uint8_t previous_sys_state = eng->map.sys_state;
             fail_closed_task(eng, task_idx);
             aegis_err_t jerr = aegis_journal_commit_storage(&eng->storage, &eng->map);
             if (jerr == AEGIS_ERR_POWER_CUT) {
                 eng->metrics.power_cuts_survived++;
             }
             if (jerr != AEGIS_OK) {
+                *task = previous_task;
+                eng->map.sys_state = previous_sys_state;
                 return jerr;
             }
             eng->metrics.journal_commits++;
@@ -852,6 +876,7 @@ static aegis_err_t relocate_task_aegismem(aegis_engine_t *eng, uint8_t task_idx,
         }
 
         uint8_t retired_block = task->active_block;
+        aegis_reloc_entry_t prev_task = *task;
         task->active_block = cand;
         task->mode = TASK_RELOCATED;
         task->version++;
@@ -860,6 +885,7 @@ static aegis_err_t relocate_task_aegismem(aegis_engine_t *eng, uint8_t task_idx,
             eng->metrics.power_cuts_survived++;
         }
         if (jerr != AEGIS_OK) {
+            *task = prev_task;
             return jerr;
         }
         eng->metrics.journal_commits++;

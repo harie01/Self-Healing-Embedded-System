@@ -1,0 +1,27 @@
+{
+  "states_checked": 2048,
+  "model_kind": "independent_python_reference_model",
+  "compiled_c_implementation_checked_by": "tests/test_c_core.c:test_ecrg_exhaustive_predicate_space",
+  "predicates": [
+    "transport_healthy",
+    "journal_quorum",
+    "stable_fault",
+    "backup_repair_requested",
+    "secded_uncorrectable",
+    "task_crc_mismatch",
+    "persistent_suspect",
+    "persisted_quarantine",
+    "backup_verified",
+    "active_payload_verified",
+    "backup_integrity_fault"
+  ],
+  "decision_counts": {
+    "DEFER": 1792,
+    "REJECT": 132,
+    "AUTHORIZE_BACKUP_REPAIR": 32,
+    "AUTHORIZE_RELOCATION": 92
+  },
+  "safety_violations": [],
+  "permanent_no_quorum_defer_states": 512,
+  "invariants_passed": true
+}

@@ -173,6 +173,53 @@ static void test_ecrg_requires_convergent_evidence(void) {
                 "null evidence must fail closed");
 }
 
+static void test_ecrg_exhaustive_predicate_space(void) {
+    uint32_t counts[4] = {0U, 0U, 0U, 0U};
+    for (uint32_t bits = 0U; bits < 2048U; ++bits) {
+        aegis_ecrg_evidence_t e = {0};
+        e.transport_healthy = (bits & (1U << 0U)) != 0U;
+        e.journal_quorum = (bits & (1U << 1U)) != 0U;
+        e.stable_fault = (bits & (1U << 2U)) != 0U;
+        e.backup_repair_requested = (bits & (1U << 3U)) != 0U;
+        e.secded_uncorrectable = (bits & (1U << 4U)) != 0U;
+        e.task_crc_mismatch = (bits & (1U << 5U)) != 0U;
+        e.persistent_suspect = (bits & (1U << 6U)) != 0U;
+        e.persisted_quarantine = (bits & (1U << 7U)) != 0U;
+        e.backup_verified = (bits & (1U << 8U)) != 0U;
+        e.active_payload_verified = (bits & (1U << 9U)) != 0U;
+        e.backup_integrity_fault = (bits & (1U << 10U)) != 0U;
+
+        aegis_ecrg_decision_t decision = aegis_ecrg_evaluate(&e);
+        ASSERT_TRUE(decision <= AEGIS_ECRG_AUTHORIZE_BACKUP_REPAIR,
+                    "ECRG must return a defined decision for every predicate combination");
+        counts[(uint32_t)decision]++;
+
+        if (decision == AEGIS_ECRG_AUTHORIZE_RELOCATION ||
+            decision == AEGIS_ECRG_AUTHORIZE_BACKUP_REPAIR) {
+            ASSERT_TRUE(e.transport_healthy && e.journal_quorum && e.stable_fault,
+                        "destructive authorization requires transport, quorum and stable evidence");
+        }
+        if (decision == AEGIS_ECRG_AUTHORIZE_BACKUP_REPAIR) {
+            ASSERT_TRUE(e.backup_repair_requested && e.backup_integrity_fault &&
+                        e.active_payload_verified,
+                        "backup repair must use independently verified active payload");
+        }
+        if (decision == AEGIS_ECRG_AUTHORIZE_RELOCATION) {
+            bool classifier = e.secded_uncorrectable || e.task_crc_mismatch ||
+                              e.persistent_suspect || e.persisted_quarantine ||
+                              (e.backup_integrity_fault && e.active_payload_verified);
+            ASSERT_TRUE(!e.backup_repair_requested && classifier &&
+                        (e.backup_verified || e.active_payload_verified),
+                        "relocation requires an independent fault classifier and verified source");
+        }
+    }
+    ASSERT_TRUE(counts[AEGIS_ECRG_DEFER] == 1792U &&
+                counts[AEGIS_ECRG_REJECT] == 132U &&
+                counts[AEGIS_ECRG_AUTHORIZE_BACKUP_REPAIR] == 32U &&
+                counts[AEGIS_ECRG_AUTHORIZE_RELOCATION] == 92U,
+                "compiled C ECRG decision counts must match the reviewed 2,048-state reference model");
+}
+
 static void test_tmr_journal_requires_two_replica_quorum(void) {
     aegis_engine_t eng;
     ASSERT_TRUE(aegis_engine_init(&eng, AEGIS_MODE_AEGISMEM, 100000U) == AEGIS_OK, "init");
@@ -1258,6 +1305,11 @@ static void test_reclaimed_block_is_not_erased_before_shed_commit(void) {
     ASSERT_TRUE(aegis_engine_tick(&eng, &pkt) == AEGIS_ERR_POWER_CUT,
                 "power cut must interrupt durable shed-decision commit");
     ASSERT_TRUE(nvm.power_cuts_triggered == 1U, "exactly one power cut expected");
+    ASSERT_TRUE(eng.map.tasks[victim_task].mode == TASK_NORMAL &&
+                eng.map.tasks[victim_task].active_block == victim_block,
+                "failed shed quorum must roll back the live RAM task mapping");
+    ASSERT_TRUE(eng.metrics.tasks_shed == 0U,
+                "failed shed quorum must roll back the shed metric");
 
     ASSERT_TRUE(nvm.blocks[victim_block].words[0].data == victim_word0 &&
                 nvm.blocks[victim_block].stored_crc32c == victim_crc &&
@@ -1953,6 +2005,7 @@ int main(void) {
     RUN_TEST(test_hamming7264_all_single_bit_flips);
     RUN_TEST(test_hamming7264_double_bit_detection);
     RUN_TEST(test_ecrg_requires_convergent_evidence);
+    RUN_TEST(test_ecrg_exhaustive_predicate_space);
     RUN_TEST(test_ecrg_missing_journal_quorum_prevents_destructive_recovery);
     RUN_TEST(test_three_physical_fram_domains_tolerate_one_die_failure);
     RUN_TEST(test_three_physical_fram_domains_defer_with_two_dies_failed);

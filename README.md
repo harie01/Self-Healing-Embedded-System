@@ -122,7 +122,7 @@ The engineering workflow separates software, target-build, CAD and circuit-model
 | Static target stack analysis | 3,876 B worst reviewed chain; 4,316 B margin in 8 KiB reservation | Rebuilt runtime and factory ARM ELFs with GNU Arm 15.2.1 after TRC; static ELF/.su analysis; runtime watermark still requires hardware measurement |
 | Circuit simulation | 17/17 cases passed | Behavioural models with stated parasitic assumptions |
 | B2-M firmware driver suite | 24/24 tests passed | Includes per-device failure, cross-device commit, split-brain convergence/no-majority fail-closed, UART JSONL export and I2C FRAM scratch test |
-| B2-M ARM operational + factory images | Both builds and ELF/stack checks passed locally | Hosted ARM validation on the new commit is still pending |
+| B2-M ARM operational + factory images | Prior hosted ARM build and ELF/stack checks are historical evidence; this integration commit still requires a fresh hosted target-build | B2-M driver host tests pass (22/22); compiled C ECRG exhaustive test covers 2,048 predicate combinations; independent reference model reports 0 safety-invariant violations; see `docs/EC02_ROUND1_ALIGNMENT.md` |
 | B2-M failure-domain matrix | 11 physical domains; 7 service dependencies; 2-of-3 single/double-fault matrix generated | Deterministic dependency model; no invented FIT rates |
 | B2-M CAD | Carrier ERC 0/0; DRC 0; parity 0; mezzanine DRC 0 | CAD-only; physical fit, signal integrity and power validation remain open |
 | B2-M release integrity | 60 carrier + 51 mezzanine files SHA-256 verified | Includes Gerber copper/mask/paste/silkscreen/fab, PTH/NPTH drill, placement, STEP and copper-only SVG routing layers; visible silkscreen text bounds are checked separately |

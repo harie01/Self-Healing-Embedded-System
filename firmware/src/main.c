@@ -89,6 +89,7 @@ int main(void) {
     aegis_watchdog_t wd;
     aegis_env_reading_t env;
     aegis_telemetry_pkt_t pkt;
+    memset(&pkt, 0, sizeof(pkt));
     aegis_telemetry_policy_t telemetry_policy = { { 0U }, 0U, false };
 
     uint8_t nor_id[3] = { 0U, 0U, 0U };
@@ -340,9 +341,11 @@ int main(void) {
 #endif
     }
 
-    if (!nor_ok) boot_status = AEGIS_ERR_BUS_ERROR;
-    else if (!fram_ok) boot_status = AEGIS_ERR_BUS_ERROR;
-    else if (!golden_ok) boot_status = AEGIS_ERR_CRC_MISMATCH;
+    if (boot_status != AEGIS_ERR_DEVICE_PROFILE) {
+        if (!nor_ok) boot_status = AEGIS_ERR_BUS_ERROR;
+        else if (!fram_ok) boot_status = AEGIS_ERR_BUS_ERROR;
+        else if (!golden_ok) boot_status = AEGIS_ERR_CRC_MISMATCH;
+    }
 
     if (cycle_counter_ok) {
         uint32_t boot_cycles = stm32l432_cycle_count() - boot_start_cycles;
@@ -407,6 +410,7 @@ int main(void) {
             /* The engine encodes telemetry on OK and on an explicit NO_SPARE (fail-closed). */
             if ((tick_rc == AEGIS_OK || tick_rc == AEGIS_ERR_NO_SPARE ||
                  tick_rc == AEGIS_ERR_RECOVERY_PENDING) &&
+                aegis_is_telemetry_alive(&eng) &&
                 uart_diag_telemetry_due(&telemetry_policy, &pkt)) {
                 (void)uart_diag_send_telemetry(&hw, &pkt);
             }
